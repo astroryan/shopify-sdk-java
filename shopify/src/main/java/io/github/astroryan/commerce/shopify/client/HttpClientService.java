@@ -1,30 +1,41 @@
 package io.github.astroryan.commerce.shopify.client;
 
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.http.ApiCallExecutor;
+import io.github.astroryan.commerce.http.HttpCall;
+import io.github.astroryan.commerce.http.HttpResult;
+import io.github.astroryan.commerce.http.ReplaySafety;
 import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
 import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
 import io.github.astroryan.commerce.shopify.model.common.LogSeverity;
+import io.github.astroryan.commerce.shopify.model.common.ShopifyHeader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
+import org.springframework.web.util.UriComponentsBuilder;
 import reactor.core.publisher.Mono;
-import reactor.util.retry.Retry;
 
-import java.time.Duration;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Base HTTP client service for making requests to Shopify APIs.
+ *
+ * Requests run through the core pipeline. A request that Shopify throttled (HTTP 429) is sent
+ * again; after an HTTP 5xx only a GET is, because a write may have been processed.
  */
 @Service
 @RequiredArgsConstructor
 public class HttpClientService {
-    
+
     private final HttpClientConfig httpClientConfig;
-    
+
     /**
      * Executes an HTTP request and returns the response.
      *
@@ -33,80 +44,58 @@ public class HttpClientService {
      * @return Mono of ShopifyHttpResponse
      */
     public Mono<ShopifyHttpResponse> execute(ShopifyAuthContext context, ShopifyHttpRequest request) {
-        WebClient webClient = httpClientConfig.createWebClient(context);
-        
-        return executeRequest(webClient, context, request)
-            .retryWhen(Retry.backoff(3, Duration.ofSeconds(1))
-                .filter(this::shouldRetry)
-                .onRetryExhaustedThrow((retryBackoffSpec, retrySignal) -> 
-                    new ShopifyHttpException(500, "Max retries exceeded", retrySignal.failure())))
+        return Mono.defer(() -> {
+            UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromUriString(request.getUrl());
+            if (request.getQueryParams() != null) {
+                request.getQueryParams().forEach((key, value) -> uriBuilder.queryParam(key, value));
+            }
+            URI uri = uriBuilder.build().toUri();
+
+            Map<String, List<String>> headers = new LinkedHashMap<>();
+            headers.put("User-Agent", List.of(httpClientConfig.buildUserAgent(context)));
+            headers.put(ShopifyHeader.API_VERSION.getHeaderName(), List.of(context.getApiVersion().getVersion()));
+            if (request.getBody() != null) {
+                headers.put("Content-Type", List.of("application/json"));
+            }
+            if (request.getHeaders() != null) {
+                request.getHeaders().forEach((name, value) -> headers.put(name, List.of(value)));
+            }
+            byte[] body = request.getBody() != null ? request.getBody().getBytes(StandardCharsets.UTF_8) : null;
+            String method = request.getMethod().name();
+
+            ApiCallExecutor executor = ApiCallExecutor.builder()
+                .transport(httpClientConfig.getTransport())
+                .authorizer((call, token) -> call)
+                .build();
+            StoreRef store = StoreRef.of(Platform.SHOPIFY, uri.getHost() != null ? uri.getHost() : request.getUrl());
+
+            return executor.execute(store, method + " " + uri.getPath(), new HttpCall(method, uri, headers, body),
+                    ReplaySafety.ofHttpMethod(method))
+                .map(HttpClientService::toResponse)
+                .onErrorMap(CommerceException.class, HttpClientService::toHttpException);
+        })
             .doOnSuccess(response -> logResponse(context, request, response))
             .doOnError(error -> logError(context, request, error));
     }
-    
-    private Mono<ShopifyHttpResponse> executeRequest(WebClient webClient, ShopifyAuthContext context, ShopifyHttpRequest request) {
-        WebClient.RequestBodySpec requestSpec = webClient
-            .method(request.getMethod())
-            .uri(uriBuilder -> {
-                uriBuilder.path(request.getUrl());
-                if (request.getQueryParams() != null) {
-                    request.getQueryParams().forEach((key, value) -> 
-                        uriBuilder.queryParam(key, value));
-                }
-                return uriBuilder.build();
-            });
-        
-        // Add headers
-        if (request.getHeaders() != null) {
-            request.getHeaders().forEach(requestSpec::header);
-        }
-        
-        // Add body for POST/PUT requests
-        if (request.getBody() != null) {
-            requestSpec.contentType(MediaType.APPLICATION_JSON);
-            requestSpec.bodyValue(request.getBody());
-        }
-        
-        return requestSpec
-            .retrieve()
-            .toEntity(String.class)
-            .map(responseEntity -> {
-                Map<String, String> headers = new HashMap<>();
-                responseEntity.getHeaders().forEach((key, values) -> {
-                    if (!values.isEmpty()) {
-                        headers.put(key, values.get(0));
-                    }
-                });
-                
-                return new ShopifyHttpResponse(
-                    HttpStatus.resolve(responseEntity.getStatusCode().value()),
-                    headers,
-                    responseEntity.getBody()
-                );
-            })
-            .onErrorMap(WebClientResponseException.class, ex -> {
-                return new ShopifyHttpException(
-                    ex.getStatusCode().value(),
-                    ex.getMessage(),
-                    ex.getResponseBodyAsString(),
-                    convertHeaders(ex.getHeaders().toSingleValueMap())
-                );
-            });
+
+    private static ShopifyHttpResponse toResponse(HttpResult result) {
+        Map<String, String> headers = new HashMap<>();
+        result.headers().forEach((key, values) -> {
+            if (!values.isEmpty()) {
+                headers.put(key, values.get(0));
+            }
+        });
+        return new ShopifyHttpResponse(HttpStatus.resolve(result.status()), headers, result.bodyText());
     }
-    
-    private boolean shouldRetry(Throwable throwable) {
-        if (throwable instanceof ShopifyHttpException) {
-            ShopifyHttpException httpEx = (ShopifyHttpException) throwable;
-            // Retry on rate limiting and server errors
-            return httpEx.isRateLimited() || httpEx.isServerError();
+
+    private static Throwable toHttpException(CommerceException failure) {
+        if (failure.httpStatus() == 0) {
+            // No response: the connection failure or timeout itself, as before
+            return failure.getCause() != null ? failure.getCause() : failure;
         }
-        return false;
+        return new ShopifyHttpException(failure.httpStatus(), failure.getMessage(), failure.rawBody(), new HashMap<>());
     }
-    
-    private Map<String, String> convertHeaders(Map<String, String> headers) {
-        return headers != null ? new HashMap<>(headers) : new HashMap<>();
-    }
-    
+
     private void logResponse(ShopifyAuthContext context, ShopifyHttpRequest request, ShopifyHttpResponse response) {
         if (context.isLogHttpRequests() && context.getLogFunction() != null) {
             String message = String.format(
@@ -119,7 +108,7 @@ public class HttpClientService {
             context.getLogFunction().log(LogSeverity.DEBUG, message);
         }
     }
-    
+
     private void logError(ShopifyAuthContext context, ShopifyHttpRequest request, Throwable error) {
         if (context.getLogFunction() != null) {
             String message = String.format(

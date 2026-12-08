@@ -1,5 +1,6 @@
-package io.github.astroryan.commerce.shopify.ratelimit;
+package io.github.astroryan.commerce.http;
 
+import io.github.astroryan.commerce.error.RateLimitedException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
@@ -16,18 +17,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * A permit that can never be granted, or not before the deadline, must fail with a clear
  * exception and must not wait forever.
  */
-class RateLimiterTest {
+class LeakyBucketThrottleTest {
 
     private static final Duration TEST_TIMEOUT = Duration.ofSeconds(10);
 
     @Test
     @DisplayName("Should reject at once a request that is larger than the bucket capacity")
     void rejectsRequestAboveCapacity() {
-        RateLimiter limiter = new RateLimiter("test", 100, 50);
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 100, 50);
 
         StepVerifier.create(limiter.acquire(101))
             .expectErrorSatisfies(error -> assertThat(error)
-                .isInstanceOf(RateLimitPermitException.class)
+                .isInstanceOf(RateLimitedException.class)
                 .hasMessageContaining("can never grant 101 tokens")
                 .hasMessageContaining("capacity is 100"))
             .verify(TEST_TIMEOUT);
@@ -41,12 +42,12 @@ class RateLimiterTest {
     @DisplayName("Should fail when the permit cannot be available before the deadline")
     void failsWhenDeadlineCannotBeMet() {
         // 1 token per second: 5 tokens need 5 seconds, the request allows 200 ms
-        RateLimiter limiter = new RateLimiter("test", 10, 1);
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10, 1);
         assertThat(limiter.tryAcquire(10)).isTrue();
 
         StepVerifier.create(limiter.acquire(5, Duration.ofMillis(200)))
             .expectErrorSatisfies(error -> assertThat(error)
-                .isInstanceOf(RateLimitPermitException.class)
+                .isInstanceOf(RateLimitedException.class)
                 .hasMessageContaining("could not grant 5 tokens within 200 ms"))
             .verify(TEST_TIMEOUT);
     }
@@ -54,14 +55,14 @@ class RateLimiterTest {
     @Test
     @DisplayName("Should use the maximum wait of the limiter when the request gives none")
     void usesMaxWaitOfLimiter() {
-        RateLimiter limiter = new RateLimiter("test", 10, 1, Duration.ofMillis(100));
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10, 1, Duration.ofMillis(100));
         assertThat(limiter.tryAcquire(10)).isTrue();
 
         StepVerifier.create(limiter.acquire())
-            .expectError(RateLimitPermitException.class)
+            .expectError(RateLimitedException.class)
             .verify(TEST_TIMEOUT);
         StepVerifier.create(limiter.acquire(3))
-            .expectError(RateLimitPermitException.class)
+            .expectError(RateLimitedException.class)
             .verify(TEST_TIMEOUT);
     }
 
@@ -69,7 +70,7 @@ class RateLimiterTest {
     @DisplayName("Should wait for a permit that fits into the deadline")
     void waitsForPermitWithinDeadline() {
         // 100 tokens per second: 20 tokens need 200 ms
-        RateLimiter limiter = new RateLimiter("test", 100, 100);
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 100, 100);
         assertThat(limiter.tryAcquire(100)).isTrue();
 
         Duration elapsed = StepVerifier.create(limiter.acquire(20, Duration.ofSeconds(5)))
@@ -83,7 +84,7 @@ class RateLimiterTest {
     @DisplayName("Should reject a waiting request when a throttle update lowers the capacity below it")
     void rejectsWaitingRequestWhenCapacityIsLowered() throws Exception {
         // 100 tokens per second: 50 tokens need about 500 ms
-        RateLimiter limiter = new RateLimiter("test", 100, 100);
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 100, 100);
         assertThat(limiter.tryAcquire(100)).isTrue();
 
         CompletableFuture<Void> waiting = limiter.acquire(50, Duration.ofSeconds(30)).toFuture();
@@ -94,7 +95,7 @@ class RateLimiterTest {
         assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS))
             .isInstanceOf(ExecutionException.class)
             .cause()
-            .isInstanceOf(RateLimitPermitException.class)
+            .isInstanceOf(RateLimitedException.class)
             .hasMessageContaining("can never grant 50 tokens")
             .hasMessageContaining("capacity is 40");
     }
@@ -103,7 +104,7 @@ class RateLimiterTest {
     @DisplayName("Should fail at the deadline when a throttle update empties the bucket while a request waits")
     void failsAtDeadlineWhenBucketIsEmptiedWhileWaiting() throws Exception {
         // 10 tokens per second: 10 tokens need one second, and the request allows 1050 ms
-        RateLimiter limiter = new RateLimiter("test", 10, 10);
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10, 10);
         assertThat(limiter.tryAcquire(10)).isTrue();
 
         CompletableFuture<Void> waiting = limiter.acquire(10, Duration.ofMillis(1050)).toFuture();
@@ -115,7 +116,7 @@ class RateLimiterTest {
         assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS))
             .isInstanceOf(ExecutionException.class)
             .cause()
-            .isInstanceOf(RateLimitPermitException.class)
+            .isInstanceOf(RateLimitedException.class)
             .hasMessageContaining("could not grant 10 tokens within 1050 ms");
     }
 }
