@@ -1,10 +1,11 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.shopify.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.model.abandonedcheckout.AbandonedCheckout;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.service.discount.DiscountService;
+import io.github.astroryan.commerce.shopify.model.abandonedcheckout.AbandonedCheckout;
+import io.github.astroryan.commerce.shopify.model.product.Product;
+import io.github.astroryan.commerce.shopify.service.discount.DiscountService;
+import io.github.astroryan.commerce.starter.shopify.ShopifyAutoConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

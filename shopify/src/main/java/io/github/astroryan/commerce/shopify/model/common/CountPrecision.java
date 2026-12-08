@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.common;
+package io.github.astroryan.commerce.shopify.model.common;
 
 /**
  * The precision of the value returned by a count field.

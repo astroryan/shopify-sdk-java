@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.customer;
+package io.github.astroryan.commerce.shopify.model.customer;
 
 /**
  * The marketing consent state of a customer's phone number (API version 2026-07 and later).

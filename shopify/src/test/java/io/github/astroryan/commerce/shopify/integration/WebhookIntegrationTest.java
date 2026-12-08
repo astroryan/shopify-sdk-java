@@ -1,11 +1,11 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.webhook.WebhookSubscription;
-import com.shopify.sdk.model.webhook.WebhookSubscriptionFormat;
-import com.shopify.sdk.model.webhook.WebhookSubscriptionInput;
-import com.shopify.sdk.webhook.WebhookEventType;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.webhook.WebhookSubscription;
+import io.github.astroryan.commerce.shopify.model.webhook.WebhookSubscriptionFormat;
+import io.github.astroryan.commerce.shopify.model.webhook.WebhookSubscriptionInput;
+import io.github.astroryan.commerce.shopify.webhook.WebhookEventType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;

@@ -1,6 +1,6 @@
-package com.shopify.sdk.retry;
+package io.github.astroryan.commerce.shopify.retry;
 
-import com.shopify.sdk.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;

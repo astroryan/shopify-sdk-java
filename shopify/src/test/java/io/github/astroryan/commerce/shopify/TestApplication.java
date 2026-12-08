@@ -1,6 +1,6 @@
-package com.shopify.sdk;
+package io.github.astroryan.commerce.shopify;
 
-import com.shopify.sdk.config.ShopifyProperties;
+import io.github.astroryan.commerce.starter.shopify.ShopifyProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

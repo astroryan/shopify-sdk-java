@@ -42,7 +42,7 @@ Integration tests are tagged with `@Tag("integration")` and run separately from 
 ### How they are built
 
 - `BaseIntegrationTest` starts the SDK the way a consumer does: Spring Boot auto-configuration,
-  no component scanning of `com.shopify.sdk`, and the SDK's real HTTP clients. It starts a
+  no component scanning of `io.github.astroryan.commerce.shopify`, and the SDK's real HTTP clients. It starts a
   MockWebServer for each test and passes its address (`127.0.0.1:<port>`) as the `shop` argument.
 - The SDK builds `http://` URLs when one of the system properties `test.mode`,
   `shopify.use-ssl=false` or `spring.profiles.active=test` is set. The `integrationTest` task sets
@@ -244,7 +244,7 @@ Add to `src/test/resources/logback-test.xml`:
         </encoder>
     </appender>
 
-    <logger name="com.shopify.sdk" level="DEBUG"/>
+    <logger name="io.github.astroryan.commerce.shopify" level="DEBUG"/>
     <logger name="org.springframework.web.reactive" level="DEBUG"/>
     
     <root level="INFO">

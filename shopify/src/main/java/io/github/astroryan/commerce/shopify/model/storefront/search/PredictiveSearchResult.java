@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.storefront.search;
+package io.github.astroryan.commerce.shopify.model.storefront.search;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.storefront.product.StorefrontProduct;
-import com.shopify.sdk.model.storefront.collection.StorefrontCollection;
+import io.github.astroryan.commerce.shopify.model.storefront.product.StorefrontProduct;
+import io.github.astroryan.commerce.shopify.model.storefront.collection.StorefrontCollection;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

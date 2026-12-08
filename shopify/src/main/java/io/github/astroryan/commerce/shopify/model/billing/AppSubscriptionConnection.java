@@ -1,10 +1,10 @@
-package com.shopify.sdk.model.billing;
+package io.github.astroryan.commerce.shopify.model.billing;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
-import com.shopify.sdk.model.common.Connection;
-import com.shopify.sdk.model.common.Edge;
-import com.shopify.sdk.model.common.PageInfo;
+import io.github.astroryan.commerce.shopify.model.common.Connection;
+import io.github.astroryan.commerce.shopify.model.common.Edge;
+import io.github.astroryan.commerce.shopify.model.common.PageInfo;
 
 import java.util.List;
 import java.util.stream.Collectors;

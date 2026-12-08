@@ -1,4 +1,4 @@
-package com.shopify.sdk.client.rest;
+package io.github.astroryan.commerce.shopify.client.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import reactor.core.publisher.Mono;

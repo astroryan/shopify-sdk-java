@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.taxonomy;
+package io.github.astroryan.commerce.shopify.model.taxonomy;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

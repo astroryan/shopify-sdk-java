@@ -1,9 +1,9 @@
-package com.shopify.sdk.test;
+package io.github.astroryan.commerce.shopify.test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.shopify.sdk.client.graphql.GraphQLResponse;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse;
 
 import java.io.IOException;
 import java.io.InputStream;

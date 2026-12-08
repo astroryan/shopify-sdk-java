@@ -1,8 +1,8 @@
-package com.shopify.sdk.session;
+package io.github.astroryan.commerce.shopify.session;
 
-import com.shopify.sdk.auth.AccessTokenResponse;
-import com.shopify.sdk.auth.JwtTokenValidator;
-import com.shopify.sdk.auth.JwtClaims;
+import io.github.astroryan.commerce.shopify.auth.AccessTokenResponse;
+import io.github.astroryan.commerce.shopify.auth.JwtTokenValidator;
+import io.github.astroryan.commerce.shopify.auth.JwtClaims;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;

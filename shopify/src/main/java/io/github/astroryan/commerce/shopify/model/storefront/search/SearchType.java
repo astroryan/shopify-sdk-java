@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.storefront.search;
+package io.github.astroryan.commerce.shopify.model.storefront.search;
 
 /**
  * Types of resources that can be searched with predictive search.

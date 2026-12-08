@@ -1,6 +1,6 @@
-package com.shopify.sdk.ratelimit;
+package io.github.astroryan.commerce.shopify.ratelimit;
 
-import com.shopify.sdk.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
 
 /**
  * Thrown when a rate limiter cannot give a permit: the requested cost is larger than the bucket

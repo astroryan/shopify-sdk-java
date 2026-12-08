@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.file;
+package io.github.astroryan.commerce.shopify.model.file;
 
 import lombok.Data;
 

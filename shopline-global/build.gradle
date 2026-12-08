@@ -1,0 +1,12 @@
+plugins {
+    id 'commerce.publish'
+    id 'commerce.live-test'
+}
+
+description = 'Commerce SDK for SHOPLINE global (*.myshopline.com)'
+
+dependencies {
+    api project(':core')
+
+    testImplementation testFixtures(project(':core'))
+}

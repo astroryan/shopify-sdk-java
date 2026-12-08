@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.subscription;
+package io.github.astroryan.commerce.shopify.model.subscription;
 
 /**
  * The status of a subscription contract.

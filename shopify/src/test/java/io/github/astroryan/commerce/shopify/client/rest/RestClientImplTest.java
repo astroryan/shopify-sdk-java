@@ -1,9 +1,9 @@
-package com.shopify.sdk.client.rest;
+package io.github.astroryan.commerce.shopify.client.rest;
 
-import com.shopify.sdk.client.HttpClientConfig;
-import com.shopify.sdk.config.JacksonConfiguration;
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.client.HttpClientConfig;
+import io.github.astroryan.commerce.shopify.config.JacksonConfiguration;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;

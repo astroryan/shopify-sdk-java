@@ -1,16 +1,16 @@
-package com.shopify.sdk.service.storefront;
+package io.github.astroryan.commerce.shopify.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.StorefrontGraphQLClient;
-import com.shopify.sdk.model.storefront.article.Article;
-import com.shopify.sdk.model.storefront.article.ArticleConnection;
-import com.shopify.sdk.model.storefront.article.ArticleEdge;
-import com.shopify.sdk.model.storefront.article.Blog;
-import com.shopify.sdk.model.storefront.article.BlogConnection;
-import com.shopify.sdk.model.storefront.article.BlogEdge;
-import com.shopify.sdk.model.common.PageInfo;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.StorefrontGraphQLClient;
+import io.github.astroryan.commerce.shopify.model.storefront.article.Article;
+import io.github.astroryan.commerce.shopify.model.storefront.article.ArticleConnection;
+import io.github.astroryan.commerce.shopify.model.storefront.article.ArticleEdge;
+import io.github.astroryan.commerce.shopify.model.storefront.article.Blog;
+import io.github.astroryan.commerce.shopify.model.storefront.article.BlogConnection;
+import io.github.astroryan.commerce.shopify.model.storefront.article.BlogEdge;
+import io.github.astroryan.commerce.shopify.model.common.PageInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -1,10 +1,14 @@
-package com.shopify.sdk.webhook;
+package io.github.astroryan.commerce.starter.webhook;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.auth.ShopifyOAuth;
-import com.shopify.sdk.client.HttpClientConfig;
-import com.shopify.sdk.client.HttpClientService;
-import com.shopify.sdk.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.auth.ShopifyOAuth;
+import io.github.astroryan.commerce.shopify.client.HttpClientConfig;
+import io.github.astroryan.commerce.shopify.client.HttpClientService;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.webhook.WebhookEvent;
+import io.github.astroryan.commerce.shopify.webhook.WebhookEventType;
+import io.github.astroryan.commerce.shopify.webhook.WebhookHandler;
+import io.github.astroryan.commerce.shopify.webhook.WebhookProcessor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

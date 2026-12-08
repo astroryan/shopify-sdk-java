@@ -1,9 +1,9 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
-import com.shopify.sdk.ShopifyApi;
-import com.shopify.sdk.client.rest.RestClient;
-import com.shopify.sdk.client.rest.RestClientImpl;
-import com.shopify.sdk.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.ShopifyApi;
+import io.github.astroryan.commerce.shopify.client.rest.RestClient;
+import io.github.astroryan.commerce.shopify.client.rest.RestClientImpl;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

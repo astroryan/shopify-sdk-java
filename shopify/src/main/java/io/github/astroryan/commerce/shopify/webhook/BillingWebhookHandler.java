@@ -1,6 +1,6 @@
-package com.shopify.sdk.webhook;
+package io.github.astroryan.commerce.shopify.webhook;
 
-import com.shopify.sdk.service.billing.BillingService;
+import io.github.astroryan.commerce.shopify.service.billing.BillingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

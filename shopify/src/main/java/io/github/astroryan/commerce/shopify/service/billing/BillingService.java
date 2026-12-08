@@ -1,14 +1,14 @@
-package com.shopify.sdk.service.billing;
+package io.github.astroryan.commerce.shopify.service.billing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.billing.*;
-import com.shopify.sdk.model.billing.input.*;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.billing.*;
+import io.github.astroryan.commerce.shopify.model.billing.input.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

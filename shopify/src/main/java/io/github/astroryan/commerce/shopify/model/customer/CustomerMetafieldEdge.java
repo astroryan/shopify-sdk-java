@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.customer;
+package io.github.astroryan.commerce.shopify.model.customer;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.Edge;
-import com.shopify.sdk.model.metafield.Metafield;
+import io.github.astroryan.commerce.shopify.model.common.Edge;
+import io.github.astroryan.commerce.shopify.model.metafield.Metafield;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

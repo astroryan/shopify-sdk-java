@@ -1,8 +1,8 @@
-package com.shopify.sdk.client;
+package io.github.astroryan.commerce.shopify.client;
 
-import com.shopify.sdk.client.graphql.GraphQLClient;
-import com.shopify.sdk.client.graphql.GraphQLResponse;
-import com.shopify.sdk.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLClient;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

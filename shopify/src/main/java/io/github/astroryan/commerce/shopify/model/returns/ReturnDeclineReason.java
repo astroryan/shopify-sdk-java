@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.returns;
+package io.github.astroryan.commerce.shopify.model.returns;
 
 /**
  * The reason for declining a return.

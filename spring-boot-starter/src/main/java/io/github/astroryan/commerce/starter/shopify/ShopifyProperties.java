@@ -1,7 +1,7 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.starter.shopify;
 
-import com.shopify.sdk.model.common.ApiVersion;
-import com.shopify.sdk.model.common.LogSeverity;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.model.common.LogSeverity;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

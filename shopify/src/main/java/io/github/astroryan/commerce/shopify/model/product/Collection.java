@@ -1,10 +1,10 @@
-package com.shopify.sdk.model.product;
+package io.github.astroryan.commerce.shopify.model.product;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.Count;
-import com.shopify.sdk.model.common.DateTime;
-import com.shopify.sdk.model.common.HTML;
-import com.shopify.sdk.model.common.ID;
+import io.github.astroryan.commerce.shopify.model.common.Count;
+import io.github.astroryan.commerce.shopify.model.common.DateTime;
+import io.github.astroryan.commerce.shopify.model.common.HTML;
+import io.github.astroryan.commerce.shopify.model.common.ID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

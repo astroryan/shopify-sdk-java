@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.carttransform;
+package io.github.astroryan.commerce.shopify.model.carttransform;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

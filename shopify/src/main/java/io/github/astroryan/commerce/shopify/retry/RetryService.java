@@ -1,6 +1,6 @@
-package com.shopify.sdk.retry;
+package io.github.astroryan.commerce.shopify.retry;
 
-import com.shopify.sdk.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

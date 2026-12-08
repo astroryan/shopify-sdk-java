@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.marketing;
+package io.github.astroryan.commerce.shopify.model.marketing;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

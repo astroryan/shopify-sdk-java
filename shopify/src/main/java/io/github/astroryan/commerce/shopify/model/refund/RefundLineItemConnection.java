@@ -1,11 +1,11 @@
-package com.shopify.sdk.model.refund;
+package io.github.astroryan.commerce.shopify.model.refund;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
-import com.shopify.sdk.model.common.Connection;
-import com.shopify.sdk.model.common.Edge;
-import com.shopify.sdk.model.common.PageInfo;
+import io.github.astroryan.commerce.shopify.model.common.Connection;
+import io.github.astroryan.commerce.shopify.model.common.Edge;
+import io.github.astroryan.commerce.shopify.model.common.PageInfo;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;

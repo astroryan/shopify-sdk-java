@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.bulk;
+package io.github.astroryan.commerce.shopify.model.bulk;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;

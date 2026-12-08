@@ -1,11 +1,11 @@
-package com.shopify.sdk.service.rest;
+package io.github.astroryan.commerce.shopify.service.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.order.Order;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.order.Order;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,7 +28,7 @@ import java.util.Map;
  * and the line items.
  *
  * @deprecated The REST Admin API is a legacy API and this service returns incomplete orders
- *             (see above). Use {@link com.shopify.sdk.service.order.OrderService} (GraphQL),
+ *             (see above). Use {@link io.github.astroryan.commerce.shopify.service.order.OrderService} (GraphQL),
  *             which fills the whole {@link Order}.
  */
 @Deprecated
@@ -221,7 +221,7 @@ public class RestOrderService {
      * @return Mono containing the created fulfillment
      * @deprecated The REST endpoint that creates a fulfillment for an order no longer exists: fulfillments
      *             are created for fulfillment orders. Use
-     *             {@link com.shopify.sdk.service.fulfillment.FulfillmentGraphQLService#createFulfillment(String, String, String, Map)}.
+     *             {@link io.github.astroryan.commerce.shopify.service.fulfillment.FulfillmentGraphQLService#createFulfillment(String, String, String, Map)}.
      *             This method fails without calling Shopify.
      */
     @Deprecated

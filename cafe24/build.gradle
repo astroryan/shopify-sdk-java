@@ -1,0 +1,12 @@
+plugins {
+    id 'commerce.publish'
+    id 'commerce.live-test'
+}
+
+description = 'Commerce SDK for Cafe24'
+
+dependencies {
+    api project(':core')
+
+    testImplementation testFixtures(project(':core'))
+}

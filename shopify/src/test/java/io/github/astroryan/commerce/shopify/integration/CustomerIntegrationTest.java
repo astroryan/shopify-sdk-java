@@ -1,14 +1,14 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.customer.Customer;
-import com.shopify.sdk.model.customer.CustomerInput;
-import com.shopify.sdk.model.customer.CustomerMarketingOptInLevel;
-import com.shopify.sdk.model.customer.CustomerMarketingState;
-import com.shopify.sdk.model.customer.CustomerSmsMarketingState;
-import com.shopify.sdk.model.customer.CustomerState;
-import com.shopify.sdk.model.customer.MailingAddressInput;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.customer.Customer;
+import io.github.astroryan.commerce.shopify.model.customer.CustomerInput;
+import io.github.astroryan.commerce.shopify.model.customer.CustomerMarketingOptInLevel;
+import io.github.astroryan.commerce.shopify.model.customer.CustomerMarketingState;
+import io.github.astroryan.commerce.shopify.model.customer.CustomerSmsMarketingState;
+import io.github.astroryan.commerce.shopify.model.customer.CustomerState;
+import io.github.astroryan.commerce.shopify.model.customer.MailingAddressInput;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;

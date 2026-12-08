@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.catalog;
+package io.github.astroryan.commerce.shopify.model.catalog;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.customer;
+package io.github.astroryan.commerce.shopify.model.customer;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;

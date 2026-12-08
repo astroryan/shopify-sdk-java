@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.product;
+package io.github.astroryan.commerce.shopify.model.product;
 
 /**
  * Whether customers can place an order for a variant that is out of stock.

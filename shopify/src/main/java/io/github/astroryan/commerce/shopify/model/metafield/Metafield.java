@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.metafield;
+package io.github.astroryan.commerce.shopify.model.metafield;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;

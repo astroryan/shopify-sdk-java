@@ -1,11 +1,11 @@
-package com.shopify.sdk.model;
+package io.github.astroryan.commerce.shopify.model;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.JacksonConfiguration;
-import com.shopify.sdk.model.billing.AppSubscriptionConnection;
-import com.shopify.sdk.model.common.Edge;
-import com.shopify.sdk.model.order.OrderLineItemConnection;
-import com.shopify.sdk.model.product.CollectionConnection;
+import io.github.astroryan.commerce.shopify.config.JacksonConfiguration;
+import io.github.astroryan.commerce.shopify.model.billing.AppSubscriptionConnection;
+import io.github.astroryan.commerce.shopify.model.common.Edge;
+import io.github.astroryan.commerce.shopify.model.order.OrderLineItemConnection;
+import io.github.astroryan.commerce.shopify.model.product.CollectionConnection;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
@@ -34,7 +34,7 @@ class ConnectionDeserializationTest {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter((reader, factory) -> reader.getClassMetadata().getClassName().endsWith("Connection"));
         List<Class<?>> types = new ArrayList<>();
-        for (String name : new TreeSet<>(scanner.findCandidateComponents("com.shopify.sdk.model").stream()
+        for (String name : new TreeSet<>(scanner.findCandidateComponents("io.github.astroryan.commerce.shopify.model").stream()
                 .map(definition -> definition.getBeanClassName()).toList())) {
             Class<?> type = Class.forName(name);
             // The generic Connection<T> has no node type to read

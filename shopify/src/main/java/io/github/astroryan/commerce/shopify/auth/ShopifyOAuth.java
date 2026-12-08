@@ -1,11 +1,11 @@
-package com.shopify.sdk.auth;
+package io.github.astroryan.commerce.shopify.auth;
 
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.HttpClientService;
-import com.shopify.sdk.client.ShopifyHttpRequest;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.HttpClientService;
+import io.github.astroryan.commerce.shopify.client.ShopifyHttpRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpMethod;

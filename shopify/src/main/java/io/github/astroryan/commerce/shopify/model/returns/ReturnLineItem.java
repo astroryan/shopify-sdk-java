@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.returns;
+package io.github.astroryan.commerce.shopify.model.returns;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.model.common.ID;
+import io.github.astroryan.commerce.shopify.model.common.ID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

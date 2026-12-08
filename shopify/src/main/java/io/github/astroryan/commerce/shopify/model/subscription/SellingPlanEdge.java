@@ -1,7 +1,7 @@
-package com.shopify.sdk.model.subscription;
+package io.github.astroryan.commerce.shopify.model.subscription;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.Edge;
+import io.github.astroryan.commerce.shopify.model.common.Edge;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.exception;
+package io.github.astroryan.commerce.shopify.exception;
 
 /**
  * Exception thrown when authentication fails.

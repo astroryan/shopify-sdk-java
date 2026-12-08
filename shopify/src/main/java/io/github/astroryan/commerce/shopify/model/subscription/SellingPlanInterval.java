@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.subscription;
+package io.github.astroryan.commerce.shopify.model.subscription;
 
 /**
  * The interval for a selling plan policy.

@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.inventory;
+package io.github.astroryan.commerce.shopify.model.inventory;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.MoneyV2;
+import io.github.astroryan.commerce.shopify.model.common.MoneyV2;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;

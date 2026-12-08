@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.onlinestore;
+package io.github.astroryan.commerce.shopify.model.onlinestore;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;

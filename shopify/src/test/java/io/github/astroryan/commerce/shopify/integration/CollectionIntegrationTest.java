@@ -1,11 +1,11 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.model.collection.CollectionInput;
-import com.shopify.sdk.model.collection.CollectionRuleColumn;
-import com.shopify.sdk.model.collection.CollectionRuleSetInput;
-import com.shopify.sdk.model.collection.CollectionSortOrder;
-import com.shopify.sdk.model.common.CountPrecision;
+import io.github.astroryan.commerce.shopify.model.collection.CollectionInput;
+import io.github.astroryan.commerce.shopify.model.collection.CollectionRuleColumn;
+import io.github.astroryan.commerce.shopify.model.collection.CollectionRuleSetInput;
+import io.github.astroryan.commerce.shopify.model.collection.CollectionSortOrder;
+import io.github.astroryan.commerce.shopify.model.common.CountPrecision;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;

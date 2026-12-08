@@ -1,4 +1,4 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.shopify.config;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 

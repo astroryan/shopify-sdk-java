@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.product;
+package io.github.astroryan.commerce.shopify.model.product;
 
 /**
  * The status of a product.

@@ -1,15 +1,15 @@
-package com.shopify.sdk.service.metafield;
+package io.github.astroryan.commerce.shopify.service.metafield;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.metafield.Metafield;
-import com.shopify.sdk.model.metafield.MetafieldType;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.metafield.Metafield;
+import io.github.astroryan.commerce.shopify.model.metafield.MetafieldType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

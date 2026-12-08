@@ -1,4 +1,4 @@
-package com.shopify.sdk.ratelimit;
+package io.github.astroryan.commerce.shopify.ratelimit;
 
 import lombok.Builder;
 import lombok.Data;

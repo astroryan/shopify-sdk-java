@@ -1,4 +1,4 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.shopify.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,7 +9,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
  * Jackson configuration for Shopify SDK.
  *
  * This class builds the mapper that the SDK reads and writes Shopify JSON with. It is not a
- * Spring configuration and publishes no bean: {@link ShopifyAutoConfiguration} registers the
+ * Spring configuration and publishes no bean: {@code ShopifyAutoConfiguration} registers the
  * mapper under the qualifier {@link ShopifyObjectMapper}, and the {@code ObjectMapper} of the
  * application stays as the application configures it.
  */

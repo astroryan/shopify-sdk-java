@@ -1,6 +1,6 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.shopify.config;
 
-import com.shopify.sdk.exception.ShopifyConfigException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyConfigException;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;

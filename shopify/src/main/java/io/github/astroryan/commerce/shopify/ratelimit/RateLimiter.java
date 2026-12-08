@@ -1,4 +1,4 @@
-package com.shopify.sdk.ratelimit;
+package io.github.astroryan.commerce.shopify.ratelimit;
 
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;

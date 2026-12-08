@@ -1,10 +1,10 @@
-package com.shopify.sdk.service.discount;
+package io.github.astroryan.commerce.shopify.service.discount;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.model.discount.DiscountCode;
-import com.shopify.sdk.model.discount.PriceRule;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.model.discount.DiscountCode;
+import io.github.astroryan.commerce.shopify.model.discount.PriceRule;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.payment;
+package io.github.astroryan.commerce.shopify.model.payment;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

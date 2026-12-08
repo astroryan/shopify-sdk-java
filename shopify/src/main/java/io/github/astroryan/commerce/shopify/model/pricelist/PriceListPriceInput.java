@@ -1,7 +1,7 @@
-package com.shopify.sdk.model.pricelist;
+package io.github.astroryan.commerce.shopify.model.pricelist;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.MoneyInput;
+import io.github.astroryan.commerce.shopify.model.common.MoneyInput;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

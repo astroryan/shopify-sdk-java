@@ -1,4 +1,4 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import okhttp3.mockwebserver.RecordedRequest;

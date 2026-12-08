@@ -1,0 +1,66 @@
+plugins {
+    id 'commerce.publish'
+    id 'commerce.live-test'
+}
+
+description = 'Commerce SDK for Shopify: Admin GraphQL, Admin REST and Storefront API clients'
+
+dependencies {
+    api project(':core')
+
+    // Spring Boot: stays in this module while the legacy services are Spring beans
+    api 'org.springframework.boot:spring-boot-starter'
+    api 'org.springframework.boot:spring-boot-starter-web'
+    api 'org.springframework.boot:spring-boot-starter-webflux'
+    api 'org.springframework.boot:spring-boot-starter-validation'
+
+    // GraphQL
+    api "com.graphql-java:graphql-java:${graphqlJavaVersion}"
+    implementation "com.graphql-java:graphql-java-extended-scalars:24.1"
+
+    // HTTP Client
+    api "com.squareup.okhttp3:okhttp:${okhttpVersion}"
+
+    // JSON Processing
+    api 'com.fasterxml.jackson.core:jackson-databind'
+    api 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // JWT
+    api "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
+
+    // Crypto
+    api 'org.bouncycastle:bcprov-jdk18on:1.87'
+
+    // Utilities
+    api 'org.apache.commons:commons-lang3:3.22.0'
+
+    // Logging
+    api 'org.slf4j:slf4j-api'
+
+    // Testing
+    testImplementation testFixtures(project(':core'))
+    // The integration tests start the SDK through its auto-configuration, which is in the starter
+    testImplementation project(':spring-boot-starter')
+    testImplementation ('org.springframework.boot:spring-boot-starter-test') {
+        exclude group: 'com.vaadin.external.google', module: 'android-json'
+    }
+    testImplementation 'org.junit.platform:junit-platform-suite'
+}
+
+tasks.named('integrationTest') {
+    // Set system properties for test environment
+    systemProperty 'spring.profiles.active', 'test'
+    systemProperty 'shopify.use-ssl', 'false'
+    systemProperty 'test.mode', 'true'
+}
+
+javadoc {
+    // Exclude problematic files with Lombok-generated classes
+    exclude '**/ShopifyHttpRequest.java'
+}

@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.storefront.cart;
+package io.github.astroryan.commerce.shopify.model.storefront.cart;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.storefront.common.MailingAddressInput;
+import io.github.astroryan.commerce.shopify.model.storefront.common.MailingAddressInput;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

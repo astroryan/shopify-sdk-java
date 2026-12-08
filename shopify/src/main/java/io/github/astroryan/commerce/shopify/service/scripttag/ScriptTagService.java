@@ -1,9 +1,9 @@
-package com.shopify.sdk.service.scripttag;
+package io.github.astroryan.commerce.shopify.service.scripttag;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.model.scripttag.ScriptTag;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.model.scripttag.ScriptTag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

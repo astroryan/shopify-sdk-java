@@ -1,14 +1,14 @@
-package com.shopify.sdk.service.customer;
+package io.github.astroryan.commerce.shopify.service.customer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.graphql.GraphQLResponse;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.common.ID;
-import com.shopify.sdk.model.customer.*;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.common.ID;
+import io.github.astroryan.commerce.shopify.model.customer.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

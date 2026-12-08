@@ -175,7 +175,7 @@ qualifier `@ShopifyObjectMapper`.
 
 Your application's `ObjectMapper` is not touched: the SDK neither uses it nor replaces it, and
 `spring.jackson.*` settings apply to your mapper only. This holds with auto-configuration and
-when you component-scan `com.shopify.sdk`. (Up to 1.2.2 the SDK published a `@Primary` mapper
+when you component-scan `io.github.astroryan.commerce.shopify`. (Up to 1.2.2 the SDK published a `@Primary` mapper
 that became the mapper of the whole application.)
 
 To replace the SDK's mapper on purpose, define a bean with the same name and qualifier.
@@ -257,9 +257,9 @@ dependencies {
 ### Basic Usage with Private App Token (Recommended)
 
 ```java
-import com.shopify.sdk.service.product.ProductService;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.model.product.ProductConnection;
+import io.github.astroryan.commerce.shopify.service.product.ProductService;
+import io.github.astroryan.commerce.shopify.model.product.Product;
+import io.github.astroryan.commerce.shopify.model.product.ProductConnection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -289,8 +289,8 @@ public class ShopifyIntegrationService {
 ### Product Management Example
 
 ```java
-import com.shopify.sdk.service.product.ProductService;
-import com.shopify.sdk.model.product.*;
+import io.github.astroryan.commerce.shopify.service.product.ProductService;
+import io.github.astroryan.commerce.shopify.model.product.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;

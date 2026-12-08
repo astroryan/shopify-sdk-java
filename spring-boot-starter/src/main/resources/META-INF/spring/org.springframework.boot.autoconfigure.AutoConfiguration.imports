@@ -1,1 +1,4 @@
-com.shopify.sdk.config.ShopifyAutoConfiguration
+io.github.astroryan.commerce.starter.shopify.ShopifyAutoConfiguration
+io.github.astroryan.commerce.starter.shoplineglobal.ShoplineGlobalAutoConfiguration
+io.github.astroryan.commerce.starter.shoplineasia.ShoplineAsiaAutoConfiguration
+io.github.astroryan.commerce.starter.cafe24.Cafe24AutoConfiguration

@@ -1,9 +1,9 @@
-package com.shopify.sdk.service.draftorder;
+package io.github.astroryan.commerce.shopify.service.draftorder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.model.draftorder.DraftOrder;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.model.draftorder.DraftOrder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

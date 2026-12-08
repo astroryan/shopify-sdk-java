@@ -1,11 +1,11 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.metafield.Metafield;
-import com.shopify.sdk.model.metafield.MetafieldType;
-import com.shopify.sdk.service.metafield.MetafieldService.MetafieldInput;
-import com.shopify.sdk.service.metafield.MetafieldService.MetafieldUpdateRequest;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.metafield.Metafield;
+import io.github.astroryan.commerce.shopify.model.metafield.MetafieldType;
+import io.github.astroryan.commerce.shopify.service.metafield.MetafieldService.MetafieldInput;
+import io.github.astroryan.commerce.shopify.service.metafield.MetafieldService.MetafieldUpdateRequest;
 import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

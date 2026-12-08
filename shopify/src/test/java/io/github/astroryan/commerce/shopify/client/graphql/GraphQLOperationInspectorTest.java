@@ -1,4 +1,4 @@
-package com.shopify.sdk.client.graphql;
+package io.github.astroryan.commerce.shopify.client.graphql;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.webhook;
+package io.github.astroryan.commerce.shopify.webhook;
 
 /**
  * Enumeration of Shopify webhook event types.

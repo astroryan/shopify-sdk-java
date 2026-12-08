@@ -1,4 +1,4 @@
-package com.shopify.sdk.session;
+package io.github.astroryan.commerce.shopify.session;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.collection;
+package io.github.astroryan.commerce.shopify.model.collection;
 
 /**
  * Specifies the relationship between the column and the condition.

@@ -1,21 +1,24 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.starter.shopify;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.ShopifyApi;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.StorefrontGraphQLClient;
-import com.shopify.sdk.client.graphql.GraphQLClient;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.client.rest.RestClient;
-import com.shopify.sdk.client.rest.RestClientImpl;
-import com.shopify.sdk.exception.ShopifyConfigException;
-import com.shopify.sdk.model.common.ApiVersion;
-import com.shopify.sdk.service.product.ProductService;
-import com.shopify.sdk.session.InMemorySessionStore;
-import com.shopify.sdk.session.SessionStore;
-import com.shopify.sdk.webhook.WebhookController;
-import com.shopify.sdk.webhook.WebhookProcessor;
+import io.github.astroryan.commerce.shopify.ShopifyApi;
+import io.github.astroryan.commerce.shopify.config.JacksonConfiguration;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.StorefrontGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLClient;
+import io.github.astroryan.commerce.shopify.model.product.Product;
+import io.github.astroryan.commerce.shopify.client.rest.RestClient;
+import io.github.astroryan.commerce.shopify.client.rest.RestClientImpl;
+import io.github.astroryan.commerce.shopify.exception.ShopifyConfigException;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.service.product.ProductService;
+import io.github.astroryan.commerce.shopify.session.InMemorySessionStore;
+import io.github.astroryan.commerce.shopify.session.SessionStore;
+import io.github.astroryan.commerce.starter.webhook.WebhookController;
+import io.github.astroryan.commerce.shopify.webhook.WebhookProcessor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -37,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Starts an application the way a consumer of the SDK does: with Spring Boot auto-configuration
- * and without component scanning of {@code com.shopify.sdk}. The SDK must configure itself.
+ * and without component scanning of {@code io.github.astroryan.commerce.shopify}. The SDK must configure itself.
  */
 class ShopifyAutoConfigurationRegistrationTest {
 

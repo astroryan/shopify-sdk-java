@@ -1,6 +1,7 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.starter.shopify;
 
-import com.shopify.sdk.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

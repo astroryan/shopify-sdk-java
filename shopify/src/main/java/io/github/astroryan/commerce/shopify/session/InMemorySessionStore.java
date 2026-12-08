@@ -1,4 +1,4 @@
-package com.shopify.sdk.session;
+package io.github.astroryan.commerce.shopify.session;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

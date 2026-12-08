@@ -1,10 +1,10 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.exception.ShopifyGraphQLException;
-import com.shopify.sdk.model.order.Order;
-import com.shopify.sdk.model.product.Product;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
+import io.github.astroryan.commerce.shopify.model.order.Order;
+import io.github.astroryan.commerce.shopify.model.product.Product;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.DisplayName;

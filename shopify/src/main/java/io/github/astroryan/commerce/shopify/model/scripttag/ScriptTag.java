@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.scripttag;
+package io.github.astroryan.commerce.shopify.model.scripttag;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;

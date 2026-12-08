@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.orderedit;
+package io.github.astroryan.commerce.shopify.model.orderedit;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;

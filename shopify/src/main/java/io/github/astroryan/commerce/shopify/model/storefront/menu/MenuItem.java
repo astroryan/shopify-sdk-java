@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.storefront.menu;
+package io.github.astroryan.commerce.shopify.model.storefront.menu;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

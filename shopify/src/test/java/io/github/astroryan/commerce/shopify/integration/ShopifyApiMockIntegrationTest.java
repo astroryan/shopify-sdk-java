@@ -1,13 +1,13 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.client.graphql.GraphQLResponse;
-import com.shopify.sdk.exception.ShopifyGraphQLException;
-import com.shopify.sdk.model.order.Order;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.service.product.ProductService;
-import com.shopify.sdk.service.rest.RestOrderService;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse;
+import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
+import io.github.astroryan.commerce.shopify.model.order.Order;
+import io.github.astroryan.commerce.shopify.model.product.Product;
+import io.github.astroryan.commerce.shopify.service.product.ProductService;
+import io.github.astroryan.commerce.shopify.service.rest.RestOrderService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;

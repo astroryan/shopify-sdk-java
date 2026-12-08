@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.refund;
+package io.github.astroryan.commerce.shopify.model.refund;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

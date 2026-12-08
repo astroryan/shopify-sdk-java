@@ -1,0 +1,34 @@
+plugins {
+    id 'commerce.publish'
+}
+
+description = 'Commerce SDK Spring Boot starter: auto-configuration and webhook endpoint for the platform modules on the classpath'
+
+dependencies {
+    api project(':core')
+
+    // An application adds the platform modules it uses; each auto-configuration needs its own module only
+    compileOnly project(':shopify')
+    compileOnly project(':shopline-global')
+    compileOnly project(':shopline-asia')
+    compileOnly project(':cafe24')
+
+    api 'org.springframework.boot:spring-boot-autoconfigure'
+    api 'org.springframework:spring-web'
+    // The webhook endpoint is a servlet controller; the application's web stack supplies the API
+    compileOnly 'jakarta.servlet:jakarta.servlet-api'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // Testing
+    testImplementation project(':shopify')
+    testImplementation project(':shopline-global')
+    testImplementation project(':shopline-asia')
+    testImplementation project(':cafe24')
+    testImplementation ('org.springframework.boot:spring-boot-starter-test') {
+        exclude group: 'com.vaadin.external.google', module: 'android-json'
+    }
+}

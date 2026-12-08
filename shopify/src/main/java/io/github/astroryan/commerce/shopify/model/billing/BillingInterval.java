@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.billing;
+package io.github.astroryan.commerce.shopify.model.billing;
 
 /**
  * Billing intervals for app subscriptions.

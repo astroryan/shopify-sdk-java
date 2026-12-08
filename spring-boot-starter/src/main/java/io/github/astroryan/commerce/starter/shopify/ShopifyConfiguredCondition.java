@@ -1,4 +1,4 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.starter.shopify;
 
 import org.springframework.boot.autoconfigure.condition.ConditionMessage;
 import org.springframework.boot.autoconfigure.condition.ConditionOutcome;

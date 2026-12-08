@@ -1,6 +1,6 @@
-package com.shopify.sdk.service.proxy;
+package io.github.astroryan.commerce.shopify.service.proxy;
 
-import com.shopify.sdk.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

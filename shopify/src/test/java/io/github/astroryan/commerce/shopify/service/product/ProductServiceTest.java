@@ -1,14 +1,14 @@
-package com.shopify.sdk.service.product;
+package io.github.astroryan.commerce.shopify.service.product;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.graphql.GraphQLResponse;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.model.product.ProductConnection;
-import com.shopify.sdk.service.product.ProductInput;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse;
+import io.github.astroryan.commerce.shopify.model.product.Product;
+import io.github.astroryan.commerce.shopify.model.product.ProductConnection;
+import io.github.astroryan.commerce.shopify.service.product.ProductInput;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;

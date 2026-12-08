@@ -1,4 +1,4 @@
-package com.shopify.sdk.client;
+package io.github.astroryan.commerce.shopify.client;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

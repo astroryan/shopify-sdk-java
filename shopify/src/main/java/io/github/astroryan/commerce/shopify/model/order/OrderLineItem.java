@@ -1,10 +1,10 @@
-package com.shopify.sdk.model.order;
+package io.github.astroryan.commerce.shopify.model.order;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.ID;
-import com.shopify.sdk.model.common.Weight;
-import com.shopify.sdk.model.refund.MoneyBag;
-import com.shopify.sdk.graphql.scalar.MoneyScalar;
+import io.github.astroryan.commerce.shopify.model.common.ID;
+import io.github.astroryan.commerce.shopify.model.common.Weight;
+import io.github.astroryan.commerce.shopify.model.refund.MoneyBag;
+import io.github.astroryan.commerce.shopify.graphql.scalar.MoneyScalar;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

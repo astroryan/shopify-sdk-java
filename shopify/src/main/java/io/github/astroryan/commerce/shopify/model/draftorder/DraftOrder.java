@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.draftorder;
+package io.github.astroryan.commerce.shopify.model.draftorder;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;

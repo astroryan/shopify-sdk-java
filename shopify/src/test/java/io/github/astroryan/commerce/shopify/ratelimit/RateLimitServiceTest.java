@@ -1,4 +1,4 @@
-package com.shopify.sdk.ratelimit;
+package io.github.astroryan.commerce.shopify.ratelimit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

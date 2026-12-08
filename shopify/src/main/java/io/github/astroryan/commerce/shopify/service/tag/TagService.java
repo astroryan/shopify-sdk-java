@@ -1,8 +1,8 @@
-package com.shopify.sdk.service.tag;
+package io.github.astroryan.commerce.shopify.service.tag;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,7 +44,7 @@ public class TagService {
                 .map(r -> extractMutationResult(r, "tagsRemove"));
     }
 
-    private JsonNode extractMutationResult(com.shopify.sdk.client.graphql.GraphQLResponse response, String mutationName) {
+    private JsonNode extractMutationResult(io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse response, String mutationName) {
         JsonNode data = response.getData();
         if (data != null && data.has(mutationName)) {
             JsonNode result = data.get(mutationName);

@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.common;
+package io.github.astroryan.commerce.shopify.model.common;
 
 /**
  * Types of API clients available.

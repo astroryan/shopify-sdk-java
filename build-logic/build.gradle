@@ -1,0 +1,21 @@
+plugins {
+    id 'groovy-gradle-plugin'
+}
+
+repositories {
+    gradlePluginPortal()
+    mavenCentral()
+}
+
+dependencies {
+    // The plugins that the convention plugins apply
+    implementation 'io.spring.gradle:dependency-management-plugin:1.1.7'
+    implementation 'com.vanniktech:gradle-maven-publish-plugin:0.37.0'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.5'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

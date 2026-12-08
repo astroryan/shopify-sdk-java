@@ -1,7 +1,7 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.exception.ShopifyGraphQLException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
 import okhttp3.mockwebserver.MockResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

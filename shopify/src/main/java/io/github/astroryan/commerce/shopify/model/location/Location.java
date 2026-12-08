@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.location;
+package io.github.astroryan.commerce.shopify.model.location;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;

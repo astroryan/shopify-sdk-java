@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.order;
+package io.github.astroryan.commerce.shopify.model.order;
 
 /**
  * The order's fulfillment status as displayed to the merchant (Order.displayFulfillmentStatus).

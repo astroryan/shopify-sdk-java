@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.collection;
+package io.github.astroryan.commerce.shopify.model.collection;
 
 /**
  * Specifies the property of a product to match against.

@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.pricelist;
+package io.github.astroryan.commerce.shopify.model.pricelist;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

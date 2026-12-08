@@ -1,11 +1,11 @@
-package com.shopify.sdk.service.taxonomy;
+package io.github.astroryan.commerce.shopify.service.taxonomy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.taxonomy.TaxonomyCategory;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.taxonomy.TaxonomyCategory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

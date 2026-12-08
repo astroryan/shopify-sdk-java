@@ -1,13 +1,13 @@
-package com.shopify.sdk.service.marketing;
+package io.github.astroryan.commerce.shopify.service.marketing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.model.marketing.MarketingActivity;
-import com.shopify.sdk.model.marketing.MarketingActivityConnection;
-import com.shopify.sdk.model.marketing.MarketingActivityEdge;
-import com.shopify.sdk.model.common.PageInfo;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.model.marketing.MarketingActivity;
+import io.github.astroryan.commerce.shopify.model.marketing.MarketingActivityConnection;
+import io.github.astroryan.commerce.shopify.model.marketing.MarketingActivityEdge;
+import io.github.astroryan.commerce.shopify.model.common.PageInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

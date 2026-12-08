@@ -1,11 +1,11 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.checkout.CheckoutBrandingInput;
-import com.shopify.sdk.model.collection.CollectionInput;
-import com.shopify.sdk.model.refund.RefundInput;
-import com.shopify.sdk.model.returns.ReturnDeclineReason;
-import com.shopify.sdk.model.storefront.cart.CartInput;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.checkout.CheckoutBrandingInput;
+import io.github.astroryan.commerce.shopify.model.collection.CollectionInput;
+import io.github.astroryan.commerce.shopify.model.refund.RefundInput;
+import io.github.astroryan.commerce.shopify.model.returns.ReturnDeclineReason;
+import io.github.astroryan.commerce.shopify.model.storefront.cart.CartInput;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;

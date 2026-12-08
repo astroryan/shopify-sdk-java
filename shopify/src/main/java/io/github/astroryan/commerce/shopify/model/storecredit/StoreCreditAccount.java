@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.storecredit;
+package io.github.astroryan.commerce.shopify.model.storecredit;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;

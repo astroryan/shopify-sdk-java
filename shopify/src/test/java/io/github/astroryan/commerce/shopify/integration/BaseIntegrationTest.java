@@ -1,8 +1,8 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.ShopifyApi;
+import io.github.astroryan.commerce.shopify.ShopifyApi;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -47,7 +47,7 @@ public abstract class BaseIntegrationTest {
 
     /**
      * An application as a consumer of the SDK writes it: auto-configuration only, no component
-     * scanning of {@code com.shopify.sdk}. All SDK beans come from ShopifyAutoConfiguration.
+     * scanning of {@code io.github.astroryan.commerce.shopify}. All SDK beans come from ShopifyAutoConfiguration.
      * It is a @TestConfiguration so that the component scan of TestApplication does not pick it up.
      */
     @TestConfiguration(proxyBeanMethods = false)

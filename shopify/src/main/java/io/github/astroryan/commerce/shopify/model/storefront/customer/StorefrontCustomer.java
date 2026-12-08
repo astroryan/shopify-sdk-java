@@ -1,7 +1,7 @@
-package com.shopify.sdk.model.storefront.customer;
+package io.github.astroryan.commerce.shopify.model.storefront.customer;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.storefront.common.MailingAddress;
+import io.github.astroryan.commerce.shopify.model.storefront.common.MailingAddress;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

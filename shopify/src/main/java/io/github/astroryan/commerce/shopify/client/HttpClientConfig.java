@@ -1,8 +1,8 @@
-package com.shopify.sdk.client;
+package io.github.astroryan.commerce.shopify.client;
 
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.model.common.ShopifyConstants;
-import com.shopify.sdk.model.common.ShopifyHeader;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.model.common.ShopifyConstants;
+import io.github.astroryan.commerce.shopify.model.common.ShopifyHeader;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;

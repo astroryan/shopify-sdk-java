@@ -1,8 +1,8 @@
-package com.shopify.sdk.service.invoice;
+package io.github.astroryan.commerce.shopify.service.invoice;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

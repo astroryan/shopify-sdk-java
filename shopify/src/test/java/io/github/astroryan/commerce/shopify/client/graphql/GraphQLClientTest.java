@@ -1,11 +1,11 @@
-package com.shopify.sdk.client.graphql;
+package io.github.astroryan.commerce.shopify.client.graphql;
 
-import com.shopify.sdk.client.HttpClientConfig;
-import com.shopify.sdk.config.JacksonConfiguration;
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.exception.ShopifyGraphQLException;
-import com.shopify.sdk.exception.ShopifyHttpException;
-import com.shopify.sdk.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.client.HttpClientConfig;
+import io.github.astroryan.commerce.shopify.config.JacksonConfiguration;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;

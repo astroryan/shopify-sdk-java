@@ -1,12 +1,12 @@
-package com.shopify.sdk.service.validation;
+package io.github.astroryan.commerce.shopify.service.validation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.validation.*;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.validation.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -50,7 +50,7 @@ public class ValidationService {
                 .map(r -> extractFromResponse(r, "validations", ValidationConnection.class));
     }
 
-    private <T> T extractFromResponse(com.shopify.sdk.client.graphql.GraphQLResponse response, String field, Class<T> clazz) {
+    private <T> T extractFromResponse(io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse response, String field, Class<T> clazz) {
         try {
             JsonNode data = response.getData();
             if (data != null && data.has(field) && !data.get(field).isNull()) return objectMapper.treeToValue(toDtoShape(data.get(field)), clazz);

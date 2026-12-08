@@ -1,7 +1,7 @@
-package com.shopify.sdk.client.graphql;
+package io.github.astroryan.commerce.shopify.client.graphql;
 
-import com.shopify.sdk.exception.ShopifyGraphQLException;
-import com.shopify.sdk.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;

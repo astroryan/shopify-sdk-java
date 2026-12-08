@@ -1,8 +1,8 @@
-package com.shopify.sdk.client.graphql;
+package io.github.astroryan.commerce.shopify.client.graphql;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.exception.ShopifyGraphQLException;
-import com.shopify.sdk.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.reactive.function.client.WebClientRequestException;

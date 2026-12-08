@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.deliverypromise;
+package io.github.astroryan.commerce.shopify.model.deliverypromise;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

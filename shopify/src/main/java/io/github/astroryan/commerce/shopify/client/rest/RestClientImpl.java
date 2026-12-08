@@ -1,12 +1,12 @@
-package com.shopify.sdk.client.rest;
+package io.github.astroryan.commerce.shopify.client.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.client.HttpClientConfig;
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.common.ApiVersion;
+import io.github.astroryan.commerce.shopify.client.HttpClientConfig;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;

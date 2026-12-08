@@ -1,13 +1,13 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.model.customer.MailingAddressInput;
-import com.shopify.sdk.model.returns.ReturnInput;
-import com.shopify.sdk.model.returns.ReturnLineItemInput;
-import com.shopify.sdk.model.returns.ReturnReason;
-import com.shopify.sdk.model.returns.ReturnStatus;
-import com.shopify.sdk.service.fulfillment.FulfillmentService;
-import com.shopify.sdk.service.location.LocationService;
+import io.github.astroryan.commerce.shopify.model.customer.MailingAddressInput;
+import io.github.astroryan.commerce.shopify.model.returns.ReturnInput;
+import io.github.astroryan.commerce.shopify.model.returns.ReturnLineItemInput;
+import io.github.astroryan.commerce.shopify.model.returns.ReturnReason;
+import io.github.astroryan.commerce.shopify.model.returns.ReturnStatus;
+import io.github.astroryan.commerce.shopify.service.fulfillment.FulfillmentService;
+import io.github.astroryan.commerce.shopify.service.location.LocationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;

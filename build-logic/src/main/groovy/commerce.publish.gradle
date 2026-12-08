@@ -1,0 +1,61 @@
+// Convention for a published module: io.github.astroryan:commerce-sdk-<module>:<version> on Maven Central.
+
+import com.vanniktech.maven.publish.JavaLibrary
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.SourcesJar
+
+plugins {
+    id 'commerce.java-library'
+    id 'com.vanniktech.maven.publish'
+}
+
+// Publishing configuration for vanniktech plugin
+mavenPublishing {
+    // The jar, its sources and an empty javadoc jar (Maven Central requires one)
+    configure(new JavaLibrary(new JavadocJar.Empty(), new SourcesJar.Sources()))
+
+    // Releases and snapshots both go through the Central Portal (OSSRH hosts were shut down)
+    publishToMavenCentral()
+    signAllPublications()
+
+    coordinates(project.group.toString(), "commerce-sdk-${project.name}", project.version.toString())
+
+    pom {
+        name = "commerce-sdk-${project.name}"
+        // The module sets its description after this plugin is applied
+        description = project.provider { project.description }
+        url = 'https://github.com/astroryan/shopify-sdk-java'
+
+        licenses {
+            license {
+                name = 'The Apache License, Version 2.0'
+                url = 'http://www.apache.org/licenses/LICENSE-2.0.txt'
+            }
+        }
+
+        developers {
+            developer {
+                id = 'astroryan'
+                name = 'Ryan Kim'
+                email = 'ryan@astroryan.com'
+            }
+        }
+
+        scm {
+            connection = 'scm:git:git://github.com/astroryan/shopify-sdk-java.git'
+            developerConnection = 'scm:git:ssh://github.com:astroryan/shopify-sdk-java.git'
+            url = 'https://github.com/astroryan/shopify-sdk-java'
+        }
+    }
+}
+
+// Signing is handled by vanniktech maven publish plugin
+// The plugin automatically signs all publications when credentials are available
+
+// Task to display publish info
+tasks.register('publishInfo') {
+    doLast {
+        println "Publishing ${project.group}:commerce-sdk-${project.name}:${project.version}"
+        println "To Maven Central via Portal API"
+    }
+}

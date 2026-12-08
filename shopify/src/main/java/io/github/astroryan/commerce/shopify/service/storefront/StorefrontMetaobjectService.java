@@ -1,14 +1,14 @@
-package com.shopify.sdk.service.storefront;
+package io.github.astroryan.commerce.shopify.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.shopify.sdk.client.StorefrontGraphQLClient;
-import com.shopify.sdk.model.storefront.metaobject.Metaobject;
-import com.shopify.sdk.model.storefront.metaobject.MetaobjectConnection;
-import com.shopify.sdk.model.storefront.metaobject.MetaobjectEdge;
-import com.shopify.sdk.model.common.PageInfo;
+import io.github.astroryan.commerce.shopify.client.StorefrontGraphQLClient;
+import io.github.astroryan.commerce.shopify.model.storefront.metaobject.Metaobject;
+import io.github.astroryan.commerce.shopify.model.storefront.metaobject.MetaobjectConnection;
+import io.github.astroryan.commerce.shopify.model.storefront.metaobject.MetaobjectEdge;
+import io.github.astroryan.commerce.shopify.model.common.PageInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

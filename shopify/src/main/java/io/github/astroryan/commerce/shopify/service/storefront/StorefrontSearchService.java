@@ -1,11 +1,11 @@
-package com.shopify.sdk.service.storefront;
+package io.github.astroryan.commerce.shopify.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.StorefrontGraphQLClient;
-import com.shopify.sdk.model.storefront.search.PredictiveSearchResult;
-import com.shopify.sdk.model.storefront.search.SearchType;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.StorefrontGraphQLClient;
+import io.github.astroryan.commerce.shopify.model.storefront.search.PredictiveSearchResult;
+import io.github.astroryan.commerce.shopify.model.storefront.search.SearchType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

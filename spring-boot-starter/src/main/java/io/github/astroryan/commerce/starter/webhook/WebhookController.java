@@ -1,5 +1,6 @@
-package com.shopify.sdk.webhook;
+package io.github.astroryan.commerce.starter.webhook;
 
+import io.github.astroryan.commerce.shopify.webhook.WebhookProcessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

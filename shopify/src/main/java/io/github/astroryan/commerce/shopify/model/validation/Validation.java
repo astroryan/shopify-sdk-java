@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.validation;
+package io.github.astroryan.commerce.shopify.model.validation;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

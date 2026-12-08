@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.collection;
+package io.github.astroryan.commerce.shopify.model.collection;
 
 /**
  * The sort order for products in a collection.

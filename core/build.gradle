@@ -1,0 +1,27 @@
+plugins {
+    id 'commerce.publish'
+    // The contract kit (design section 8.2) is the test-fixtures source set: src/testFixtures
+    id 'java-test-fixtures'
+}
+
+description = 'Commerce SDK core: the unified commerce API and the runtime shared by all platform modules'
+
+// No Spring dependency belongs in this module.
+dependencies {
+    api 'io.projectreactor:reactor-core'
+    api 'io.projectreactor.netty:reactor-netty-http'
+    api 'com.fasterxml.jackson.core:jackson-databind'
+    api 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+    api 'org.slf4j:slf4j-api'
+
+    testFixturesApi 'org.junit.jupiter:junit-jupiter'
+    testFixturesApi 'org.assertj:assertj-core'
+}
+
+// The contract kit is used by the platform modules of this build and is not published: published
+// test fixtures would put JUnit and AssertJ into this module's POM as optional dependencies.
+['testFixturesApiElements', 'testFixturesRuntimeElements', 'testFixturesSourcesElements'].each { name ->
+    configurations.matching { it.name == name }.configureEach { variant ->
+        components.java.withVariantsFromConfiguration(variant) { skip() }
+    }
+}

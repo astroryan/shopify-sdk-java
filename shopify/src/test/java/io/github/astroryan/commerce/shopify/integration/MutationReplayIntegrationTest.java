@@ -1,10 +1,10 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.exception.ShopifyHttpException;
-import com.shopify.sdk.model.billing.input.UsageRecordInput;
-import com.shopify.sdk.service.inventory.InventoryService.InventoryChange;
-import com.shopify.sdk.service.product.ProductInput;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.model.billing.input.UsageRecordInput;
+import io.github.astroryan.commerce.shopify.service.inventory.InventoryService.InventoryChange;
+import io.github.astroryan.commerce.shopify.service.product.ProductInput;
 import okhttp3.mockwebserver.MockResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

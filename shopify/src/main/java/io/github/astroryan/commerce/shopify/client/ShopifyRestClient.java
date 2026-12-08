@@ -1,8 +1,8 @@
-package com.shopify.sdk.client;
+package io.github.astroryan.commerce.shopify.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.client.rest.RestClient;
-import com.shopify.sdk.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.client.rest.RestClient;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

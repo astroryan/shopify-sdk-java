@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.metaobject;
+package io.github.astroryan.commerce.shopify.model.metaobject;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.model.metafield.MetafieldDefinitionType;
+import io.github.astroryan.commerce.shopify.model.metafield.MetafieldDefinitionType;
 import lombok.Data;
 
 @Data

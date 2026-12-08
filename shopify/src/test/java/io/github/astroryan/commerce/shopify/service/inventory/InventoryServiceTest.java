@@ -1,14 +1,14 @@
-package com.shopify.sdk.service.inventory;
+package io.github.astroryan.commerce.shopify.service.inventory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.client.graphql.GraphQLResponse;
-import com.shopify.sdk.config.JacksonConfiguration;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.inventory.InventoryItem;
-import com.shopify.sdk.model.inventory.InventoryLevel;
+import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.client.graphql.GraphQLResponse;
+import io.github.astroryan.commerce.shopify.config.JacksonConfiguration;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.inventory.InventoryItem;
+import io.github.astroryan.commerce.shopify.model.inventory.InventoryLevel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

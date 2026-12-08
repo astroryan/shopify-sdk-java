@@ -1,4 +1,4 @@
-package com.shopify.sdk.auth;
+package io.github.astroryan.commerce.shopify.auth;
 
 import io.jsonwebtoken.Claims;
 import lombok.AllArgsConstructor;

@@ -1,8 +1,8 @@
-package com.shopify.sdk.client;
+package io.github.astroryan.commerce.shopify.client;
 
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.exception.ShopifyHttpException;
-import com.shopify.sdk.model.common.LogSeverity;
+import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
+import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
+import io.github.astroryan.commerce.shopify.model.common.LogSeverity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

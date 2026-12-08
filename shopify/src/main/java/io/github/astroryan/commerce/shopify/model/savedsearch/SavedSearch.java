@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.savedsearch;
+package io.github.astroryan.commerce.shopify.model.savedsearch;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.storefront.common;
+package io.github.astroryan.commerce.shopify.model.storefront.common;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

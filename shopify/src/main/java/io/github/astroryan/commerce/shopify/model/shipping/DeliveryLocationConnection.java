@@ -1,8 +1,8 @@
-package com.shopify.sdk.model.shipping;
+package io.github.astroryan.commerce.shopify.model.shipping;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.common.PageInfo;
-import com.shopify.sdk.model.location.Location;
+import io.github.astroryan.commerce.shopify.model.common.PageInfo;
+import io.github.astroryan.commerce.shopify.model.location.Location;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

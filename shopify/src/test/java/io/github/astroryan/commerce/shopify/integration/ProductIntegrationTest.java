@@ -1,12 +1,12 @@
-package com.shopify.sdk.integration;
+package io.github.astroryan.commerce.shopify.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.common.CountPrecision;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.model.product.ProductConnection;
-import com.shopify.sdk.model.product.ProductStatus;
-import com.shopify.sdk.service.product.ProductInput;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.common.CountPrecision;
+import io.github.astroryan.commerce.shopify.model.product.Product;
+import io.github.astroryan.commerce.shopify.model.product.ProductConnection;
+import io.github.astroryan.commerce.shopify.model.product.ProductStatus;
+import io.github.astroryan.commerce.shopify.service.product.ProductInput;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;

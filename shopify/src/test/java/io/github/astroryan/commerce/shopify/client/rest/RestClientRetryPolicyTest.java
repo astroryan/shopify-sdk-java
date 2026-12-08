@@ -1,4 +1,4 @@
-package com.shopify.sdk.client.rest;
+package io.github.astroryan.commerce.shopify.client.rest;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

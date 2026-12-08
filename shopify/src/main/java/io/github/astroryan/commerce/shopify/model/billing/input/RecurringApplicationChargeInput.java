@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.billing.input;
+package io.github.astroryan.commerce.shopify.model.billing.input;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;

@@ -1,4 +1,4 @@
-package com.shopify.sdk.retry;
+package io.github.astroryan.commerce.shopify.retry;
 
 import lombok.Builder;
 import lombok.Data;

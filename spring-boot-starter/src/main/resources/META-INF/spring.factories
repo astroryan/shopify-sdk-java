@@ -1,2 +1,2 @@
 org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
-com.shopify.sdk.config.ShopifyAutoConfiguration
+io.github.astroryan.commerce.starter.shopify.ShopifyAutoConfiguration

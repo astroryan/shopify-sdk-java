@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.transaction;
+package io.github.astroryan.commerce.shopify.model.transaction;
 
 /**
  * The status of a transaction.

@@ -1,9 +1,9 @@
-package com.shopify.sdk.session;
+package io.github.astroryan.commerce.shopify.session;
 
-import com.shopify.sdk.auth.AccessTokenResponse;
-import com.shopify.sdk.auth.JwtClaims;
-import com.shopify.sdk.auth.JwtTokenValidator;
-import com.shopify.sdk.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.auth.AccessTokenResponse;
+import io.github.astroryan.commerce.shopify.auth.JwtClaims;
+import io.github.astroryan.commerce.shopify.auth.JwtTokenValidator;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

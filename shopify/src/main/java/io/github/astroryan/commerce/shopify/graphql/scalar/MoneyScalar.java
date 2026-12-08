@@ -1,4 +1,4 @@
-package com.shopify.sdk.graphql.scalar;
+package io.github.astroryan.commerce.shopify.graphql.scalar;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;

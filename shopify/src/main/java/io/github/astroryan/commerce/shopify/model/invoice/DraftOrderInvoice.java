@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.invoice;
+package io.github.astroryan.commerce.shopify.model.invoice;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

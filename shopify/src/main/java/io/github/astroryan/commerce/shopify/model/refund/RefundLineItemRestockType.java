@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.refund;
+package io.github.astroryan.commerce.shopify.model.refund;
 
 /**
  * The type of restock for a refund line item.

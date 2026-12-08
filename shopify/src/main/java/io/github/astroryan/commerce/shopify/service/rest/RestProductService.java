@@ -1,11 +1,11 @@
-package com.shopify.sdk.service.rest;
+package io.github.astroryan.commerce.shopify.service.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyObjectMapper;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.product.Product;
+import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
+import io.github.astroryan.commerce.shopify.client.ShopifyRestClient;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.product.Product;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +20,7 @@ import java.util.Map;
  *
  * @deprecated Shopify deprecated listing, creating, updating and deleting products through the
  *             REST Admin API as of version 2024-04. The endpoints are still documented for 2026-10;
- *             use {@link com.shopify.sdk.service.product.ProductService} (GraphQL) for new code.
+ *             use {@link io.github.astroryan.commerce.shopify.service.product.ProductService} (GraphQL) for new code.
  */
 @Deprecated
 @Slf4j

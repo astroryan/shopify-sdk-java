@@ -1,4 +1,4 @@
-package com.shopify.sdk.monitoring;
+package io.github.astroryan.commerce.shopify.monitoring;
 
 import lombok.Data;
 

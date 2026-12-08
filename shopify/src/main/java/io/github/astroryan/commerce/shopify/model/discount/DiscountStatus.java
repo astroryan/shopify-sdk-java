@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.discount;
+package io.github.astroryan.commerce.shopify.model.discount;
 
 /**
  * The status of a discount.

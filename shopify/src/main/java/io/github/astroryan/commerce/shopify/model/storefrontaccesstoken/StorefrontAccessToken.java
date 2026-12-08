@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.storefrontaccesstoken;
+package io.github.astroryan.commerce.shopify.model.storefrontaccesstoken;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Data;

@@ -1,12 +1,12 @@
-package com.shopify.sdk.config;
+package io.github.astroryan.commerce.shopify.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.shopify.sdk.ShopifyApi;
-import com.shopify.sdk.TestApplication;
-import com.shopify.sdk.exception.ShopifyApiException;
-import com.shopify.sdk.model.product.Product;
+import io.github.astroryan.commerce.shopify.ShopifyApi;
+import io.github.astroryan.commerce.shopify.TestApplication;
+import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.shopify.model.product.Product;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import org.junit.jupiter.api.AfterAll;
@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The SDK reads and writes Shopify JSON with its own ObjectMapper and leaves the application's
- * ObjectMapper alone, both when it is auto-configured and when {@code com.shopify.sdk} is scanned.
+ * ObjectMapper alone, both when it is auto-configured and when {@code io.github.astroryan.commerce.shopify} is scanned.
  */
 class ShopifyObjectMapperIsolationTest {
 
@@ -149,7 +149,7 @@ class ShopifyObjectMapperIsolationTest {
         for (String name : context.getBeanDefinitionNames()) {
             Object bean = context.getBean(name);
             Class<?> type = AopUtils.getTargetClass(bean);
-            if (!type.getName().startsWith("com.shopify.sdk.") || bean instanceof ApplicationService) {
+            if (!type.getName().startsWith("io.github.astroryan.commerce.shopify.") || bean instanceof ApplicationService) {
                 continue;
             }
             Field field = ReflectionUtils.findField(type, null, ObjectMapper.class);
@@ -202,7 +202,7 @@ class ShopifyObjectMapperIsolationTest {
     @Test
     @DisplayName("Component-scanned: services use the SDK mapper, the application keeps Spring Boot's mapper")
     void componentScannedApplication() throws Exception {
-        // TestApplication is a @SpringBootApplication in com.shopify.sdk: it scans the SDK's @Service classes
+        // TestApplication is a @SpringBootApplication in io.github.astroryan.commerce.shopify: it scans the SDK's @Service classes
         try (ConfigurableApplicationContext context = start(TestApplication.class, ApplicationCode.class)) {
             assertThat(context.getBeanFactory().getBeanDefinition("productService"))
                 .as("ProductService comes from the component scan, not from the auto-configuration")

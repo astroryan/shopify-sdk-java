@@ -1,9 +1,9 @@
-package com.shopify.sdk.service.product;
+package io.github.astroryan.commerce.shopify.service.product;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shopify.sdk.model.product.ProductStatus;
+import io.github.astroryan.commerce.shopify.model.product.ProductStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

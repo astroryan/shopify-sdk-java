@@ -1,4 +1,4 @@
-package com.shopify.sdk.model.webhook;
+package io.github.astroryan.commerce.shopify.model.webhook;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
