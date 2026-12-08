@@ -1,0 +1,128 @@
+package io.github.astroryan.commerce.contract;
+
+import io.github.astroryan.commerce.api.Capability;
+import io.github.astroryan.commerce.api.CapabilitySupport;
+import io.github.astroryan.commerce.api.CommerceClient;
+import io.github.astroryan.commerce.extension.Extensions;
+import io.github.astroryan.commerce.extension.ProductExtension;
+import io.github.astroryan.commerce.model.CreateProduct;
+import io.github.astroryan.commerce.model.Product;
+import io.github.astroryan.commerce.model.ProductQuery;
+import io.github.astroryan.commerce.model.UpdateProduct;
+import io.github.astroryan.commerce.paging.Page;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+public abstract class ProductContract extends AbstractContract {
+
+    @Test
+    void createThenGetThenDelete() {
+        String scenario = "product-create-get-delete";
+        CommerceClient client = backend().client(scenario);
+        assumeWritesAllowed();
+        CreateProduct request = backend().sample(CreateProduct.class);
+        if (refused(client, Capability.PRODUCT_CREATE, () -> client.products().create(request))) {
+            return;
+        }
+
+        Product created = await(client.products().create(request));
+        assertThat(created.id()).isNotBlank();
+        assertThat(created.store()).isEqualTo(client.store());
+        assertThat(created.title()).isEqualTo(request.title());
+        assertThat(created.variants()).as("a product always shows at least one variant").isNotEmpty();
+        assertOwnPlatformOnly(client, created.extensions());
+
+        Product read = await(client.products().get(created.id()));
+        assertThat(read).isNotNull();
+        assertThat(read.id()).isEqualTo(created.id());
+        assertThat(read.title()).isEqualTo(created.title());
+        assertThat(read.variants()).isNotEmpty();
+
+        await(client.products().delete(created.id()));
+        assertThat(await(client.products().get(created.id()))).as("get after delete").isNull();
+        backend().verifyRecordedRequests(scenario);
+    }
+
+    @Test
+    void updateChangesOnlyTheFieldsThatAreSet() {
+        String scenario = "product-update";
+        CommerceClient client = backend().client(scenario);
+        assumeWritesAllowed();
+        CreateProduct request = backend().sample(CreateProduct.class);
+        if (refused(client, Capability.PRODUCT_CREATE, () -> client.products().create(request))) {
+            return;
+        }
+        Product created = await(client.products().create(request));
+        String newTitle = created.title() + " updated";
+
+        Product updated = await(client.products().update(created.id(), UpdateProduct.builder().title(newTitle).build()));
+        assertThat(updated.id()).isEqualTo(created.id());
+        assertThat(updated.title()).isEqualTo(newTitle);
+
+        Product read = await(client.products().get(created.id()));
+        assertThat(read.title()).isEqualTo(newTitle);
+        assertThat(read.descriptionHtml()).isEqualTo(created.descriptionHtml());
+        assertThat(read.status()).isEqualTo(created.status());
+
+        await(client.products().delete(created.id()));
+        backend().verifyRecordedRequests(scenario);
+    }
+
+    @Test
+    void listReturnsProductsWithTheirVariants() {
+        String scenario = "product-list";
+        CommerceClient client = backend().client(scenario);
+        if (refused(client, Capability.PRODUCT_LIST, () -> client.products().list(ProductQuery.builder().build()))) {
+            return;
+        }
+
+        Page<Product> page = await(client.products().list(ProductQuery.builder().build()));
+        assertThat(page.items()).isNotEmpty();
+        assertThat(page.items()).extracting(Product::id).doesNotHaveDuplicates();
+        assertThat(page.items()).allSatisfy(product -> {
+            assertThat(product.id()).isNotBlank();
+            assertThat(product.store()).isEqualTo(client.store());
+            assertThat(product.variants()).isNotEmpty();
+            assertOwnPlatformOnly(client, product.extensions());
+        });
+        backend().verifyRecordedRequests(scenario);
+    }
+
+    @Test
+    void anExtensionOfAnotherPlatformIsIgnoredAndReported() {
+        String scenario = "product-create-foreign-extension";
+        CommerceClient client = backend().client(scenario);
+        assumeWritesAllowed();
+        ForeignExtension foreign = ForeignExtension.notOf(client.store().platform());
+        CreateProduct sample = backend().sample(CreateProduct.class);
+        CreateProduct request = withExtensions(sample, sample.extensions().with(foreign));
+        if (refused(client, Capability.PRODUCT_CREATE, () -> client.products().create(request))) {
+            return;
+        }
+
+        Product created = await(client.products().create(request));
+        assertThat(backend().ignoredExtensions()).contains(ForeignExtension.class);
+        assertThat(created.extension(ForeignExtension.class)).isEmpty();
+
+        await(client.products().delete(created.id()));
+        backend().verifyRecordedRequests(scenario);
+    }
+
+    @Test
+    void aMissingRequiredExtensionFailsBeforeAnyRequest() {
+        CommerceClient client = backend().client("product-create-missing-extension");
+        CapabilitySupport support = client.capabilities().describe(Capability.PRODUCT_CREATE);
+        Assumptions.assumeTrue(support.requiredExtension().isPresent(), "product creation requires no extension here");
+        CreateProduct request = withExtensions(backend().sample(CreateProduct.class), Extensions.none());
+
+        assertMissingExtensionRefused(support.requiredExtension().get(), () -> client.products().create(request));
+    }
+
+    private static CreateProduct withExtensions(CreateProduct request, Extensions<ProductExtension> extensions) {
+        return new CreateProduct(request.title(), request.descriptionHtml(), request.handle(), request.status(),
+                request.vendor(), request.tags(), request.options(), request.variants(), request.images(), extensions,
+                request.scope());
+    }
+}

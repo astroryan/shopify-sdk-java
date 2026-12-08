@@ -81,18 +81,25 @@ public final class Extensions<X extends PlatformExtension> {
      */
     public <E extends PlatformExtension> Optional<E> select(Platform target, Class<E> type,
                                                             BiConsumer<Platform, Class<?>> ignored) {
-        E selected = null;
+        reportIgnored(target, ignored);
+        X own = byPlatform.get(target);
+        if (own != null && !type.isInstance(own)) {
+            throw new IllegalArgumentException("The extension of " + target + " must be a " + type.getSimpleName()
+                    + " but is a " + own.getClass().getSimpleName());
+        }
+        return Optional.ofNullable(type.cast(own));
+    }
+
+    /**
+     * For an adapter whose platform has no extension for this entity: reports every extension of
+     * another platform to {@code ignored}, as {@link #select} does.
+     */
+    public void reportIgnored(Platform target, BiConsumer<Platform, Class<?>> ignored) {
         for (X extension : byPlatform.values()) {
             if (extension.platform() != target) {
                 ignored.accept(target, extension.getClass());
-            } else if (type.isInstance(extension)) {
-                selected = type.cast(extension);
-            } else {
-                throw new IllegalArgumentException("The extension of " + target + " must be a " + type.getSimpleName()
-                        + " but is a " + extension.getClass().getSimpleName());
             }
         }
-        return Optional.ofNullable(selected);
     }
 
     /** All extensions, in the order of the platform enum. */
