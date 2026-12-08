@@ -1,0 +1,20 @@
+{
+  "files": {
+    "openapi-v20260901.json": {
+      "bytes": 4813887,
+      "registryLatest": "v20260901",
+      "registryTagMd5OfGzip": "4f966b505b14eb6bfc3e6c589bbb4348",
+      "sha256": "0ea960700392cc8197c0518c7c191740f3ccd0e617efac7a548a3a116b40c7d1",
+      "url": "https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz"
+    },
+    "storefront-v20260901.json": {
+      "bytes": 363933,
+      "registryLatest": "v20260901",
+      "registryTagMd5OfGzip": "5844f78c82fafaa9726753eac6e2fb7f",
+      "sha256": "9a5b249edc55554b3456de1fd734cce8160c839f63d5b0867c0632205dcf8423",
+      "url": "https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/storefront-v20260901.json.gz"
+    }
+  },
+  "registry": "https://dev-mcp.myshopline.com/dev/resources.json?agent=@shoplineos/shopline-developer-mcp",
+  "version": "v20260901"
+}
