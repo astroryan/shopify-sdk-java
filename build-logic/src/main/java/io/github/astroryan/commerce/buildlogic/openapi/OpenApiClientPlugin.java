@@ -9,6 +9,12 @@ import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.TaskProvider;
 import org.openapitools.generator.gradle.plugin.tasks.GenerateTask;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -20,6 +26,8 @@ public class OpenApiClientPlugin implements Plugin<Project> {
 
     /** Where the templates are on the plugin's classpath. */
     static final String TEMPLATES = "openapi/templates";
+    static final List<String> TEMPLATE_FILES =
+            List.of("api.mustache", "client.mustache", "commerceEnum.mustache", "commercePojo.mustache", "model.mustache");
 
     @Override
     public void apply(Project project) {
@@ -54,6 +62,8 @@ public class OpenApiClientPlugin implements Plugin<Project> {
             task.getConfigFile().set(normalise.flatMap(NormaliseSpecTask::getGeneratorConfig));
             task.getOutputDir().set(output);
             task.getTemplateResourcePath().set(TEMPLATES);
+            // the generator does not track templates read from the classpath: a changed template must regenerate
+            task.getInputs().property("commerceTemplates", project.provider(OpenApiClientPlugin::templatesDigest));
             task.getInvokerPackage().set(client.getPackageName());
             task.getApiPackage().set(client.getPackageName().map(name -> name + ".api"));
             task.getModelPackage().set(client.getPackageName().map(name -> name + ".model"));
@@ -77,5 +87,19 @@ public class OpenApiClientPlugin implements Plugin<Project> {
         project.getPluginManager().withPlugin("java", plugin ->
                 project.getExtensions().getByType(SourceSetContainer.class).getByName("main").getJava()
                         .srcDir(generate.flatMap(task -> task.getOutputDir().dir("src/main/java"))));
+    }
+
+    private static String templatesDigest() {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String template : TEMPLATE_FILES) {
+                try (InputStream in = OpenApiClientPlugin.class.getResourceAsStream("/" + TEMPLATES + "/" + template)) {
+                    digest.update(in.readAllBytes());
+                }
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (IOException | NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

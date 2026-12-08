@@ -50,6 +50,22 @@ final class FixtureProject {
         }
     }
 
+    void write(String file, byte[] content) {
+        try {
+            Files.write(dir.resolve(file), content);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    void delete(String directory) {
+        try {
+            deleteTree(dir.resolve(directory));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     BuildResult run(String... arguments) {
         return GradleRunner.create()
                 .withProjectDir(dir.toFile())

@@ -6,7 +6,9 @@ import org.gradle.testkit.runner.TaskOutcome;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +82,21 @@ class OpenApiClientPluginFunctionalTest {
 
         BuildResult third = project.run("generateOpenApiSynthetic");
         assertEquals(TaskOutcome.UP_TO_DATE, third.task(":generateOpenApiSynthetic").getOutcome());
+    }
+
+    @Test
+    void aChangeOfThePlatformRulesNormalisesAgain() throws IOException {
+        FixtureProject copy = FixtureProject.create("fixture-rules");
+        copy.run("generateOpenApiSynthetic");
+        assertEquals(TaskOutcome.UP_TO_DATE, copy.run("generateOpenApiSynthetic").task(":normaliseOpenApiSynthetic").getOutcome());
+
+        String buildFile = Files.readString(copy.dir.resolve("build.gradle"));
+        copy.write("build.gradle", buildFile.replace("(price|amount)", "(price|amount|cost)").getBytes(StandardCharsets.UTF_8));
+        BuildResult changed = copy.run("generateOpenApiSynthetic");
+
+        assertEquals(TaskOutcome.SUCCESS, changed.task(":normaliseOpenApiSynthetic").getOutcome());
+        // the normalised file is the same as before, so nothing is generated again
+        assertEquals(TaskOutcome.UP_TO_DATE, changed.task(":generateOpenApiSynthetic").getOutcome());
     }
 
     @Test
