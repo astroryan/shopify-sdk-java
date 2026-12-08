@@ -194,6 +194,7 @@
           "operationId": "delete-a-product",
           "tags": ["Products"],
           "summary": "Delete a product",
+          "deprecated": true,
           "parameters": [
             { "name": "product_id", "in": "path", "required": true, "schema": { "type": "string" } }
           ],

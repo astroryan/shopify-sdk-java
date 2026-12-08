@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -71,9 +72,15 @@ class OpenApiClientPluginFunctionalTest {
     }
 
     @Test
-    void aSecondRunGivesByteIdenticalOutput() {
+    void aSecondRunGivesByteIdenticalOutput() throws IOException {
+        long start = System.nanoTime();
         BuildResult second = project.run("generateOpenApiSynthetic", "--rerun-tasks");
+        long millis = (System.nanoTime() - start) / 1_000_000;
         Map<String, byte[]> secondOutput = project.snapshot(GENERATED);
+        // for the Task report: the size of the output and the time of one normalise-and-generate invocation
+        Files.writeString(Path.of("build", "openapi-functional", "synthetic.txt"), "normalise and generate (Gradle invocation) %d ms%n.java files %d%n.java bytes %d%n"
+                .formatted(millis, secondOutput.keySet().stream().filter(file -> file.endsWith(".java")).count(),
+                        secondOutput.entrySet().stream().filter(e -> e.getKey().endsWith(".java")).mapToLong(e -> e.getValue().length).sum()));
 
         assertEquals(TaskOutcome.SUCCESS, second.task(":generateOpenApiSynthetic").getOutcome());
         assertArrayEquals(firstNormalised, project.snapshot("build/openapi/synthetic").get("normalised.json"));
@@ -112,6 +119,14 @@ class OpenApiClientPluginFunctionalTest {
         }
         assertEquals(List.of(), unexpected);
         assertTrue(firstOutput.containsKey(SOURCES + "api/ProductsApi.java"));
+    }
+
+    @Test
+    void anOperationDeprecatedInTheSpecificationIsDeprecatedInTheClient() {
+        String productsApi = new String(firstOutput.get(SOURCES + "api/ProductsApi.java"), StandardCharsets.UTF_8);
+
+        assertTrue(productsApi.contains("    @Deprecated\n    public Mono<Void> deleteAProduct(DeleteAProductRequest request) {"));
+        assertFalse(productsApi.contains("    @Deprecated\n    public Mono<GetAProductResponse> getAProduct("));
     }
 
     @Test
