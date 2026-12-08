@@ -1,7 +1,7 @@
 package io.github.astroryan.commerce.extension;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import io.github.astroryan.commerce.api.standin.Platform;
+import io.github.astroryan.commerce.Platform;
 
 import java.math.BigDecimal;
 

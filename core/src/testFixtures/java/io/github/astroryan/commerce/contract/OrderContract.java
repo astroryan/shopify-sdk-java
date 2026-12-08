@@ -2,8 +2,8 @@ package io.github.astroryan.commerce.contract;
 
 import io.github.astroryan.commerce.api.Capability;
 import io.github.astroryan.commerce.api.CommerceClient;
-import io.github.astroryan.commerce.api.standin.UnsupportedCapabilityException;
 import io.github.astroryan.commerce.contract.ContractBackend.Seed;
+import io.github.astroryan.commerce.error.UnsupportedCapabilityException;
 import io.github.astroryan.commerce.model.CancelOrder;
 import io.github.astroryan.commerce.model.Order;
 import io.github.astroryan.commerce.model.OrderQuery;

@@ -2,9 +2,9 @@ package io.github.astroryan.commerce.contract;
 
 import io.github.astroryan.commerce.api.Capability;
 import io.github.astroryan.commerce.api.CommerceClient;
-import io.github.astroryan.commerce.api.standin.CommerceException;
-import io.github.astroryan.commerce.api.standin.ErrorKind;
 import io.github.astroryan.commerce.contract.ContractBackend.Seed;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.model.UpdateProduct;
 import org.junit.jupiter.api.Test;
 

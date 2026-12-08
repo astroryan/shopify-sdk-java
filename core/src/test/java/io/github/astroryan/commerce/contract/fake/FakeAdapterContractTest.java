@@ -1,9 +1,7 @@
 package io.github.astroryan.commerce.contract.fake;
 
-import io.github.astroryan.commerce.api.standin.Platform;
-import io.github.astroryan.commerce.api.standin.StoreRef;
-import io.github.astroryan.commerce.api.standin.WebhookRequest;
-import io.github.astroryan.commerce.api.standin.WebhookVerifier;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.contract.CapabilityContract;
 import io.github.astroryan.commerce.contract.ContractBackend;
 import io.github.astroryan.commerce.contract.CustomerContract;
@@ -18,6 +16,8 @@ import io.github.astroryan.commerce.contract.VariantContract;
 import io.github.astroryan.commerce.contract.WebhookReceiveContract;
 import io.github.astroryan.commerce.contract.WebhookSubscriptionContract;
 import io.github.astroryan.commerce.contract.fake.FakeCommerceClient.Profile;
+import io.github.astroryan.commerce.webhook.WebhookRequest;
+import io.github.astroryan.commerce.webhook.WebhookVerifier;
 import org.junit.jupiter.api.Nested;
 
 /**

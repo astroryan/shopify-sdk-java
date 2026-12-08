@@ -1,6 +1,6 @@
 package io.github.astroryan.commerce.api;
 
-import io.github.astroryan.commerce.api.standin.StoreRef;
+import io.github.astroryan.commerce.StoreRef;
 
 /**
  * The unified API of one store; the same type on every platform.

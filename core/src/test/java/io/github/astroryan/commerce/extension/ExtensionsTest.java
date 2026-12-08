@@ -1,6 +1,6 @@
 package io.github.astroryan.commerce.extension;
 
-import io.github.astroryan.commerce.api.standin.Platform;
+import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.ProductQuery;
 import org.junit.jupiter.api.Test;

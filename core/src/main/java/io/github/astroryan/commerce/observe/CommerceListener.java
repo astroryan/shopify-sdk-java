@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -28,6 +29,14 @@ public interface CommerceListener {
 
     /** An adapter ignored a request extension that belongs to another platform. */
     default void onExtensionIgnored(Platform target, Class<?> extensionType) {
+    }
+
+    /**
+     * What an adapter passes to {@code Extensions.select} and {@code Extensions.reportIgnored}: it
+     * tells every listener of the runtime about an ignored extension.
+     */
+    static BiConsumer<Platform, Class<?>> extensionIgnored(List<CommerceListener> listeners) {
+        return (target, extensionType) -> each(listeners, listener -> listener.onExtensionIgnored(target, extensionType));
     }
 
     /** Calls every listener; a listener that throws does not stop the others or the caller. */

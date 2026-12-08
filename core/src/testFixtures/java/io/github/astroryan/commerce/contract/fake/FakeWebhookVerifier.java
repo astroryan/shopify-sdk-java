@@ -2,13 +2,13 @@ package io.github.astroryan.commerce.contract.fake;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.astroryan.commerce.api.standin.Platform;
-import io.github.astroryan.commerce.api.standin.StoreRef;
-import io.github.astroryan.commerce.api.standin.VerifiedWebhook;
-import io.github.astroryan.commerce.api.standin.WebhookRequest;
-import io.github.astroryan.commerce.api.standin.WebhookVerificationException;
-import io.github.astroryan.commerce.api.standin.WebhookVerifier;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
+import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookRequest;
+import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -44,13 +44,13 @@ public final class FakeWebhookVerifier implements WebhookVerifier {
 
     @Override
     public VerifiedWebhook verify(WebhookRequest request) {
-        String sent = header(request, "X-Fake-Key");
+        String sent = request.header("X-Fake-Key");
         if (sent == null || !MessageDigest.isEqual(sent.getBytes(StandardCharsets.UTF_8), key.getBytes(StandardCharsets.UTF_8))) {
-            throw new WebhookVerificationException("The key of the delivery is not the app's key");
+            throw new WebhookVerificationException(platform, "The key of the delivery is not the app's key");
         }
-        StoreRef store = StoreRef.of(platform, header(request, "X-Fake-Store"));
-        String topic = header(request, "X-Fake-Topic");
-        String deliveryId = header(request, "X-Fake-Delivery");
+        StoreRef store = StoreRef.of(platform, request.header("X-Fake-Store"));
+        String topic = request.header("X-Fake-Topic");
+        String deliveryId = request.header("X-Fake-Delivery");
         byte[] body = request.body();
         return new VerifiedWebhook() {
             @Override
@@ -102,10 +102,5 @@ public final class FakeWebhookVerifier implements WebhookVerifier {
                 return Optional.empty();
             }
         };
-    }
-
-    private static String header(WebhookRequest request, String name) {
-        List<String> values = request.headers().get(name);
-        return values == null || values.isEmpty() ? null : values.get(0);
     }
 }

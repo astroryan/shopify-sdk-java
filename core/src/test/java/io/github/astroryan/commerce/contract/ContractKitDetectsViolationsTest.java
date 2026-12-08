@@ -1,7 +1,7 @@
 package io.github.astroryan.commerce.contract;
 
+import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.api.CommerceClient;
-import io.github.astroryan.commerce.api.standin.Platform;
 import io.github.astroryan.commerce.contract.fake.FakeBackend;
 import io.github.astroryan.commerce.contract.fake.FakeCommerceClient.Profile;
 import io.github.astroryan.commerce.contract.fake.FakeProductExtension;

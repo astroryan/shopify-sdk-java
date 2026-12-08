@@ -2,13 +2,14 @@ package io.github.astroryan.commerce.contract;
 
 import io.github.astroryan.commerce.api.Capability;
 import io.github.astroryan.commerce.api.CommerceClient;
-import io.github.astroryan.commerce.api.standin.CommerceException;
-import io.github.astroryan.commerce.api.standin.ErrorKind;
-import io.github.astroryan.commerce.api.standin.FieldError;
-import io.github.astroryan.commerce.api.standin.UnsupportedCapabilityException;
-import io.github.astroryan.commerce.api.standin.ValidationException;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.error.FieldError;
+import io.github.astroryan.commerce.error.UnsupportedCapabilityException;
+import io.github.astroryan.commerce.error.ValidationException;
 import io.github.astroryan.commerce.extension.Extensions;
 import io.github.astroryan.commerce.extension.PlatformExtension;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.reactivestreams.Publisher;
 import reactor.core.Exceptions;
@@ -28,6 +29,14 @@ public abstract class AbstractContract {
 
     /** Supplied by the platform module. */
     protected abstract ContractBackend backend();
+
+    /** Stops what the backend started for the scenario, such as the server of {@link MockContractBackend}. */
+    @AfterEach
+    void closeBackend() throws Exception {
+        if (backend() instanceof AutoCloseable closeable) {
+            closeable.close();
+        }
+    }
 
     /** The result, or null when the {@code Mono} completes empty. */
     protected static <T> T await(Mono<T> mono) {
@@ -61,6 +70,8 @@ public abstract class AbstractContract {
         Throwable failure = failureOf(call.get());
         assertThat(failure).as("%s is unsupported", capability).isInstanceOf(UnsupportedCapabilityException.class);
         assertThat(((CommerceException) failure).kind()).isEqualTo(ErrorKind.UNSUPPORTED);
+        assertThat(((UnsupportedCapabilityException) failure).capability()).isEqualTo(capability.name());
+        assertThat(((CommerceException) failure).platform()).isEqualTo(client.store().platform());
         assertThat(backend().requestCount()).as("requests sent for unsupported %s", capability).isEqualTo(sentBefore);
         return true;
     }

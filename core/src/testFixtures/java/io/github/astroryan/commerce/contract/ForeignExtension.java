@@ -1,6 +1,6 @@
 package io.github.astroryan.commerce.contract;
 
-import io.github.astroryan.commerce.api.standin.Platform;
+import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.extension.ProductExtension;
 
 /** A product extension of a platform other than the one under test. */

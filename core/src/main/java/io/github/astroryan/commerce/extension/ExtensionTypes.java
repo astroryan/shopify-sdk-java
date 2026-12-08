@@ -1,6 +1,6 @@
 package io.github.astroryan.commerce.extension;
 
-import io.github.astroryan.commerce.api.standin.Platform;
+import io.github.astroryan.commerce.Platform;
 
 import java.util.List;
 

@@ -2,7 +2,7 @@ package io.github.astroryan.commerce.extension;
 
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
-import io.github.astroryan.commerce.api.standin.Platform;
+import io.github.astroryan.commerce.Platform;
 
 import java.util.Collection;
 import java.util.Collections;

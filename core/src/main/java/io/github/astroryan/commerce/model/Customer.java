@@ -1,6 +1,6 @@
 package io.github.astroryan.commerce.model;
 
-import io.github.astroryan.commerce.api.standin.StoreRef;
+import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.extension.CustomerExtension;
 import io.github.astroryan.commerce.extension.Extensions;
 import io.github.astroryan.commerce.extension.PlatformExtension;

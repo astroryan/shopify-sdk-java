@@ -1,6 +1,6 @@
 package io.github.astroryan.commerce.extension;
 
-import io.github.astroryan.commerce.api.standin.Platform;
+import io.github.astroryan.commerce.Platform;
 
 /**
  * The fields of one platform for one unified entity, as a typed object (design section 6).

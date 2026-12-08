@@ -1,11 +1,11 @@
 package io.github.astroryan.commerce.contract;
 
-import io.github.astroryan.commerce.api.standin.StoreRef;
-import io.github.astroryan.commerce.api.standin.VerifiedWebhook;
-import io.github.astroryan.commerce.api.standin.WebhookRequest;
-import io.github.astroryan.commerce.api.standin.WebhookVerificationException;
-import io.github.astroryan.commerce.api.standin.WebhookVerifier;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
+import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookRequest;
+import io.github.astroryan.commerce.webhook.WebhookVerifier;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

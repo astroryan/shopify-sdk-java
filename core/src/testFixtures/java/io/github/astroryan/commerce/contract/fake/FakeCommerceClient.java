@@ -1,5 +1,7 @@
 package io.github.astroryan.commerce.contract.fake;
 
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.api.Capabilities;
 import io.github.astroryan.commerce.api.Capability;
 import io.github.astroryan.commerce.api.CapabilitySupport;
@@ -12,9 +14,7 @@ import io.github.astroryan.commerce.api.ProductOperations;
 import io.github.astroryan.commerce.api.StoreOperations;
 import io.github.astroryan.commerce.api.VariantOperations;
 import io.github.astroryan.commerce.api.WebhookSubscriptionOperations;
-import io.github.astroryan.commerce.api.standin.CommerceException;
-import io.github.astroryan.commerce.api.standin.Platform;
-import io.github.astroryan.commerce.api.standin.StoreRef;
+import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.extension.Extensions;
 import io.github.astroryan.commerce.extension.ProductExtension;
 import io.github.astroryan.commerce.model.AdjustInventory;

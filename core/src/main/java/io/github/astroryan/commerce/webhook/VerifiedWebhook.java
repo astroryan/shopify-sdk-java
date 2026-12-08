@@ -3,6 +3,7 @@ package io.github.astroryan.commerce.webhook;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.model.WebhookTopic;
 
 import java.util.Optional;
 
@@ -15,6 +16,9 @@ public interface VerifiedWebhook {
 
     /** The topic as the platform sent it: {@code orders/create}, {@code order/create}, {@code 90023}. */
     String topic();
+
+    /** The unified topic; {@link WebhookTopic#UNKNOWN} when the platform's topic has no unified counterpart. */
+    WebhookTopic unifiedTopic();
 
     /** The platform's ID of this delivery, for de-duplication by the application; null when it sends none. */
     String deliveryId();
