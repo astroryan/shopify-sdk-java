@@ -3,3 +3,13 @@
 //   commerce.live-test     the liveTest task of a platform module
 //   commerce.publish       Maven Central publishing as io.github.astroryan:commerce-sdk-<module>
 // Group and version are set for all modules in gradle.properties.
+
+plugins {
+    id 'base'
+}
+
+// build-logic is an included build, so its tests (the normaliser and the OpenAPI plugin) are not tasks of
+// this build. This makes ./gradlew check and ./gradlew build run them and fail when they fail.
+tasks.named('check') {
+    dependsOn gradle.includedBuild('build-logic').task(':test')
+}
