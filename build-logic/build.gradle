@@ -12,8 +12,22 @@ dependencies {
     implementation 'io.spring.gradle:dependency-management-plugin:1.1.7'
     implementation 'com.vanniktech:gradle-maven-publish-plugin:0.37.0'
 
+    // The OpenAPI pipeline (commerce.openapi-client): the generator, and Jackson for the normaliser
+    implementation 'org.openapitools:openapi-generator-gradle-plugin:7.28.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.23.0'
+
+    testImplementation gradleTestKit()
     testImplementation 'org.junit.jupiter:junit-jupiter:5.14.5'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.5'
+}
+
+gradlePlugin {
+    plugins {
+        openApiClient {
+            id = 'commerce.openapi-client'
+            implementationClass = 'io.github.astroryan.commerce.buildlogic.openapi.OpenApiClientPlugin'
+        }
+    }
 }
 
 tasks.named('test') {

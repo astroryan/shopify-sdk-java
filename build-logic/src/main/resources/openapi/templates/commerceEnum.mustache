@@ -1,0 +1,41 @@
+/**
+ * {{description}}{{^description}}{{classname}}{{/description}}
+ */
+public enum {{classname}} {
+{{#allowableValues}}
+{{#enumVars}}
+    {{{name}}}({{{value}}}),
+{{/enumVars}}
+{{/allowableValues}}
+    /** A value that this version of the SDK does not know. */
+    @JsonEnumDefaultValue
+    UNKNOWN_TO_SDK(null);
+
+    private final String value;
+
+    {{classname}}(String value) {
+        this.value = value;
+    }
+
+    /** The value as the platform writes it; null for {@link #UNKNOWN_TO_SDK}. */
+    @JsonValue
+    public String getValue() {
+        return value;
+    }
+
+    /** The platform's value, so that the constant can be used as a path or query parameter. */
+    @Override
+    public String toString() {
+        return String.valueOf(value);
+    }
+
+    @JsonCreator
+    public static {{classname}} fromValue(String value) {
+        for ({{classname}} constant : values()) {
+            if (constant.value != null && constant.value.equals(value)) {
+                return constant;
+            }
+        }
+        return UNKNOWN_TO_SDK;
+    }
+}

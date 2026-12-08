@@ -1,0 +1,76 @@
+/**
+ * {{description}}{{^description}}{{classname}}{{/description}}
+ */
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE,
+        isGetterVisibility = JsonAutoDetect.Visibility.NONE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public final class {{classname}} {
+{{#vars}}
+
+    @JsonProperty("{{{baseName}}}")
+{{#isDecimal}}
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+{{/isDecimal}}
+    private {{{dataType}}} {{name}};
+{{/vars}}
+
+    private {{classname}}() {
+    }
+
+    private {{classname}}(Builder builder) {
+{{#vars}}
+        this.{{name}} = builder.{{name}};
+{{/vars}}
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+{{#vars}}
+
+    /** {{description}}{{^description}}{{baseName}}{{/description}}{{#required}} (required by the specification){{/required}} */
+    public {{{dataType}}} {{getter}}() {
+        return {{name}};
+    }
+{{/vars}}
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof {{classname}} that{{#vars}}
+                && Objects.equals(this.{{name}}, that.{{name}}){{/vars}};
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash({{#vars}}{{name}}{{^-last}}, {{/-last}}{{/vars}});
+    }
+
+    @Override
+    public String toString() {
+        return "{{classname}}{"{{#vars}}
+                + "{{^-first}}, {{/-first}}{{name}}=" + {{name}}{{/vars}}
+                + "}";
+    }
+
+    public static final class Builder {
+
+{{#vars}}
+        private {{{dataType}}} {{name}};
+{{/vars}}
+
+        private Builder() {
+        }
+{{#vars}}
+
+        public Builder {{name}}({{{dataType}}} {{name}}) {
+            this.{{name}} = {{name}};
+            return this;
+        }
+{{/vars}}
+
+        public {{classname}} build() {
+            return new {{classname}}(this);
+        }
+    }
+}
