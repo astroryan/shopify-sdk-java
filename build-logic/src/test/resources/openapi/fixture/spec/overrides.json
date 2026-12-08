@@ -1,0 +1,47 @@
+{
+  "paths": {
+    "/orders": {
+      "get": { "operationId": "listOrders" }
+    },
+    "/admin/orders": {
+      "post": {
+        "tags": ["Admin Orders"],
+        "summary": "Create an order (exists without a reference page)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shop_no": { "type": "integer" },
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "member_id": { "type": "string" },
+                      "payment_amount": { "type": "string", "format": "number" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "order": { "type": "object", "properties": { "order_id": { "type": "string" } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
