@@ -1,6 +1,9 @@
-package io.github.astroryan.commerce.shopify.ratelimit;
+package io.github.astroryan.commerce.http;
 
-import lombok.extern.slf4j.Slf4j;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
@@ -9,11 +12,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Token bucket rate limiter implementation.
+ * A token bucket: {@code capacity} permits, restored at {@code refillRate} per second. A call
+ * waits for its permit, but never longer than the maximum wait.
+ *
+ * A platform's throttle wraps or extends this class and corrects the bucket from what the
+ * platform reports ({@link #updateFromHeaders}, {@link #updateFromThrottleStatus}).
  */
-@Slf4j
-public class RateLimiter {
-    
+public class LeakyBucketThrottle implements Throttle {
+
+    private static final Logger log = LoggerFactory.getLogger(LeakyBucketThrottle.class);
+
     private volatile int capacity;
     private volatile int refillRate; // tokens per second
     private final AtomicInteger tokens;
@@ -24,20 +32,26 @@ public class RateLimiter {
     /** How long {@link #acquire()} waits for a permit when no other limit is given. */
     public static final Duration DEFAULT_MAX_WAIT = Duration.ofMinutes(1);
 
-    public RateLimiter(String name, int capacity, int refillRate) {
+    public LeakyBucketThrottle(String name, int capacity, int refillRate) {
         this(name, capacity, refillRate, DEFAULT_MAX_WAIT);
     }
 
     /**
      * @param maxWait the longest time {@link #acquire()} and {@link #acquire(int)} wait for a permit
      */
-    public RateLimiter(String name, int capacity, int refillRate, Duration maxWait) {
+    public LeakyBucketThrottle(String name, int capacity, int refillRate, Duration maxWait) {
         this.name = name;
         this.capacity = capacity;
         this.refillRate = refillRate;
         this.maxWait = maxWait;
         this.tokens = new AtomicInteger(capacity);
         this.lastRefill = new AtomicLong(System.currentTimeMillis());
+    }
+
+    /** One permit per call. */
+    @Override
+    public Mono<Void> acquire(HttpCall call) {
+        return acquire(1);
     }
 
     /**
@@ -51,11 +65,11 @@ public class RateLimiter {
 
     /**
      * Attempts to acquire multiple tokens for request execution, waiting no longer than the
-     * maximum wait of this limiter.
+     * maximum wait of this throttle.
      *
      * @param requestedTokens number of tokens to acquire
      * @return Mono that completes when tokens are acquired, or fails with
-     *         {@link RateLimitPermitException} (see {@link #acquire(int, Duration)})
+     *         {@code RateLimitedException} (see {@link #acquire(int, Duration)})
      */
     public Mono<Void> acquire(int requestedTokens) {
         return acquire(requestedTokens, maxWait);
@@ -67,7 +81,7 @@ public class RateLimiter {
      * @param requestedTokens number of tokens to acquire
      * @param maxWait the longest time to wait, counted from the subscription
      * @return Mono that completes when tokens are acquired. It fails with
-     *         {@link RateLimitPermitException} at once when the request is larger than the
+     *         {@code RateLimitedException} at once when the request is larger than the
      *         bucket capacity (also when the capacity is lowered while the request waits), and
      *         as soon as the tokens cannot be available before the deadline.
      */
@@ -80,7 +94,7 @@ public class RateLimiter {
             // Read on every attempt: a throttle update can lower the capacity while the request waits
             int currentCapacity = capacity;
             if (requestedTokens > currentCapacity) {
-                return Mono.error(new RateLimitPermitException(String.format(
+                return Mono.error(rateLimited(String.format(
                     "Rate limiter '%s' can never grant %d tokens: the bucket capacity is %d",
                     name, requestedTokens, currentCapacity)));
             }
@@ -102,7 +116,7 @@ public class RateLimiter {
             long waitTimeMs = Math.max(1, calculateWaitTime(requestedTokens));
             long remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000;
             if (waitTimeMs > remainingMs) {
-                return Mono.error(new RateLimitPermitException(String.format(
+                return Mono.error(rateLimited(String.format(
                     "Rate limiter '%s' could not grant %d tokens within %d ms: %d available, %d/s restored",
                     name, requestedTokens, maxWait.toMillis(), currentTokens, refillRate)));
             }
@@ -114,33 +128,37 @@ public class RateLimiter {
                 .then(acquireBefore(requestedTokens, deadlineNanos, maxWait));
         });
     }
-    
+
+    private static CommerceException rateLimited(String message) {
+        return CommerceException.builder(ErrorKind.RATE_LIMITED, message).build();
+    }
+
     /**
      * Attempts to acquire a token without waiting.
-     * 
+     *
      * @return true if token was acquired, false otherwise
      */
     public boolean tryAcquire() {
         return tryAcquire(1);
     }
-    
+
     /**
      * Attempts to acquire multiple tokens without waiting.
-     * 
+     *
      * @param requestedTokens number of tokens to acquire
      * @return true if tokens were acquired, false otherwise
      */
     public boolean tryAcquire(int requestedTokens) {
         refillTokens();
-        
+
         int currentTokens = tokens.get();
         if (currentTokens >= requestedTokens) {
             return tokens.compareAndSet(currentTokens, currentTokens - requestedTokens);
         }
-        
+
         return false;
     }
-    
+
     /**
      * Gets the current number of available tokens.
      */
@@ -148,54 +166,55 @@ public class RateLimiter {
         refillTokens();
         return tokens.get();
     }
-    
+
     /**
      * Gets the maximum capacity of the bucket.
      */
     public int getCapacity() {
         return capacity;
     }
-    
+
     /**
      * Gets the refill rate (tokens per second).
      */
     public int getRefillRate() {
         return refillRate;
     }
-    
+
     /**
-     * Gets the name of this rate limiter.
+     * Gets the name of this throttle.
      */
     public String getName() {
         return name;
     }
-    
+
     /**
-     * Resets the rate limiter to full capacity.
+     * Resets the throttle to full capacity.
      */
     public void reset() {
         tokens.set(capacity);
         lastRefill.set(System.currentTimeMillis());
         log.debug("Rate limiter '{}' reset to full capacity", name);
     }
-    
+
     /**
-     * Updates the bucket based on Shopify's rate limit headers.
+     * Updates the bucket from a platform's call-limit header (used and maximum calls).
      */
     public void updateFromHeaders(int remainingRequests, int maxRequests) {
         if (remainingRequests >= 0 && maxRequests > 0) {
             // Update tokens based on actual API response
             int newTokens = Math.min(remainingRequests, capacity);
             tokens.set(newTokens);
-            
-            log.debug("Rate limiter '{}' updated from headers: {} remaining of {} max, set to {} tokens", 
+
+            log.debug("Rate limiter '{}' updated from headers: {} remaining of {} max, set to {} tokens",
                 name, remainingRequests, maxRequests, newTokens);
         }
     }
-    
+
     /**
-     * Updates the bucket from the throttle status of a GraphQL response ({@code extensions.cost.throttleStatus}).
-     * The bucket size and restore rate depend on the shop's plan, so they are taken from Shopify.
+     * Updates the bucket from a throttle status that names the bucket size and the restore rate,
+     * as Shopify's GraphQL responses do ({@code extensions.cost.throttleStatus}). Both depend on
+     * the shop's plan, so they are taken from the platform.
      */
     public void updateFromThrottleStatus(int currentlyAvailable, int maximumAvailable, int restoreRate) {
         if (currentlyAvailable >= 0 && maximumAvailable > 0 && restoreRate > 0) {
@@ -216,65 +235,86 @@ public class RateLimiter {
         long now = System.currentTimeMillis();
         long lastRefillTime = lastRefill.get();
         long elapsedMs = now - lastRefillTime;
-        
+
         if (elapsedMs > 0) {
             // Calculate tokens to add based on elapsed time
             long tokensToAdd = (elapsedMs * refillRate) / 1000;
-            
+
             if (tokensToAdd > 0) {
                 int currentTokens = tokens.get();
                 int newTokens = Math.min(capacity, currentTokens + (int) tokensToAdd);
-                
+
                 if (tokens.compareAndSet(currentTokens, newTokens)) {
                     lastRefill.set(now);
-                    
+
                     if (newTokens != currentTokens) {
-                        log.trace("Rate limiter '{}' refilled {} tokens ({}->{})", 
+                        log.trace("Rate limiter '{}' refilled {} tokens ({}->{})",
                             name, tokensToAdd, currentTokens, newTokens);
                     }
                 }
             }
         }
     }
-    
+
     /**
      * Calculates how long to wait for the requested tokens to become available.
      */
     private long calculateWaitTime(int requestedTokens) {
         int currentTokens = tokens.get();
         int tokensNeeded = requestedTokens - currentTokens;
-        
+
         if (tokensNeeded <= 0) {
             return 0;
         }
-        
+
         // Time to wait for tokens to be refilled
         return (tokensNeeded * 1000L) / refillRate;
     }
-    
+
     /**
      * Gets a summary of the current state.
      */
-    public RateLimiterState getState() {
+    public State getState() {
         refillTokens();
-        return RateLimiterState.builder()
-            .name(name)
-            .availableTokens(tokens.get())
-            .capacity(capacity)
-            .refillRate(refillRate)
-            .lastRefill(Instant.ofEpochMilli(lastRefill.get()))
-            .build();
+        return new State(name, tokens.get(), capacity, refillRate, Instant.ofEpochMilli(lastRefill.get()));
     }
-    
-    @lombok.Data
-    @lombok.Builder
-    public static class RateLimiterState {
+
+    /** A snapshot of a bucket. */
+    public static final class State {
         private final String name;
         private final int availableTokens;
         private final int capacity;
         private final int refillRate;
         private final Instant lastRefill;
-        
+
+        State(String name, int availableTokens, int capacity, int refillRate, Instant lastRefill) {
+            this.name = name;
+            this.availableTokens = availableTokens;
+            this.capacity = capacity;
+            this.refillRate = refillRate;
+            this.lastRefill = lastRefill;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public int getAvailableTokens() {
+            return availableTokens;
+        }
+
+        public int getCapacity() {
+            return capacity;
+        }
+
+        public int getRefillRate() {
+            return refillRate;
+        }
+
+        public Instant getLastRefill() {
+            return lastRefill;
+        }
+
         public double getUtilizationPercentage() {
             return (double) (capacity - availableTokens) / capacity * 100;
         }

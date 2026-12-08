@@ -1,7 +1,18 @@
 package io.github.astroryan.commerce.shopify.client.graphql;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.http.ApiCallExecutor;
+import io.github.astroryan.commerce.http.ErrorDecoder;
+import io.github.astroryan.commerce.http.GraphQlCall;
+import io.github.astroryan.commerce.http.GraphQlInvoker;
+import io.github.astroryan.commerce.http.GraphQlResult;
+import io.github.astroryan.commerce.http.HttpResult;
 import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
 import io.github.astroryan.commerce.shopify.client.HttpClientConfig;
 import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
@@ -9,11 +20,15 @@ import io.github.astroryan.commerce.shopify.exception.ShopifyGraphQLException;
 import io.github.astroryan.commerce.shopify.exception.ShopifyHttpException;
 import io.github.astroryan.commerce.shopify.model.common.ShopifyHeader;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -24,6 +39,9 @@ import java.util.stream.Collectors;
  * three times. After an HTTP 5xx, which leaves open whether Shopify processed the request, only a
  * query or a mutation with an idempotency key is sent again; any other mutation fails at once, so
  * that it cannot be applied twice.
+ *
+ * The requests run through the pipeline of the core ({@link GraphQlInvoker}); this class keeps the
+ * method signatures and the exception types the Shopify services are written against.
  */
 @Component
 @RequiredArgsConstructor
@@ -43,8 +61,8 @@ public class GraphQLClient {
      * @return Mono of GraphQLResponse
      */
     public Mono<GraphQLResponse> executeAdminQuery(ShopifyAuthContext context, String shop, String accessToken, GraphQLRequest request) {
-        WebClient webClient = httpClientConfig.createAdminApiClient(context, shop);
-        return executeQuery(webClient, accessToken, request, true);
+        return exchange(httpClientConfig.buildAdminApiUrl(context, shop) + "/graphql.json",
+            contextHeaders(context, ShopifyHeader.ACCESS_TOKEN, accessToken), request);
     }
 
     /**
@@ -57,8 +75,8 @@ public class GraphQLClient {
      * @return Mono of GraphQLResponse
      */
     public Mono<GraphQLResponse> executeStorefrontQuery(ShopifyAuthContext context, String shop, String accessToken, GraphQLRequest request) {
-        WebClient webClient = httpClientConfig.createStorefrontApiClient(context, shop);
-        return executeQuery(webClient, accessToken, request, false);
+        return exchange(httpClientConfig.buildStorefrontApiUrl(context, shop) + "/graphql.json",
+            contextHeaders(context, ShopifyHeader.STOREFRONT_PRIVATE_TOKEN, accessToken), request);
     }
 
     /**
@@ -89,52 +107,6 @@ public class GraphQLClient {
         return query(context, shop, accessToken, query, null);
     }
 
-    private Mono<GraphQLResponse> executeQuery(WebClient webClient, String accessToken, GraphQLRequest request, boolean isAdminApi) {
-        try {
-            String requestBody = objectMapper.writeValueAsString(request);
-
-            // Add appropriate access token header
-            String headerName = isAdminApi ?
-                ShopifyHeader.ACCESS_TOKEN.getHeaderName() :
-                ShopifyHeader.STOREFRONT_PRIVATE_TOKEN.getHeaderName();
-
-            return exchange(webClient
-                .post()
-                .uri("/graphql.json")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(headerName, accessToken)
-                .bodyValue(requestBody), GraphQLOperationInspector.isReplaySafe(request));
-
-        } catch (JsonProcessingException e) {
-            return Mono.error(new ShopifyGraphQLException("Failed to serialize GraphQL request", null));
-        }
-    }
-
-    private GraphQLResponse parseResponse(String responseBody) {
-        try {
-            return objectMapper.readValue(responseBody, GraphQLResponse.class);
-        } catch (JsonProcessingException e) {
-            throw new ShopifyGraphQLException("Failed to parse GraphQL response: " + e.getMessage(), null);
-        }
-    }
-
-    private Mono<GraphQLResponse> validateResponse(GraphQLResponse response) {
-        if (response.hasErrors()) {
-            ShopifyGraphQLException exception = new ShopifyGraphQLException(
-                response.getErrors().stream()
-                    .map(GraphQLResponse.GraphQLError::getMessage)
-                    .collect(Collectors.joining(", ")),
-                convertErrors(response.getErrors())
-            );
-            // Shopify reports an empty cost bucket as an error with code THROTTLED in a 200 response
-            if (GraphQLRetryPolicy.isThrottled(response)) {
-                return Mono.error(new GraphQLRetryPolicy.ThrottledException(GraphQLRetryPolicy.throttleDelay(response), exception));
-            }
-            return Mono.error(exception);
-        }
-        return Mono.just(response);
-    }
-
     /**
      * Executes a GraphQL query with explicit URL and isStorefront flag.
      * Used by StorefrontGraphQLClient.
@@ -147,43 +119,106 @@ public class GraphQLClient {
      * @return Mono of GraphQLResponse
      */
     public Mono<GraphQLResponse> execute(String url, String accessToken, String query, Map<String, Object> variables, boolean isStorefront) {
-        GraphQLRequest request = GraphQLRequest.of(query, variables);
-
-        try {
-            String requestBody = objectMapper.writeValueAsString(request);
-
-            String headerName = isStorefront ?
-                    ShopifyHeader.STOREFRONT_PRIVATE_TOKEN.getHeaderName() :
-                    ShopifyHeader.ACCESS_TOKEN.getHeaderName();
-
-            // The shared client: its connection pool and timeouts apply to these requests too
-            return exchange(httpClientConfig.getWebClient()
-                .post()
-                .uri(url)
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(headerName, accessToken)
-                .bodyValue(requestBody), GraphQLOperationInspector.isReplaySafe(request));
-
-        } catch (JsonProcessingException e) {
-            return Mono.error(new ShopifyGraphQLException("Failed to serialize GraphQL request", null));
-        }
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("User-Agent", httpClientConfig.getUserAgent());
+        headers.put((isStorefront ? ShopifyHeader.STOREFRONT_PRIVATE_TOKEN : ShopifyHeader.ACCESS_TOKEN).getHeaderName(), accessToken);
+        return exchange(url, headers, GraphQLRequest.of(query, variables));
     }
 
-    // replaySafe: whether the request may be sent again when it is unknown whether Shopify processed it
-    private Mono<GraphQLResponse> exchange(WebClient.RequestHeadersSpec<?> requestSpec, boolean replaySafe) {
-        return requestSpec
-            .retrieve()
-            .onStatus(status -> status.value() == 429, response ->
-                Mono.error(new ShopifyHttpException(429, "Rate limited", null,
-                    response.headers().asHttpHeaders().toSingleValueMap())))
-            .onStatus(status -> status.is5xxServerError(), response ->
-                Mono.error(new ShopifyHttpException(response.statusCode().value(), "Server error")))
-            .bodyToMono(String.class)
-            .map(this::parseResponse)
-            .flatMap(this::validateResponse)
-            .retryWhen(GraphQLRetryPolicy.retrySpec(replaySafe))
-            // Callers see the GraphQL error itself when the retries for a throttled request run out
-            .onErrorMap(GraphQLRetryPolicy.ThrottledException.class, Throwable::getCause);
+    private Map<String, String> contextHeaders(ShopifyAuthContext context, ShopifyHeader tokenHeader, String accessToken) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("User-Agent", httpClientConfig.buildUserAgent(context));
+        headers.put(ShopifyHeader.API_VERSION.getHeaderName(), context.getApiVersion().getVersion());
+        headers.put(tokenHeader.getHeaderName(), accessToken);
+        return headers;
+    }
+
+    // Whether the request may be sent again after a 5xx is read from its document by the core invoker
+    private Mono<GraphQLResponse> exchange(String url, Map<String, String> headers, GraphQLRequest request) {
+        return Mono.defer(() -> {
+            URI endpoint = URI.create(url);
+            ApiCallExecutor executor = ApiCallExecutor.builder()
+                .transport(httpClientConfig.getTransport())
+                .authorizer((call, token) -> {
+                    for (Map.Entry<String, String> header : headers.entrySet()) {
+                        call = call.withHeader(header.getKey(), header.getValue());
+                    }
+                    return call;
+                })
+                .errorDecoder(this::decode)
+                .build();
+            GraphQlInvoker invoker = new GraphQlInvoker(executor, objectMapper, store -> endpoint);
+            StoreRef store = StoreRef.of(Platform.SHOPIFY, endpoint.getHost());
+
+            return invoker.invoke(new GraphQlCall(store, "graphql", request.getQuery(), request.getVariables(),
+                    request.getOperationName(), null))
+                .map(this::toResponse)
+                .onErrorMap(CommerceException.class, this::toShopifyException);
+        });
+    }
+
+    // Shopify answers GraphQL errors with status 200. THROTTLED means the request was not processed.
+    private CommerceException decode(StoreRef store, HttpResult result) {
+        if (result.status() >= 400) {
+            return ErrorDecoder.fromStatus(store, result).build();
+        }
+        GraphQLResponse response;
+        try {
+            response = objectMapper.readValue(result.body(), GraphQLResponse.class);
+        } catch (java.io.IOException e) {
+            return CommerceException.builder(ErrorKind.SERVER, "Failed to parse GraphQL response: " + e.getMessage())
+                .store(store).httpStatus(result.status()).rawBody(result.bodyText()).build();
+        }
+        if (response == null || !response.hasErrors()) {
+            return null;
+        }
+        boolean throttled = GraphQLRetryPolicy.isThrottled(response);
+        return CommerceException.builder(throttled ? ErrorKind.RATE_LIMITED : ErrorKind.VALIDATION, "GraphQL errors")
+            .store(store).httpStatus(result.status()).rawBody(result.bodyText())
+            .retryAfter(throttled ? GraphQLRetryPolicy.throttleDelay(response) : null)
+            .build();
+    }
+
+    private GraphQLResponse toResponse(GraphQlResult result) {
+        return new GraphQLResponse(
+            result.data(),
+            result.errors() == null ? null
+                : objectMapper.convertValue(result.errors(), new TypeReference<List<GraphQLResponse.GraphQLError>>() { }),
+            result.extensions() == null ? null
+                : objectMapper.convertValue(result.extensions(), new TypeReference<Map<String, Object>>() { }));
+    }
+
+    // The exception types the services and their callers know
+    private Throwable toShopifyException(CommerceException failure) {
+        int status = failure.httpStatus();
+        if (status == 0) {
+            return failure;
+        }
+        if (status == 429) {
+            return new ShopifyHttpException(429, "Rate limited", failure.rawBody());
+        }
+        if (status >= 500) {
+            return new ShopifyHttpException(status, "Server error");
+        }
+        if (status >= 400) {
+            return WebClientResponseException.create(status, "", new HttpHeaders(),
+                failure.rawBody() != null ? failure.rawBody().getBytes(StandardCharsets.UTF_8) : new byte[0],
+                StandardCharsets.UTF_8);
+        }
+        // Callers see the GraphQL error itself, also when the retries for a throttled request run out
+        try {
+            GraphQLResponse response = objectMapper.readValue(failure.rawBody(), GraphQLResponse.class);
+            if (response != null && response.hasErrors()) {
+                return new ShopifyGraphQLException(
+                    response.getErrors().stream()
+                        .map(GraphQLResponse.GraphQLError::getMessage)
+                        .collect(Collectors.joining(", ")),
+                    convertErrors(response.getErrors()));
+            }
+        } catch (JsonProcessingException | RuntimeException e) {
+            // Not a GraphQL error body: reported below
+        }
+        return new ShopifyGraphQLException(failure.getMessage(), null);
     }
 
     private java.util.List<ShopifyGraphQLException.GraphQLError> convertErrors(java.util.List<GraphQLResponse.GraphQLError> errors) {

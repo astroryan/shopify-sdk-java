@@ -1,4 +1,4 @@
-package io.github.astroryan.commerce.shopify.client.graphql;
+package io.github.astroryan.commerce.http;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,10 +12,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Whether a GraphQL request may be sent a second time is read from its document:
  * the operation type and Shopify's idempotency key.
  */
-class GraphQLOperationInspectorTest {
+class GraphQlOperationInspectorTest {
 
     private static boolean replaySafe(String document, Map<String, Object> variables) {
-        return GraphQLOperationInspector.isReplaySafe(GraphQLRequest.of(document, variables));
+        return GraphQlOperationInspector.replaySafety(document, variables) == ReplaySafety.SAFE;
     }
 
     @Test
@@ -47,7 +47,7 @@ class GraphQLOperationInspectorTest {
                 productCreate(product: $product) { product { id } userErrors { field message } }
             }
             """;
-        assertThat(GraphQLOperationInspector.isMutation(productCreate)).isTrue();
+        assertThat(GraphQlOperationInspector.isMutation(productCreate)).isTrue();
         assertThat(replaySafe(productCreate, Map.of("product", Map.of("title", "T")))).isFalse();
         assertThat(replaySafe("mutation { productDelete(input: {id: \"1\"}) { deletedProductId } }", null)).isFalse();
         // A mutation behind a fragment definition, as the Storefront cart service sends it
@@ -104,8 +104,8 @@ class GraphQLOperationInspectorTest {
     @Test
     @DisplayName("A request without a document is not replay-safe")
     void emptyRequest() {
-        assertThat(GraphQLOperationInspector.isReplaySafe(null)).isFalse();
         assertThat(replaySafe(null, null)).isFalse();
+        assertThat(replaySafe("", null)).isFalse();
         assertThat(replaySafe("  ", null)).isFalse();
     }
 }

@@ -184,7 +184,7 @@ class RateLimitServiceTest {
         rateLimitService.updateGraphQLLimitsFromResponse(extensions);
 
         // Then
-        RateLimiter.RateLimiterState state = rateLimitService.getStatus().getGraphQLState();
+        io.github.astroryan.commerce.http.LeakyBucketThrottle.State state =rateLimitService.getStatus().getGraphQLState();
         assertThat(state.getCapacity()).isEqualTo(2000);
         assertThat(state.getRefillRate()).isEqualTo(100);
         assertThat(state.getAvailableTokens()).isBetween(1954, 2000);

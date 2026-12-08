@@ -1,35 +1,36 @@
-package io.github.astroryan.commerce.shopify.client.graphql;
+package io.github.astroryan.commerce.http;
 
 import java.util.Map;
 
 /**
- * Reads from a GraphQL request whether it may be sent a second time when it is unknown whether
- * Shopify processed the first one (an HTTP 5xx, for example).
+ * Reads from a raw GraphQL document whether the request may be sent a second time when it is
+ * unknown whether the platform processed the first one (an HTTP 5xx, for example).
  *
  * A request is replay-safe when its document contains no mutation, or when the mutation carries
- * an idempotency key: Shopify's {@code @idempotent(key:)} directive or an {@code idempotencyKey:}
- * argument, with a value. Shopify then drops the duplicate.
+ * an idempotency key: the {@code @idempotent(key:)} directive or an {@code idempotencyKey:}
+ * argument, with a value. Both are Shopify's; a platform without idempotency keys decides with
+ * {@link #isMutation} alone. A document that cannot be read counts as not safe.
  */
-final class GraphQLOperationInspector {
+public final class GraphQlOperationInspector {
 
     private static final String IDEMPOTENCY_KEY = "idempotencyKey";
 
-    private GraphQLOperationInspector() {
+    private GraphQlOperationInspector() {
     }
 
-    static boolean isReplaySafe(GraphQLRequest request) {
-        if (request == null || request.getQuery() == null || request.getQuery().isBlank()) {
-            return false;
+    public static ReplaySafety replaySafety(String document, Map<String, Object> variables) {
+        if (document == null || document.isBlank()) {
+            return ReplaySafety.UNSAFE;
         }
-        Scan scan = scan(request.getQuery());
+        Scan scan = scan(document);
         if (!scan.mutation) {
-            return true;
+            return ReplaySafety.SAFE;
         }
-        return scan.idempotencyKey && hasKeyValue(scan, request.getVariables());
+        return scan.idempotencyKey && hasKeyValue(scan, variables) ? ReplaySafety.SAFE : ReplaySafety.UNSAFE;
     }
 
     /** Whether the document defines a mutation, decided from its operation definitions. */
-    static boolean isMutation(String document) {
+    public static boolean isMutation(String document) {
         return document != null && scan(document).mutation;
     }
 

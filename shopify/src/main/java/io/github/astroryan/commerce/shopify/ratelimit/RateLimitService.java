@@ -1,5 +1,6 @@
 package io.github.astroryan.commerce.shopify.ratelimit;
 
+import io.github.astroryan.commerce.http.LeakyBucketThrottle;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitService {
     
     private final RateLimitConfig config;
-    private final Map<String, RateLimiter> rateLimiters = new ConcurrentHashMap<>();
+    private final Map<String, LeakyBucketThrottle> rateLimiters = new ConcurrentHashMap<>();
     
     // Rate limiter keys
     private static final String REST_LIMITER_KEY = "rest";
@@ -149,7 +150,7 @@ public class RateLimitService {
      * Resets all rate limiters to full capacity.
      */
     public void resetAll() {
-        rateLimiters.values().forEach(RateLimiter::reset);
+        rateLimiters.values().forEach(LeakyBucketThrottle::reset);
         log.info("Reset all rate limiters");
     }
     
@@ -172,9 +173,9 @@ public class RateLimitService {
     /**
      * Gets or creates the REST API rate limiter.
      */
-    private RateLimiter getRestRateLimiter() {
+    private LeakyBucketThrottle getRestRateLimiter() {
         return rateLimiters.computeIfAbsent(REST_LIMITER_KEY, key -> 
-            new RateLimiter(
+            new LeakyBucketThrottle(
                 "REST API", 
                 config.getRestBucketCapacity(),
                 config.getMaxRestRequestsPerSecond(),
@@ -186,9 +187,9 @@ public class RateLimitService {
     /**
      * Gets or creates the GraphQL API rate limiter.
      */
-    private RateLimiter getGraphQLRateLimiter() {
+    private LeakyBucketThrottle getGraphQLRateLimiter() {
         return rateLimiters.computeIfAbsent(GRAPHQL_LIMITER_KEY, key -> 
-            new RateLimiter(
+            new LeakyBucketThrottle(
                 "GraphQL API", 
                 config.getGraphQLBucketCapacity(),
                 config.getMaxGraphQLRequestsPerSecond(),
@@ -200,8 +201,8 @@ public class RateLimitService {
     /**
      * Creates a custom rate limiter with specified parameters.
      */
-    public RateLimiter createCustomRateLimiter(String name, int capacity, int refillRate) {
-        RateLimiter limiter = new RateLimiter(name, capacity, refillRate, config.getMaxWaitTime());
+    public LeakyBucketThrottle createCustomRateLimiter(String name, int capacity, int refillRate) {
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle(name, capacity, refillRate, config.getMaxWaitTime());
         rateLimiters.put(name, limiter);
         return limiter;
     }
@@ -209,7 +210,7 @@ public class RateLimitService {
     /**
      * Gets a custom rate limiter by name.
      */
-    public RateLimiter getRateLimiter(String name) {
+    public LeakyBucketThrottle getRateLimiter(String name) {
         return rateLimiters.get(name);
     }
     
@@ -219,8 +220,8 @@ public class RateLimitService {
     @lombok.Data
     @lombok.Builder
     public static class RateLimitStatus {
-        private final RateLimiter.RateLimiterState restState;
-        private final RateLimiter.RateLimiterState graphQLState;
+        private final LeakyBucketThrottle.State restState;
+        private final LeakyBucketThrottle.State graphQLState;
         private final RateLimitConfig config;
         
         public boolean isRestThrottled() {

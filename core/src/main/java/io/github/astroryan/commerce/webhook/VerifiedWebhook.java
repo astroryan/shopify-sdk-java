@@ -1,0 +1,33 @@
+package io.github.astroryan.commerce.webhook;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+
+import java.util.Optional;
+
+/** A webhook delivery whose origin has been verified. */
+public interface VerifiedWebhook {
+
+    Platform platform();
+
+    StoreRef store();
+
+    /** The topic as the platform sent it: {@code orders/create}, {@code order/create}, {@code 90023}. */
+    String topic();
+
+    /** The platform's ID of this delivery, for de-duplication by the application; null when it sends none. */
+    String deliveryId();
+
+    /** The body as it arrived. */
+    byte[] body();
+
+    /** The body parsed with the SDK's mapper. */
+    JsonNode json();
+
+    /** The body read into a class of the platform's native client. */
+    <T> T payloadAs(Class<T> nativeType);
+
+    /** What the endpoint must answer with, when the platform expects a reply body (a subscription handshake). */
+    Optional<byte[]> replyBody();
+}
