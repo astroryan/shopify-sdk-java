@@ -48,8 +48,13 @@ public class RateLimitService {
      * Updates REST rate limiter based on Shopify API response headers.
      */
     public void updateRestLimitsFromHeaders(Map<String, String> headers) {
-        String callLimit = headers.get("X-Shopify-Shop-Api-Call-Limit");
-        
+        // Header names are case-insensitive; HTTP/2 delivers them in lower case
+        String callLimit = headers.entrySet().stream()
+            .filter(header -> "X-Shopify-Shop-Api-Call-Limit".equalsIgnoreCase(header.getKey()))
+            .map(Map.Entry::getValue)
+            .findFirst()
+            .orElse(null);
+
         if (callLimit != null && callLimit.contains("/")) {
             try {
                 String[] parts = callLimit.split("/");
@@ -88,13 +93,19 @@ public class RateLimitService {
                 
                 Object currentlyAvailable = throttleData.get("currentlyAvailable");
                 Object maximumAvailable = throttleData.get("maximumAvailable");
-                
+                Object restoreRate = throttleData.get("restoreRate");
+
                 if (currentlyAvailable instanceof Number && maximumAvailable instanceof Number) {
                     int available = ((Number) currentlyAvailable).intValue();
                     int maximum = ((Number) maximumAvailable).intValue();
-                    
-                    getGraphQLRateLimiter().updateFromHeaders(available, maximum);
-                    
+
+                    if (restoreRate instanceof Number) {
+                        // Bucket size and restore rate depend on the shop's plan: take both from Shopify
+                        getGraphQLRateLimiter().updateFromThrottleStatus(available, maximum, ((Number) restoreRate).intValue());
+                    } else {
+                        getGraphQLRateLimiter().updateFromHeaders(available, maximum);
+                    }
+
                     log.debug("Updated GraphQL rate limiter from response: {}/{} available", 
                         available, maximum);
                 }

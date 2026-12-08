@@ -25,7 +25,7 @@ public class DiscountService {
     // Price Rules
     
     public Mono<List<PriceRule>> getPriceRules(String shop, String accessToken) {
-        String endpoint = "/admin/api/2023-10/price_rules.json";
+        String endpoint = "/price_rules.json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -41,7 +41,7 @@ public class DiscountService {
     }
     
     public Mono<PriceRule> getPriceRule(String shop, String accessToken, String priceRuleId) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + ".json";
+        String endpoint = "/price_rules/" + priceRuleId + ".json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -56,7 +56,7 @@ public class DiscountService {
     }
     
     public Mono<PriceRule> createPriceRule(String shop, String accessToken, PriceRuleCreateRequest request) {
-        String endpoint = "/admin/api/2023-10/price_rules.json";
+        String endpoint = "/price_rules.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("price_rule", request))
             .map(response -> {
@@ -71,9 +71,9 @@ public class DiscountService {
     }
     
     public Mono<PriceRule> updatePriceRule(String shop, String accessToken, String priceRuleId, PriceRuleUpdateRequest request) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + ".json";
+        String endpoint = "/price_rules/" + priceRuleId + ".json";
         
-        return restClient.post(shop, accessToken, endpoint, Map.of("price_rule", request))
+        return restClient.put(shop, accessToken, endpoint, Map.of("price_rule", request))
             .map(response -> {
                 try {
                     var data = response.get("price_rule");
@@ -86,7 +86,7 @@ public class DiscountService {
     }
     
     public Mono<Void> deletePriceRule(String shop, String accessToken, String priceRuleId) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + ".json";
+        String endpoint = "/price_rules/" + priceRuleId + ".json";
         
         return restClient.delete(shop, accessToken, endpoint)
             .then();
@@ -95,7 +95,7 @@ public class DiscountService {
     // Discount Codes
     
     public Mono<List<DiscountCode>> getDiscountCodes(String shop, String accessToken, String priceRuleId) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + "/discount_codes.json";
+        String endpoint = "/price_rules/" + priceRuleId + "/discount_codes.json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -111,7 +111,7 @@ public class DiscountService {
     }
     
     public Mono<DiscountCode> getDiscountCode(String shop, String accessToken, String priceRuleId, String discountCodeId) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + "/discount_codes/" + discountCodeId + ".json";
+        String endpoint = "/price_rules/" + priceRuleId + "/discount_codes/" + discountCodeId + ".json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -126,7 +126,7 @@ public class DiscountService {
     }
     
     public Mono<DiscountCode> createDiscountCode(String shop, String accessToken, String priceRuleId, DiscountCodeCreateRequest request) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + "/discount_codes.json";
+        String endpoint = "/price_rules/" + priceRuleId + "/discount_codes.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("discount_code", request))
             .map(response -> {
@@ -141,9 +141,9 @@ public class DiscountService {
     }
     
     public Mono<DiscountCode> updateDiscountCode(String shop, String accessToken, String priceRuleId, String discountCodeId, DiscountCodeUpdateRequest request) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + "/discount_codes/" + discountCodeId + ".json";
+        String endpoint = "/price_rules/" + priceRuleId + "/discount_codes/" + discountCodeId + ".json";
         
-        return restClient.post(shop, accessToken, endpoint, Map.of("discount_code", request))
+        return restClient.put(shop, accessToken, endpoint, Map.of("discount_code", request))
             .map(response -> {
                 try {
                     var data = response.get("discount_code");
@@ -156,14 +156,14 @@ public class DiscountService {
     }
     
     public Mono<Void> deleteDiscountCode(String shop, String accessToken, String priceRuleId, String discountCodeId) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + "/discount_codes/" + discountCodeId + ".json";
+        String endpoint = "/price_rules/" + priceRuleId + "/discount_codes/" + discountCodeId + ".json";
         
         return restClient.delete(shop, accessToken, endpoint)
             .then();
     }
     
     public Mono<List<DiscountCode>> createBatchDiscountCodes(String shop, String accessToken, String priceRuleId, BatchDiscountCodeRequest request) {
-        String endpoint = "/admin/api/2023-10/price_rules/" + priceRuleId + "/batch.json";
+        String endpoint = "/price_rules/" + priceRuleId + "/batch.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("discount_codes", request.getCodes()))
             .map(response -> {
@@ -187,8 +187,13 @@ public class DiscountService {
                 .toList());
     }
     
+    /**
+     * @deprecated The REST Admin API marks the discount code lookup endpoint as deprecated.
+     *             Use {@link DiscountGraphQLService} to find a discount by code.
+     */
+    @Deprecated
     public Mono<DiscountCode> lookupDiscountCode(String shop, String accessToken, String code) {
-        String endpoint = "/admin/api/2023-10/discount_codes/lookup.json";
+        String endpoint = "/discount_codes/lookup.json";
         Map<String, Object> params = Map.of("code", code);
         
         return restClient.get(shop, accessToken, endpoint, params)
@@ -207,6 +212,7 @@ public class DiscountService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class PriceRuleCreateRequest {
         private String title;
         private String targetType;
@@ -238,6 +244,7 @@ public class DiscountService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class PriceRuleUpdateRequest {
         private String title;
         private String targetType;

@@ -1,6 +1,8 @@
 package com.shopify.sdk.model.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import com.shopify.sdk.model.common.Connection;
 import com.shopify.sdk.model.common.Edge;
 import com.shopify.sdk.model.common.PageInfo;
@@ -38,14 +40,16 @@ public class CollectionConnection extends Connection<Collection> {
     private PageInfo pageInfo;
     
     @Override
+    @JsonIgnore
     public List<Edge<Collection>> getEdges() {
         return edges != null ? List.copyOf(edges) : List.of();
     }
-    
+
     public List<CollectionEdge> getCollectionEdges() {
         return edges;
     }
-    
+
+    @JsonSetter("edges")
     public void setCollectionEdges(List<CollectionEdge> edges) {
         this.edges = edges;
     }

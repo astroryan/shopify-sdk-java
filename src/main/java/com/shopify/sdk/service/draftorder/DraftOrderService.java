@@ -21,7 +21,7 @@ public class DraftOrderService {
     private final ObjectMapper objectMapper;
     
     public Mono<List<DraftOrder>> getDraftOrders(String shop, String accessToken, String status, Integer limit) {
-        String endpoint = "/admin/api/2023-10/draft_orders.json";
+        String endpoint = "/draft_orders.json";
         Map<String, Object> params = Map.of(
             "status", status != null ? status : "open",
             "limit", limit != null ? limit : 50
@@ -41,7 +41,7 @@ public class DraftOrderService {
     }
     
     public Mono<DraftOrder> getDraftOrder(String shop, String accessToken, String draftOrderId) {
-        String endpoint = "/admin/api/2023-10/draft_orders/" + draftOrderId + ".json";
+        String endpoint = "/draft_orders/" + draftOrderId + ".json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -56,7 +56,7 @@ public class DraftOrderService {
     }
     
     public Mono<DraftOrder> createDraftOrder(String shop, String accessToken, DraftOrderCreateRequest request) {
-        String endpoint = "/admin/api/2023-10/draft_orders.json";
+        String endpoint = "/draft_orders.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("draft_order", request))
             .map(response -> {
@@ -71,9 +71,9 @@ public class DraftOrderService {
     }
     
     public Mono<DraftOrder> updateDraftOrder(String shop, String accessToken, String draftOrderId, DraftOrderUpdateRequest request) {
-        String endpoint = "/admin/api/2023-10/draft_orders/" + draftOrderId + ".json";
+        String endpoint = "/draft_orders/" + draftOrderId + ".json";
         
-        return restClient.post(shop, accessToken, endpoint, Map.of("draft_order", request))
+        return restClient.put(shop, accessToken, endpoint, Map.of("draft_order", request))
             .map(response -> {
                 try {
                     var data = response.get("draft_order");
@@ -86,19 +86,20 @@ public class DraftOrderService {
     }
     
     public Mono<Void> deleteDraftOrder(String shop, String accessToken, String draftOrderId) {
-        String endpoint = "/admin/api/2023-10/draft_orders/" + draftOrderId + ".json";
+        String endpoint = "/draft_orders/" + draftOrderId + ".json";
         
         return restClient.delete(shop, accessToken, endpoint)
             .then();
     }
     
     public Mono<DraftOrder> completeDraftOrder(String shop, String accessToken, String draftOrderId, Boolean paymentPending) {
-        String endpoint = "/admin/api/2023-10/draft_orders/" + draftOrderId + "/complete.json";
+        String endpoint = "/draft_orders/" + draftOrderId + "/complete.json";
         Map<String, Object> body = paymentPending != null ? 
             Map.of("payment_pending", paymentPending) : 
             Map.of();
         
-        return restClient.post(shop, accessToken, endpoint, body)
+        // The REST Admin API documents complete as PUT
+        return restClient.put(shop, accessToken, endpoint, body)
             .map(response -> {
                 try {
                     var data = response.get("draft_order");
@@ -111,7 +112,7 @@ public class DraftOrderService {
     }
     
     public Mono<String> sendDraftOrderInvoice(String shop, String accessToken, String draftOrderId, InvoiceRequest request) {
-        String endpoint = "/admin/api/2023-10/draft_orders/" + draftOrderId + "/send_invoice.json";
+        String endpoint = "/draft_orders/" + draftOrderId + "/send_invoice.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("draft_order_invoice", request))
             .map(response -> {
@@ -126,7 +127,7 @@ public class DraftOrderService {
     }
     
     public Mono<Integer> getDraftOrderCount(String shop, String accessToken, String status) {
-        String endpoint = "/admin/api/2023-10/draft_orders/count.json";
+        String endpoint = "/draft_orders/count.json";
         Map<String, Object> params = status != null ? Map.of("status", status) : Map.of();
         
         return restClient.get(shop, accessToken, endpoint, params)
@@ -170,6 +171,7 @@ public class DraftOrderService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class DraftOrderCreateRequest {
         private List<DraftOrderLineItemRequest> lineItems;
         private DraftOrder.Customer customer;
@@ -192,6 +194,7 @@ public class DraftOrderService {
         @lombok.NoArgsConstructor
         @lombok.AllArgsConstructor
         @lombok.Builder
+        @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
         public static class DraftOrderLineItemRequest {
             private String variantId;
             private String productId;
@@ -218,6 +221,7 @@ public class DraftOrderService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class DraftOrderUpdateRequest {
         private List<DraftOrderCreateRequest.DraftOrderLineItemRequest> lineItems;
         private DraftOrder.Customer customer;
@@ -241,6 +245,7 @@ public class DraftOrderService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class InvoiceRequest {
         private String to;
         private String from;

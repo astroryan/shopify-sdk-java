@@ -1,0 +1,52 @@
+package com.shopify.sdk.model.b2b;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.shopify.sdk.model.common.Connection;
+import com.shopify.sdk.model.common.Edge;
+import com.shopify.sdk.model.common.PageInfo;
+import lombok.AllArgsConstructor;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.util.List;
+
+/**
+ * An auto-generated type for paginating through multiple CompanyContacts.
+ */
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+public class CompanyContactConnection extends Connection<CompanyContact> {
+
+    @JsonProperty("edges")
+    private List<CompanyContactEdge> edges;
+
+    @JsonProperty("nodes")
+    private List<CompanyContact> nodes;
+
+    @JsonProperty("pageInfo")
+    private PageInfo pageInfo;
+
+    @Override
+    @JsonIgnore
+    public List<Edge<CompanyContact>> getEdges() {
+        return edges != null ? List.copyOf(edges) : List.of();
+    }
+
+    @JsonSetter("edges")
+    public void setContactEdges(List<CompanyContactEdge> edges) {
+        this.edges = edges;
+    }
+
+    public void setNodes(List<CompanyContact> nodes) {
+        this.nodes = nodes;
+    }
+
+    public void setPageInfo(PageInfo pageInfo) {
+        this.pageInfo = pageInfo;
+    }
+}

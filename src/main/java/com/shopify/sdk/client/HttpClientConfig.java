@@ -27,10 +27,13 @@ public class HttpClientConfig {
     private static final Duration MAX_IDLE_TIME = Duration.ofSeconds(30);
     private static final Duration MAX_LIFE_TIME = Duration.ofMinutes(5);
     
-    private WebClient defaultWebClient;
+    private final WebClient defaultWebClient;
     private String defaultUserAgent;
     private final ConnectionProvider connectionProvider;
-    
+    // One connector for every WebClient: the pool key includes the HttpClient configuration,
+    // so a client built per call would open a new connection pool per call.
+    private final ReactorClientHttpConnector connector;
+
     public HttpClientConfig() {
         this.connectionProvider = ConnectionProvider.builder("shopify-http-pool")
             .maxConnections(MAX_CONNECTIONS)
@@ -39,6 +42,27 @@ public class HttpClientConfig {
             .maxIdleTime(MAX_IDLE_TIME)
             .maxLifeTime(MAX_LIFE_TIME)
             .evictInBackground(Duration.ofSeconds(60))
+            .build();
+
+        int connectTimeout = isTestEnvironment() ? 5000 : 10000; // 10 seconds connect timeout
+        int readTimeout = isTestEnvironment() ? 5000 : 30000; // 30 seconds read timeout
+
+        HttpClient httpClient = HttpClient.create(connectionProvider)
+            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, connectTimeout)
+            .responseTimeout(Duration.ofMillis(readTimeout))
+            .doOnConnected(conn ->
+                conn.addHandlerLast(new ReadTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS))
+                    .addHandlerLast(new WriteTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS)))
+            .compress(true) // Enable compression
+            .followRedirect(true); // Follow redirects
+
+        this.connector = new ReactorClientHttpConnector(httpClient);
+        this.defaultWebClient = WebClient.builder()
+            .clientConnector(connector)
+            .defaultHeader("User-Agent", getUserAgent())
+            .codecs(configurer -> configurer
+                .defaultCodecs()
+                .maxInMemorySize(5 * 1024 * 1024))
             .build();
     }
     
@@ -60,20 +84,8 @@ public class HttpClientConfig {
      * @return configured WebClient
      */
     public WebClient createWebClient(ShopifyAuthContext context, String baseUrl) {
-        int connectTimeout = isTestEnvironment() ? 5000 : 10000; // 10 seconds connect timeout
-        int readTimeout = isTestEnvironment() ? 5000 : 30000; // 30 seconds read timeout
-        
-        HttpClient httpClient = HttpClient.create(connectionProvider)
-            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, connectTimeout)
-            .responseTimeout(Duration.ofMillis(readTimeout))
-            .doOnConnected(conn ->
-                conn.addHandlerLast(new ReadTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS))
-                    .addHandlerLast(new WriteTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS)))
-            .compress(true) // Enable compression
-            .followRedirect(true); // Follow redirects
-        
         WebClient.Builder builder = WebClient.builder()
-            .clientConnector(new ReactorClientHttpConnector(httpClient))
+            .clientConnector(connector)
             .defaultHeader("User-Agent", buildUserAgent(context))
             .defaultHeader(ShopifyHeader.API_VERSION.getHeaderName(), context.getApiVersion().getVersion())
             .codecs(configurer -> configurer
@@ -147,9 +159,6 @@ public class HttpClientConfig {
      * @return the default WebClient
      */
     public WebClient getWebClient() {
-        if (defaultWebClient == null) {
-            defaultWebClient = createDefaultWebClient();
-        }
         return defaultWebClient;
     }
     
@@ -163,27 +172,5 @@ public class HttpClientConfig {
             defaultUserAgent = ShopifyConstants.DEFAULT_USER_AGENT;
         }
         return defaultUserAgent;
-    }
-    
-    private WebClient createDefaultWebClient() {
-        int connectTimeout = isTestEnvironment() ? 5000 : 10000;
-        int readTimeout = isTestEnvironment() ? 5000 : 30000;
-        
-        HttpClient httpClient = HttpClient.create(connectionProvider)
-            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, connectTimeout)
-            .responseTimeout(Duration.ofMillis(readTimeout))
-            .doOnConnected(conn ->
-                conn.addHandlerLast(new ReadTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS))
-                    .addHandlerLast(new WriteTimeoutHandler(readTimeout, TimeUnit.MILLISECONDS)))
-            .compress(true)
-            .followRedirect(true);
-        
-        return WebClient.builder()
-            .clientConnector(new ReactorClientHttpConnector(httpClient))
-            .defaultHeader("User-Agent", getUserAgent())
-            .codecs(configurer -> configurer
-                .defaultCodecs()
-                .maxInMemorySize(5 * 1024 * 1024))
-            .build();
     }
 }

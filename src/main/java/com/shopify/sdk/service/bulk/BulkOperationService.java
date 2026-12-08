@@ -89,6 +89,25 @@ public class BulkOperationService {
         }
         """;
     
+    private static final String BULK_OPERATION_QUERY = """
+        query getBulkOperation($id: ID!) {
+            bulkOperation(id: $id) {
+                id
+                status
+                errorCode
+                createdAt
+                completedAt
+                objectCount
+                fileSize
+                url
+                partialDataUrl
+                rootObjectCount
+                type
+                query
+            }
+        }
+        """;
+
     private static final String BULK_OPERATION_CANCEL = """
         mutation bulkOperationCancel($id: ID!) {
             bulkOperationCancel(id: $id) {
@@ -191,6 +210,27 @@ public class BulkOperationService {
     }
     
     /**
+     * Gets a bulk operation by ID.
+     */
+    public Mono<BulkOperation> getOperation(String shop, String accessToken, String operationId) {
+        Map<String, Object> variables = Map.of("id", operationId);
+
+        return graphQLClient.query(shop, accessToken, BULK_OPERATION_QUERY, variables)
+            .flatMap(response -> {
+                try {
+                    var data = response.getData().get("bulkOperation");
+                    if (data == null || data.isNull()) {
+                        return Mono.empty();
+                    }
+                    return Mono.just(objectMapper.convertValue(data, BulkOperation.class));
+                } catch (Exception e) {
+                    log.error("Failed to parse bulk operation response", e);
+                    return Mono.error(new RuntimeException("Failed to parse bulk operation response", e));
+                }
+            });
+    }
+
+    /**
      * Cancels a running bulk operation.
      */
     public Mono<BulkOperation> cancelOperation(String shop, String accessToken, String operationId) {
@@ -222,8 +262,8 @@ public class BulkOperationService {
      */
     public Mono<BulkOperation> pollUntilComplete(String shop, String accessToken, String operationId, 
                                                Duration pollInterval, Duration timeout) {
-        return Mono.defer(() -> getCurrentOperation(shop, accessToken))
-            .filter(operation -> operation != null && operationId.equals(operation.getId()))
+        // Read by ID: currentBulkOperation is deprecated and only returns the latest query operation
+        return Mono.defer(() -> getOperation(shop, accessToken, operationId))
             .flatMap(operation -> {
                 if (operation.isCompleted() || operation.isFailed() || operation.isCanceled()) {
                     return Mono.just(operation);
@@ -302,8 +342,14 @@ public class BulkOperationService {
                                         price
                                         compareAtPrice
                                         inventoryQuantity
-                                        weight
-                                        weightUnit
+                                        inventoryItem {
+                                            measurement {
+                                                weight {
+                                                    value
+                                                    unit
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -331,8 +377,8 @@ public class BulkOperationService {
                             totalPrice
                             subtotalPrice
                             totalTax
-                            financialStatus
-                            fulfillmentStatus
+                            displayFinancialStatus
+                            displayFulfillmentStatus
                             customer {
                                 id
                                 email
@@ -345,7 +391,12 @@ public class BulkOperationService {
                                         id
                                         title
                                         quantity
-                                        price
+                                        originalUnitPriceSet {
+                                            shopMoney {
+                                                amount
+                                                currencyCode
+                                            }
+                                        }
                                         variant {
                                             id
                                             sku
@@ -376,9 +427,14 @@ public class BulkOperationService {
                             phone
                             createdAt
                             updatedAt
-                            acceptsMarketing
-                            totalSpent
-                            ordersCount
+                            defaultEmailAddress {
+                                marketingState
+                            }
+                            amountSpent {
+                                amount
+                                currencyCode
+                            }
+                            numberOfOrders
                             state
                             addresses {
                                 id

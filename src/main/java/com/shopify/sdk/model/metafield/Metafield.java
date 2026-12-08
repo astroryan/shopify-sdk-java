@@ -1,6 +1,8 @@
 package com.shopify.sdk.model.metafield;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -18,6 +20,7 @@ public class Metafield {
     private String namespace;
     private String key;
     private String value;
+    @Deprecated // Deprecated by Shopify: use the `description` of the metafield definition instead.
     private String description;
     
     @JsonProperty("owner_id")
@@ -27,9 +30,11 @@ public class Metafield {
     private String ownerResource;
     
     @JsonProperty("created_at")
+    @JsonAlias("createdAt")
     private Instant createdAt;
     
     @JsonProperty("updated_at")
+    @JsonAlias("updatedAt")
     private Instant updatedAt;
     
     @JsonProperty("type")
@@ -37,6 +42,16 @@ public class Metafield {
     
     @JsonProperty("admin_graphql_api_id")
     private String adminGraphqlApiId;
+    
+    // GraphQL-only fields (not part of the REST resource)
+    @JsonProperty("ownerType")
+    private String ownerType;
+    
+    @JsonProperty("compareDigest")
+    private String compareDigest;
+    
+    @JsonProperty("jsonValue")
+    private JsonNode jsonValue;
     
     public String getNamespaceKey() {
         return namespace + "." + key;

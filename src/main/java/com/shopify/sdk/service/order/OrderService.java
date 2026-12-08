@@ -6,6 +6,7 @@ import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.order.Order;
+import com.shopify.sdk.model.order.OrderCancelReason;
 import com.shopify.sdk.model.order.OrderConnection;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,13 +45,14 @@ public class OrderService {
                     confirmed
                     createdAt
                     currencyCode
-                    currentSubtotalPrice
-                    currentTotalTax
+                    currentSubtotalPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
+                    currentTotalTaxSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
+                    currentTotalPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
                     email
-                    financialStatus
-                    fulfillmentStatus
+                    displayFinancialStatus
+                    displayFulfillmentStatus
                     name
-                    orderNumber
+                    number
                     phone
                     processedAt
                     billingAddress {
@@ -95,17 +97,14 @@ public class OrderService {
                                 name
                                 sku
                                 vendor
-                                weight
                                 requiresShipping
                                 taxable
-                                giftCard
+                                isGiftCard
                                 fulfillmentStatus
                                 fulfillableQuantity
                                 refundableQuantity
                                 originalUnitPrice
                                 discountedUnitPrice
-                                originalTotalPrice
-                                discountedTotalPrice
                                 totalDiscount
                                 customAttributes {
                                     key
@@ -127,6 +126,10 @@ public class OrderService {
                     subtotalPrice
                     totalShippingPrice
                     totalTax
+                    totalPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
+                    subtotalPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
+                    totalShippingPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
+                    totalTaxSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
                 }
             }
             """;
@@ -160,13 +163,11 @@ public class OrderService {
                             confirmed
                             createdAt
                             currencyCode
-                            currentSubtotalPrice
-                            currentTotalTax
                             email
-                            financialStatus
-                            fulfillmentStatus
+                            displayFinancialStatus
+                            displayFulfillmentStatus
                             name
-                            orderNumber
+                            number
                             phone
                             processedAt
                             updatedAt
@@ -215,7 +216,7 @@ public class OrderService {
                 orderMarkAsPaid(input: $input) {
                     order {
                         id
-                        financialStatus
+                        displayFinancialStatus
                         updatedAt
                     }
                     userErrors {
@@ -237,50 +238,101 @@ public class OrderService {
     }
     
     /**
-     * Cancels an order.
+     * Cancels an order. Shopify cancels the order in a background job; the returned job
+     * can be polled until {@code done} is true.
      *
      * @param shop the shop domain
      * @param accessToken the access token
      * @param orderId the order ID
      * @param reason the cancellation reason
-     * @param notifyCustomer whether to notify the customer
-     * @param refund whether to refund the order
-     * @return Mono of Order
+     * @param restock whether to restock the inventory committed to the order
+     * @param notifyCustomer whether to notify the customer (optional)
+     * @param refund whether to refund the order to the original payment methods (optional)
+     * @param staffNote a staff-facing note about the cancellation (optional)
+     * @return Mono of the job node ({@code id}, {@code done})
      */
-    public Mono<Order> cancelOrder(String shop, String accessToken, String orderId, String reason, Boolean notifyCustomer, Boolean refund) {
+    public Mono<JsonNode> cancelOrder(String shop, String accessToken, String orderId, OrderCancelReason reason,
+                                      boolean restock, Boolean notifyCustomer, Boolean refund, String staffNote) {
         String mutation = """
-            mutation orderCancel($orderId: ID!, $reason: OrderCancelReason, $notifyCustomer: Boolean, $refund: Boolean) {
-                orderCancel(orderId: $orderId, reason: $reason, notifyCustomer: $notifyCustomer, refund: $refund) {
-                    order {
+            mutation orderCancel($orderId: ID!, $reason: OrderCancelReason!, $restock: Boolean!, $notifyCustomer: Boolean, $refundMethod: OrderCancelRefundMethodInput, $staffNote: String) {
+                orderCancel(orderId: $orderId, reason: $reason, restock: $restock, notifyCustomer: $notifyCustomer, refundMethod: $refundMethod, staffNote: $staffNote) {
+                    job {
                         id
-                        cancelReason
-                        cancelledAt
-                        financialStatus
-                        fulfillmentStatus
-                        updatedAt
+                        done
                     }
-                    userErrors {
+                    orderCancelUserErrors {
                         field
                         message
+                        code
                     }
                 }
             }
             """;
-        
+
         Map<String, Object> variables = new HashMap<>();
         variables.put("orderId", orderId);
-        if (reason != null) {
-            variables.put("reason", reason);
-        }
+        variables.put("reason", reason);
+        variables.put("restock", restock);
         if (notifyCustomer != null) {
             variables.put("notifyCustomer", notifyCustomer);
         }
         if (refund != null) {
-            variables.put("refund", refund);
+            variables.put("refundMethod", Map.of("originalPaymentMethodsRefund", refund));
         }
-        
+        if (staffNote != null) {
+            variables.put("staffNote", staffNote);
+        }
+
         return graphQLClient.query(shop, accessToken, mutation, variables)
-            .map(this::extractOrderFromCancelResponse);
+            .map(this::extractJobFromCancelResponse);
+    }
+
+    /**
+     * Cancels an order.
+     *
+     * @param shop the shop domain
+     * @param accessToken the access token
+     * @param orderId the order ID
+     * @param reason the cancellation reason (an OrderCancelReason value; other text is sent as staff note with reason OTHER)
+     * @param notifyCustomer whether to notify the customer
+     * @param refund whether to refund the order
+     * @return Mono of Order, read after the cancel job was started; it may not show the cancellation yet
+     * @deprecated orderCancel now requires {@code reason} and {@code restock} and returns a job, not the order.
+     *             Use {@link #cancelOrder(String, String, String, OrderCancelReason, boolean, Boolean, Boolean, String)}.
+     *             This method does not restock.
+     */
+    @Deprecated
+    public Mono<Order> cancelOrder(String shop, String accessToken, String orderId, String reason, Boolean notifyCustomer, Boolean refund) {
+        String query = """
+            query getCancelledOrder($id: ID!) {
+                order(id: $id) {
+                    id
+                    cancelReason
+                    cancelledAt
+                    displayFinancialStatus
+                    displayFulfillmentStatus
+                    updatedAt
+                }
+            }
+            """;
+
+        // A reason that is not an OrderCancelReason value is sent as OTHER with the text as staff note
+        OrderCancelReason cancelReason = OrderCancelReason.OTHER;
+        String staffNote = null;
+        if (reason != null) {
+            try {
+                cancelReason = OrderCancelReason.valueOf(reason.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                staffNote = reason.length() > 255 ? reason.substring(0, 255) : reason;
+            }
+        }
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("id", orderId);
+
+        return cancelOrder(shop, accessToken, orderId, cancelReason, false, notifyCustomer, refund, staffNote)
+            .flatMap(job -> graphQLClient.query(shop, accessToken, query, variables))
+            .map(this::extractOrderFromResponse);
     }
     
     private Order extractOrderFromResponse(GraphQLResponse response) {
@@ -350,15 +402,15 @@ public class OrderService {
         }
     }
     
-    private Order extractOrderFromCancelResponse(GraphQLResponse response) {
+    private JsonNode extractJobFromCancelResponse(GraphQLResponse response) {
         try {
             JsonNode data = response.getData();
             if (data != null && data.has("orderCancel")) {
                 JsonNode mutationNode = data.get("orderCancel");
-                
+
                 // Check for user errors first
-                if (mutationNode.has("userErrors")) {
-                    JsonNode userErrors = mutationNode.get("userErrors");
+                if (mutationNode.has("orderCancelUserErrors")) {
+                    JsonNode userErrors = mutationNode.get("orderCancelUserErrors");
                     if (userErrors.isArray() && userErrors.size() > 0) {
                         StringBuilder errorMessage = new StringBuilder("Order cancellation failed: ");
                         for (JsonNode error : userErrors) {
@@ -370,19 +422,16 @@ public class OrderService {
                     }
                 }
                 
-                // Extract the order
-                if (mutationNode.has("order")) {
-                    JsonNode orderNode = mutationNode.get("order");
-                    if (!orderNode.isNull()) {
-                        return objectMapper.treeToValue(orderNode, Order.class);
-                    }
+                // Extract the job
+                if (mutationNode.has("job")) {
+                    return mutationNode.get("job");
                 }
             }
-            return null;
+            return objectMapper.nullNode();
         } catch (ShopifyApiException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error extracting order from cancel response", e);
+            log.error("Error extracting job from cancel response", e);
             throw new ShopifyApiException("Failed to parse order cancel response", e);
         }
     }

@@ -1,5 +1,6 @@
 package com.shopify.sdk.model.billing;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -23,6 +24,7 @@ public class AppSubscription {
     private String currencyCode;
     
     @JsonProperty("created_at")
+    @JsonAlias("createdAt")
     private Instant createdAt;
     
     @JsonProperty("updated_at")
@@ -41,6 +43,7 @@ public class AppSubscription {
     private Instant trialEndsOn;
     
     @JsonProperty("trial_days")
+    @JsonAlias("trialDays")
     private Integer trialDays;
     
     @JsonProperty("capped_amount")
@@ -50,6 +53,7 @@ public class AppSubscription {
     private String terms;
     
     @JsonProperty("return_url")
+    @JsonAlias("returnUrl")
     private String returnUrl;
     
     @JsonProperty("confirmation_url")
@@ -59,30 +63,35 @@ public class AppSubscription {
     private Boolean test;
     
     @JsonProperty("line_items")
+    @JsonAlias("lineItems")
     private List<AppSubscriptionLineItem> lineItems;
     
+    // GraphQL AppSubscription.currentPeriodEnd
+    @JsonProperty("currentPeriodEnd")
+    private Instant currentPeriodEnd;
+    
     public boolean isActive() {
-        return "active".equals(status);
+        return "active".equalsIgnoreCase(status);
     }
     
     public boolean isCancelled() {
-        return "cancelled".equals(status);
+        return "cancelled".equalsIgnoreCase(status);
     }
     
     public boolean isPending() {
-        return "pending".equals(status);
+        return "pending".equalsIgnoreCase(status);
     }
     
     public boolean isDeclined() {
-        return "declined".equals(status);
+        return "declined".equalsIgnoreCase(status);
     }
     
     public boolean isExpired() {
-        return "expired".equals(status);
+        return "expired".equalsIgnoreCase(status);
     }
     
     public boolean isFrozen() {
-        return "frozen".equals(status);
+        return "frozen".equalsIgnoreCase(status);
     }
     
     public boolean hasTrialPeriod() {

@@ -2,7 +2,8 @@ package com.shopify.sdk.model.shipping;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopify.sdk.model.common.ID;
-import com.shopify.sdk.graphql.scalar.MoneyScalar;
+import com.shopify.sdk.model.common.MoneyV2;
+import com.shopify.sdk.model.refund.MoneyBag;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -48,14 +49,28 @@ public class ShippingLine {
     /**
      * The discounted price of the shipping line.
      */
+    @Deprecated // Deprecated by Shopify: Use `discountedPriceSet` instead.
     @JsonProperty("discountedPrice")
-    private MoneyScalar discountedPrice;
+    private MoneyV2 discountedPrice;
     
     /**
      * The pre-tax shipping price.
      */
+    @Deprecated // Deprecated by Shopify: Use `originalPriceSet` instead.
     @JsonProperty("originalPrice")
-    private MoneyScalar originalPrice;
+    private MoneyV2 originalPrice;
+
+    /**
+     * The price before discounts, in shop and presentment currencies.
+     */
+    @JsonProperty("originalPriceSet")
+    private MoneyBag originalPriceSet;
+
+    /**
+     * The price after discounts, in shop and presentment currencies.
+     */
+    @JsonProperty("discountedPriceSet")
+    private MoneyBag discountedPriceSet;
     
     /**
      * The phone number at the shipping address.
@@ -66,6 +81,7 @@ public class ShippingLine {
     /**
      * Returns the requested fulfillment service for this shipping line.
      */
+    @Deprecated // Deprecated by Shopify: requestedFulfillmentService is no longer in use.
     @JsonProperty("requestedFulfillmentService")
     private FulfillmentService requestedFulfillmentService;
     

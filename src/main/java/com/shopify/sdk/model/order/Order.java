@@ -1,9 +1,11 @@
 package com.shopify.sdk.model.order;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shopify.sdk.model.common.Connection;
 import com.shopify.sdk.model.common.DateTime;
 import com.shopify.sdk.model.common.ID;
 import com.shopify.sdk.model.customer.CustomerAddress;
+import com.shopify.sdk.model.refund.MoneyBag;
 import com.shopify.sdk.graphql.scalar.MoneyScalar;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -58,12 +60,14 @@ public class Order {
     /**
      * The locale code in which this specific order happened.
      */
+    @Deprecated // Not a field of Order in the Admin GraphQL API (2026-01 to 2026-10): use `currentSubtotalPriceSet`.
     @JsonProperty("currentSubtotalPrice")
     private MoneyScalar currentSubtotalPrice;
     
     /**
      * The total cost of taxes for the order.
      */
+    @Deprecated // Not a field of Order in the Admin GraphQL API (2026-01 to 2026-10): use `currentTotalTaxSet`.
     @JsonProperty("currentTotalTax")
     private MoneyScalar currentTotalTax;
     
@@ -76,12 +80,14 @@ public class Order {
     /**
      * The financial status of the order.
      */
+    @Deprecated // Not a field of Order in the Admin GraphQL API (2026-01 to 2026-10): use `displayFinancialStatus`.
     @JsonProperty("financialStatus")
     private OrderFinancialStatus financialStatus;
     
     /**
      * The fulfillment status for the order.
      */
+    @Deprecated // Not a field of Order in the Admin GraphQL API (2026-01 to 2026-10): use `displayFulfillmentStatus`.
     @JsonProperty("fulfillmentStatus")
     private OrderFulfillmentStatus fulfillmentStatus;
     
@@ -94,6 +100,7 @@ public class Order {
     /**
      * A unique numeric identifier for the order for use by shop owners and customer service.
      */
+    @Deprecated // Not a field of Order in the Admin GraphQL API (2026-01 to 2026-10): use `number` or `name`.
     @JsonProperty("orderNumber")
     private Integer orderNumber;
     
@@ -143,7 +150,7 @@ public class Order {
      * A list of the order's shipping lines.
      */
     @JsonProperty("shippingLines")
-    private List<ShippingLine> shippingLines;
+    private Connection<ShippingLine> shippingLines;
     
     /**
      * A list of the order's tax lines.
@@ -166,24 +173,88 @@ public class Order {
     /**
      * The total price of the order.
      */
+    @Deprecated // Deprecated by Shopify: Use `totalPriceSet` instead.
     @JsonProperty("totalPrice")
     private MoneyScalar totalPrice;
     
     /**
      * The subtotal price of the order.
      */
+    @Deprecated // Deprecated by Shopify: Use `subtotalPriceSet` instead.
     @JsonProperty("subtotalPrice")
     private MoneyScalar subtotalPrice;
     
     /**
      * The total cost of shipping for the order.
      */
+    @Deprecated // Deprecated by Shopify: Use `totalShippingPriceSet` instead.
     @JsonProperty("totalShippingPrice")
     private MoneyScalar totalShippingPrice;
     
     /**
      * The sum of all the taxes applied to the order.
      */
+    @Deprecated // Deprecated by Shopify: Use `totalTaxSet` instead.
     @JsonProperty("totalTax")
     private MoneyScalar totalTax;
+    
+    /**
+     * The financial status of the order that can be shown to the merchant.
+     */
+    @JsonProperty("displayFinancialStatus")
+    private OrderDisplayFinancialStatus displayFinancialStatus;
+    
+    /**
+     * The fulfillment status of the order that can be shown to the merchant.
+     */
+    @JsonProperty("displayFulfillmentStatus")
+    private OrderDisplayFulfillmentStatus displayFulfillmentStatus;
+    
+    /**
+     * The order number, without the prefix and suffix that `name` carries.
+     */
+    @JsonProperty("number")
+    private Integer number;
+    
+    /**
+     * The current subtotal in shop and presentment currencies.
+     */
+    @JsonProperty("currentSubtotalPriceSet")
+    private MoneyBag currentSubtotalPriceSet;
+    
+    /**
+     * The current total tax in shop and presentment currencies.
+     */
+    @JsonProperty("currentTotalTaxSet")
+    private MoneyBag currentTotalTaxSet;
+    
+    /**
+     * The current total price in shop and presentment currencies.
+     */
+    @JsonProperty("currentTotalPriceSet")
+    private MoneyBag currentTotalPriceSet;
+    
+    /**
+     * The total price of the order in shop and presentment currencies.
+     */
+    @JsonProperty("totalPriceSet")
+    private MoneyBag totalPriceSet;
+    
+    /**
+     * The subtotal of the order in shop and presentment currencies.
+     */
+    @JsonProperty("subtotalPriceSet")
+    private MoneyBag subtotalPriceSet;
+    
+    /**
+     * The total shipping price in shop and presentment currencies.
+     */
+    @JsonProperty("totalShippingPriceSet")
+    private MoneyBag totalShippingPriceSet;
+    
+    /**
+     * The total tax of the order in shop and presentment currencies.
+     */
+    @JsonProperty("totalTaxSet")
+    private MoneyBag totalTaxSet;
 }

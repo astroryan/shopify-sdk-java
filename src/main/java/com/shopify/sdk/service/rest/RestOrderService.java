@@ -203,11 +203,15 @@ public class RestOrderService {
      * @param orderId the order ID
      * @param fulfillmentData the fulfillment data
      * @return Mono containing the created fulfillment
+     * @deprecated The REST endpoint that creates a fulfillment for an order no longer exists: fulfillments
+     *             are created for fulfillment orders. Use
+     *             {@link com.shopify.sdk.service.fulfillment.FulfillmentGraphQLService#createFulfillment(String, String, String, Map)}.
+     *             This method fails without calling Shopify.
      */
+    @Deprecated
     public Mono<JsonNode> createFulfillment(String shop, String accessToken, String orderId, Map<String, Object> fulfillmentData) {
-        Map<String, Object> payload = Map.of("fulfillment", fulfillmentData);
-        
-        return restClient.post(shop, accessToken, String.format("/orders/%s/fulfillments.json", orderId), payload);
+        return Mono.error(new UnsupportedOperationException(
+            "POST orders/{id}/fulfillments.json no longer exists; use FulfillmentGraphQLService.createFulfillment"));
     }
     
     private Order extractSingleOrder(JsonNode response) {

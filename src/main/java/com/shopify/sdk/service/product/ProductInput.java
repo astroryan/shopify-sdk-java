@@ -1,5 +1,7 @@
 package com.shopify.sdk.service.product;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopify.sdk.model.product.ProductStatus;
 import lombok.AllArgsConstructor;
@@ -16,6 +18,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class ProductInput {
     
     /**
@@ -32,8 +35,12 @@ public class ProductInput {
     
     /**
      * The description of the product.
+     *
+     * @deprecated Not a field of ProductCreateInput or ProductUpdateInput; it is not sent.
+     *             Use {@link #descriptionHtml}.
      */
-    @JsonProperty("description")
+    @Deprecated
+    @JsonIgnore
     private String description;
     
     /**
@@ -100,6 +107,7 @@ public class ProductInput {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public static class SEOInput {
         
         @JsonProperty("title")

@@ -1,5 +1,6 @@
 package com.shopify.sdk.model.order;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shopify.sdk.model.common.Decimal;
 import com.shopify.sdk.model.common.ID;
@@ -12,6 +13,7 @@ import java.util.Map;
 
 /**
  * Represents a shipping line for an order.
+ * The property names are the REST ones; the aliases accept the GraphQL names that Order.shippingLines returns.
  */
 @Data
 @NoArgsConstructor
@@ -34,6 +36,7 @@ public class ShippingLine {
      * The price of the shipping line in the shop's default currency.
      */
     @JsonProperty("price_set")
+    @JsonAlias("originalPriceSet")
     private Map<String, Object> priceSet;
     
     /**
@@ -52,6 +55,7 @@ public class ShippingLine {
      * The carrier identifier for the shipping method.
      */
     @JsonProperty("carrier_identifier")
+    @JsonAlias("carrierIdentifier")
     private String carrierIdentifier;
     
     /**
@@ -70,12 +74,14 @@ public class ShippingLine {
      * The discounted price set of the shipping line.
      */
     @JsonProperty("discounted_price_set")
+    @JsonAlias("discountedPriceSet")
     private Map<String, Object> discountedPriceSet;
     
     /**
      * Tax lines for the shipping line.
      */
     @JsonProperty("tax_lines")
+    @JsonAlias("taxLines")
     private List<TaxLine> taxLines;
     
     /**
@@ -88,6 +94,7 @@ public class ShippingLine {
      * The delivery category for the shipping line.
      */
     @JsonProperty("delivery_category")
+    @JsonAlias("deliveryCategory")
     private String deliveryCategory;
     
     /**

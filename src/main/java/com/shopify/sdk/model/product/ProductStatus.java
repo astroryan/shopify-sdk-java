@@ -17,5 +17,7 @@ public enum ProductStatus {
     /**
      * The product isn't ready to sell and is unavailable to customers on sales channels and apps.
      */
-    DRAFT
+    DRAFT,
+
+    UNLISTED
 }

@@ -1,5 +1,7 @@
 package com.shopify.sdk.model.billing;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import com.shopify.sdk.model.common.Connection;
 import com.shopify.sdk.model.common.Edge;
 import com.shopify.sdk.model.common.PageInfo;
@@ -11,8 +13,9 @@ public class AppSubscriptionConnection extends Connection<AppSubscription> {
     
     private List<AppSubscriptionEdge> appSubscriptionEdges;
     private PageInfo pageInfo;
-    
+
     @Override
+    @JsonIgnore
     public List<Edge<AppSubscription>> getEdges() {
         return appSubscriptionEdges != null ? 
             appSubscriptionEdges.stream().map(edge -> (Edge<AppSubscription>) edge).collect(Collectors.toList()) : 
@@ -20,6 +23,7 @@ public class AppSubscriptionConnection extends Connection<AppSubscription> {
     }
     
     @Override
+    @JsonIgnore
     public void setEdges(List<Edge<AppSubscription>> edges) {
         this.appSubscriptionEdges = edges != null ?
             edges.stream().map(edge -> (AppSubscriptionEdge) edge).collect(Collectors.toList()) :
@@ -30,6 +34,8 @@ public class AppSubscriptionConnection extends Connection<AppSubscription> {
         return appSubscriptionEdges;
     }
     
+    // Jackson must bind "edges" here: the inherited setter receives plain Edge objects and its cast fails
+    @JsonSetter("edges")
     public void setAppSubscriptionEdges(List<AppSubscriptionEdge> edges) {
         this.appSubscriptionEdges = edges;
     }

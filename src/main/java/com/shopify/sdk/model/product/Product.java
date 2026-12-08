@@ -1,9 +1,12 @@
 package com.shopify.sdk.model.product;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shopify.sdk.model.common.Connection;
+import com.shopify.sdk.model.common.Count;
 import com.shopify.sdk.model.common.DateTime;
 import com.shopify.sdk.model.common.HTML;
 import com.shopify.sdk.model.common.ID;
+import com.shopify.sdk.model.taxonomy.TaxonomyCategory;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -117,9 +120,34 @@ public class Product {
     /**
      * The number of variants for the product.
      */
+    @Deprecated // Deprecated by Shopify: Use `variantsCount` instead.
     @JsonProperty("totalVariants")
     private Integer totalVariants;
-    
+
+    /**
+     * The number of variants that are associated with the product.
+     */
+    @JsonProperty("variantsCount")
+    private Count variantsCount;
+
+    /**
+     * The product options, such as size or color, with their values.
+     */
+    @JsonProperty("options")
+    private List<ProductOption> options;
+
+    /**
+     * The variants associated with the product.
+     */
+    @JsonProperty("variants")
+    private Connection<ProductVariant> variants;
+
+    /**
+     * The category of the product in Shopify's Standard Product Taxonomy.
+     */
+    @JsonProperty("category")
+    private TaxonomyCategory category;
+
     /**
      * Whether the product has any tags.
      */

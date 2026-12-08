@@ -1,5 +1,6 @@
 package com.shopify.sdk.model.inventory;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -7,6 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.Instant;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -24,10 +26,18 @@ public class InventoryLevel {
     private Integer available;
     
     @JsonProperty("updated_at")
+    @JsonAlias("updatedAt")
     private Instant updatedAt;
     
     @JsonProperty("admin_graphql_api_id")
     private String adminGraphqlApiId;
+    
+    // GraphQL-only fields: the GraphQL InventoryLevel has no `available`, it reports named quantities
+    @JsonProperty("id")
+    private String id;
+    
+    @JsonProperty("quantities")
+    private List<InventoryQuantity> quantities;
     
     public boolean hasStock() {
         return available != null && available > 0;

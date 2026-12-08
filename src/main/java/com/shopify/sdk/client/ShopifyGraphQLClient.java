@@ -4,6 +4,7 @@ import com.shopify.sdk.client.graphql.GraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLRequest;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.config.ShopifyAuthContext;
+import com.shopify.sdk.model.common.ApiVersion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -20,7 +21,16 @@ public class ShopifyGraphQLClient {
     
     private final GraphQLClient graphQLClient;
     private final ShopifyAuthContext context;
-    
+
+    /**
+     * Gets the configured API version, for operations whose shape differs between versions.
+     *
+     * @return the API version the client sends requests to
+     */
+    public ApiVersion getApiVersion() {
+        return context.getApiVersion();
+    }
+
     /**
      * Executes a GraphQL query against the Admin API.
      *

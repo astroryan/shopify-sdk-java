@@ -66,11 +66,37 @@ public class ShopifyOAuth {
      */
     public AccessTokenResponse exchangeCodeForToken(String shop, String code) {
         validateShopDomain(shop);
-        
+
         if (code == null || code.trim().isEmpty()) {
             throw new ShopifyApiException("Authorization code cannot be null or empty");
         }
-        
+
+        try {
+            // Blocks: call exchangeCodeForTokenAsync from reactive code
+            return exchangeCodeForTokenAsync(shop, code).block();
+        } catch (Exception e) {
+            throw new ShopifyApiException("Failed to exchange authorization code", e);
+        }
+    }
+
+    /**
+     * Exchanges the authorization code for an access token without blocking.
+     *
+     * @param shop the shop domain
+     * @param code the authorization code
+     * @return Mono of the access token response
+     */
+    public Mono<AccessTokenResponse> exchangeCodeForTokenAsync(String shop, String code) {
+        try {
+            validateShopDomain(shop);
+        } catch (RuntimeException e) {
+            return Mono.error(e);
+        }
+
+        if (code == null || code.trim().isEmpty()) {
+            return Mono.error(new ShopifyApiException("Authorization code cannot be null or empty"));
+        }
+
         log.info("Exchanging authorization code for access token for shop: {}", shop);
         
         String normalizedShop = normalizeShopDomain(shop);
@@ -116,11 +142,10 @@ public class ShopifyOAuth {
                             "Failed to parse token response", e
                         ));
                     }
-                })
-                .block(); // Block for now to maintain compatibility
-                
+                });
+
         } catch (Exception e) {
-            throw new ShopifyApiException("Failed to exchange authorization code", e);
+            return Mono.error(new ShopifyApiException("Failed to exchange authorization code", e));
         }
     }
     

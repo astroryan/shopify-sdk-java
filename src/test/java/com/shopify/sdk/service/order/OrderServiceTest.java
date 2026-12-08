@@ -1,5 +1,6 @@
 package com.shopify.sdk.service.order;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
@@ -110,14 +112,15 @@ class OrderServiceTest {
         String orderId = "gid://shopify/Order/1001";
         String reason = "Customer requested cancellation";
         
-        GraphQLResponse mockResponse = createMockCancelOrderResponse();
-        
-        when(graphQLClient.query(eq(shop), eq(accessToken), anyString(), anyMap()))
-            .thenReturn(Mono.just(mockResponse));
-        
+        // orderCancel starts a job; the deprecated method then reads the order
+        ArgumentCaptor<String> documents = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        when(graphQLClient.query(eq(shop), eq(accessToken), documents.capture(), variables.capture()))
+            .thenReturn(Mono.just(createMockCancelJobResponse()), Mono.just(createMockCancelledOrderResponse()));
+
         // When
         Mono<Order> result = orderService.cancelOrder(shop, accessToken, orderId, reason, true, true);
-        
+
         // Then
         StepVerifier.create(result)
             .assertNext(order -> {
@@ -127,6 +130,43 @@ class OrderServiceTest {
                 assertThat(order.getCancelReason()).isEqualTo(OrderCancelReason.CUSTOMER);
             })
             .verifyComplete();
+
+        // The mutation has the 2026-10 arguments: reason and restock are required, refund is a refund method
+        String mutation = documents.getAllValues().get(0);
+        assertThat(mutation).contains("$reason: OrderCancelReason!", "$restock: Boolean!", "refundMethod: $refundMethod", "orderCancelUserErrors");
+        assertThat(mutation).doesNotContain("refund: $refund");
+        Map<String, Object> cancelVariables = variables.getAllValues().get(0);
+        assertThat(cancelVariables.get("reason")).isEqualTo(OrderCancelReason.OTHER);
+        assertThat(cancelVariables.get("staffNote")).isEqualTo(reason);
+        assertThat(cancelVariables.get("restock")).isEqualTo(false);
+        assertThat(cancelVariables.get("refundMethod")).isEqualTo(Map.of("originalPaymentMethodsRefund", true));
+    }
+
+    @Test
+    @DisplayName("Should return the cancel job and send the cancel reason")
+    void testCancelOrderReturnsJob() {
+        // Given
+        String shop = "test-shop.myshopify.com";
+        String accessToken = "test-token";
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        when(graphQLClient.query(eq(shop), eq(accessToken), anyString(), variables.capture()))
+            .thenReturn(Mono.just(createMockCancelJobResponse()));
+
+        // When
+        Mono<JsonNode> result = orderService.cancelOrder(shop, accessToken, "gid://shopify/Order/1001",
+            OrderCancelReason.CUSTOMER, true, null, null, null);
+
+        // Then
+        StepVerifier.create(result)
+            .assertNext(job -> {
+                assertThat(job.get("id").asText()).isEqualTo("gid://shopify/Job/1");
+                assertThat(job.get("done").asBoolean()).isFalse();
+            })
+            .verifyComplete();
+        assertThat(variables.getValue())
+            .containsEntry("reason", OrderCancelReason.CUSTOMER)
+            .containsEntry("restock", true)
+            .doesNotContainKeys("refundMethod", "notifyCustomer", "staffNote");
     }
     
     @Test
@@ -209,17 +249,29 @@ class OrderServiceTest {
     
     
     
-    private GraphQLResponse createMockCancelOrderResponse() {
+    private GraphQLResponse createMockCancelJobResponse() {
         ObjectNode data = objectMapper.createObjectNode();
         ObjectNode orderCancel = data.putObject("orderCancel");
-        
-        ObjectNode order = orderCancel.putObject("order");
+
+        ObjectNode job = orderCancel.putObject("job");
+        job.put("id", "gid://shopify/Job/1");
+        job.put("done", false);
+
+        orderCancel.putArray("orderCancelUserErrors");
+
+        GraphQLResponse response = new GraphQLResponse();
+        response.setData(data);
+        return response;
+    }
+
+    private GraphQLResponse createMockCancelledOrderResponse() {
+        ObjectNode data = objectMapper.createObjectNode();
+        ObjectNode order = data.putObject("order");
         order.put("id", "gid://shopify/Order/1001");
         order.put("cancelledAt", "2024-01-15T00:00:00Z");
         order.put("cancelReason", "CUSTOMER");
-        
-        orderCancel.putArray("userErrors");
-        
+        order.put("displayFinancialStatus", "REFUNDED");
+
         GraphQLResponse response = new GraphQLResponse();
         response.setData(data);
         return response;

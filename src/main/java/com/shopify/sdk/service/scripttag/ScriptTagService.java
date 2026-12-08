@@ -23,7 +23,7 @@ public class ScriptTagService {
      * Gets all script tags for a store.
      */
     public Mono<List<ScriptTag>> getScriptTags(String shop, String accessToken) {
-        String endpoint = "/admin/api/2023-10/script_tags.json";
+        String endpoint = "/script_tags.json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -44,7 +44,7 @@ public class ScriptTagService {
     public Mono<List<ScriptTag>> getScriptTags(String shop, String accessToken, String src, Integer limit, 
                                              Integer sinceId, String createdAtMin, String createdAtMax,
                                              String updatedAtMin, String updatedAtMax, String fields) {
-        String endpoint = "/admin/api/2023-10/script_tags.json";
+        String endpoint = "/script_tags.json";
         
         Map<String, Object> params = Map.of(
             "src", src != null ? src : "",
@@ -81,7 +81,7 @@ public class ScriptTagService {
      * Gets a specific script tag by ID.
      */
     public Mono<ScriptTag> getScriptTag(String shop, String accessToken, String scriptTagId) {
-        String endpoint = "/admin/api/2023-10/script_tags/" + scriptTagId + ".json";
+        String endpoint = "/script_tags/" + scriptTagId + ".json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -99,7 +99,7 @@ public class ScriptTagService {
      * Creates a new script tag.
      */
     public Mono<ScriptTag> createScriptTag(String shop, String accessToken, ScriptTagCreateRequest request) {
-        String endpoint = "/admin/api/2023-10/script_tags.json";
+        String endpoint = "/script_tags.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("script_tag", request))
             .map(response -> {
@@ -117,7 +117,7 @@ public class ScriptTagService {
      * Updates an existing script tag.
      */
     public Mono<ScriptTag> updateScriptTag(String shop, String accessToken, String scriptTagId, ScriptTagUpdateRequest request) {
-        String endpoint = "/admin/api/2023-10/script_tags/" + scriptTagId + ".json";
+        String endpoint = "/script_tags/" + scriptTagId + ".json";
         
         return restClient.put(shop, accessToken, endpoint, Map.of("script_tag", request))
             .map(response -> {
@@ -135,7 +135,7 @@ public class ScriptTagService {
      * Deletes a script tag.
      */
     public Mono<Void> deleteScriptTag(String shop, String accessToken, String scriptTagId) {
-        String endpoint = "/admin/api/2023-10/script_tags/" + scriptTagId + ".json";
+        String endpoint = "/script_tags/" + scriptTagId + ".json";
         
         return restClient.delete(shop, accessToken, endpoint)
             .then();
@@ -143,9 +143,12 @@ public class ScriptTagService {
     
     /**
      * Gets the count of script tags.
+     *
+     * @deprecated The REST Admin API marks the script tag count endpoint as deprecated.
      */
+    @Deprecated
     public Mono<Integer> getScriptTagCount(String shop, String accessToken) {
-        String endpoint = "/admin/api/2023-10/script_tags/count.json";
+        String endpoint = "/script_tags/count.json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -243,6 +246,7 @@ public class ScriptTagService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class ScriptTagCreateRequest {
         private String src;
         private String event;
@@ -254,6 +258,7 @@ public class ScriptTagService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class ScriptTagUpdateRequest {
         private String src;
         private String event;

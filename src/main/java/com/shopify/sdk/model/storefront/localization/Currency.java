@@ -1,0 +1,24 @@
+package com.shopify.sdk.model.storefront.localization;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+/**
+ * Represents a currency in localization.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class Currency {
+
+    @JsonProperty("isoCode")
+    private String isoCode;
+
+    @JsonProperty("name")
+    private String name;
+
+    @JsonProperty("symbol")
+    private String symbol;
+}

@@ -1,5 +1,6 @@
 package com.shopify.sdk.retry;
 
+import com.shopify.sdk.exception.ShopifyHttpException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,25 +32,28 @@ public class RetryService {
             return Retry.max(0);
         }
         
-        return Retry.backoff(config.getMaxAttempts(), config.getBaseDelay())
-            .maxBackoff(config.getMaxDelay())
-            .jitter(config.getJitterPercentage())
-            .filter(this::shouldRetry)
-            .onRetryExhaustedThrow((retryBackoffSpec, retrySignal) -> {
-                log.error("Retry exhausted after {} attempts for operation: {}", 
-                    retrySignal.totalRetries(), retrySignal.failure().getMessage());
-                return retrySignal.failure();
-            })
-            .doBeforeRetry(retrySignal -> {
-                Throwable failure = retrySignal.failure();
-                long attempt = retrySignal.totalRetries() + 1;
-                
-                Duration delay = calculateDelay(attempt, failure);
-                
-                log.warn("Retrying operation (attempt {}/{}) after {}ms due to: {}", 
-                    attempt, config.getMaxAttempts(), delay.toMillis(), 
-                    failure.getMessage());
-            });
+        // The delay comes from calculateDelay, so a Retry-After header decides how long to wait
+        return Retry.from(retrySignals -> retrySignals.flatMap(retrySignal -> {
+            Throwable failure = retrySignal.failure();
+            long attempt = retrySignal.totalRetries() + 1;
+
+            if (!shouldRetry(failure)) {
+                return Mono.<Long>error(failure);
+            }
+            if (attempt > config.getMaxAttempts()) {
+                log.error("Retry exhausted after {} attempts for operation: {}",
+                    retrySignal.totalRetries(), failure.getMessage());
+                return Mono.<Long>error(failure);
+            }
+
+            Duration delay = calculateDelay(attempt, failure);
+
+            log.warn("Retrying operation (attempt {}/{}) after {}ms due to: {}",
+                attempt, config.getMaxAttempts(), delay.toMillis(),
+                failure.getMessage());
+
+            return Mono.delay(delay);
+        }));
     }
     
     /**
@@ -94,6 +98,10 @@ public class RetryService {
         }
         
         // Check for retryable HTTP status codes
+        if (throwable instanceof ShopifyHttpException) {
+            return config.getRetryableStatusCodes().contains(((ShopifyHttpException) throwable).getStatusCode());
+        }
+
         if (throwable instanceof WebClientResponseException) {
             WebClientResponseException webEx = (WebClientResponseException) throwable;
             int statusCode = webEx.getStatusCode().value();
@@ -120,15 +128,15 @@ public class RetryService {
         Duration baseDelay = config.getBaseDelay();
         
         // Check for Retry-After header in HTTP responses
-        if (config.isRespectRetryAfterHeader() && failure instanceof WebClientResponseException) {
-            WebClientResponseException webEx = (WebClientResponseException) failure;
-            String retryAfter = webEx.getHeaders().getFirst("Retry-After");
-            
+        if (config.isRespectRetryAfterHeader()) {
+            String retryAfter = retryAfterHeader(failure);
+
             if (retryAfter != null) {
                 try {
-                    long retryAfterSeconds = Long.parseLong(retryAfter);
-                    Duration retryAfterDuration = Duration.ofSeconds(retryAfterSeconds);
-                    
+                    // Shopify sends the seconds as a decimal such as "2.0"
+                    double retryAfterSeconds = Double.parseDouble(retryAfter.trim());
+                    Duration retryAfterDuration = Duration.ofMillis((long) (retryAfterSeconds * 1000));
+
                     log.debug("Using Retry-After header value: {}s", retryAfterSeconds);
                     
                     // Respect the server's suggestion but cap at max delay
@@ -161,6 +169,20 @@ public class RetryService {
         return baseDelay;
     }
     
+    private String retryAfterHeader(Throwable failure) {
+        if (failure instanceof WebClientResponseException) {
+            return ((WebClientResponseException) failure).getHeaders().getFirst("Retry-After");
+        }
+        if (failure instanceof ShopifyHttpException && ((ShopifyHttpException) failure).getHeaders() != null) {
+            return ((ShopifyHttpException) failure).getHeaders().entrySet().stream()
+                .filter(header -> "Retry-After".equalsIgnoreCase(header.getKey()))
+                .map(java.util.Map.Entry::getValue)
+                .findFirst()
+                .orElse(null);
+        }
+        return null;
+    }
+
     /**
      * Creates a predicate to filter retryable exceptions.
      */

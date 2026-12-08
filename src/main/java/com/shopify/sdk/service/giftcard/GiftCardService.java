@@ -21,7 +21,7 @@ public class GiftCardService {
     private final ObjectMapper objectMapper;
     
     public Mono<List<GiftCard>> getGiftCards(String shop, String accessToken) {
-        String endpoint = "/admin/api/2023-10/gift_cards.json";
+        String endpoint = "/gift_cards.json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -37,7 +37,7 @@ public class GiftCardService {
     }
     
     public Mono<GiftCard> getGiftCard(String shop, String accessToken, String giftCardId) {
-        String endpoint = "/admin/api/2023-10/gift_cards/" + giftCardId + ".json";
+        String endpoint = "/gift_cards/" + giftCardId + ".json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -52,7 +52,7 @@ public class GiftCardService {
     }
     
     public Mono<GiftCard> createGiftCard(String shop, String accessToken, GiftCardCreateRequest request) {
-        String endpoint = "/admin/api/2023-10/gift_cards.json";
+        String endpoint = "/gift_cards.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of("gift_card", request))
             .map(response -> {
@@ -67,9 +67,9 @@ public class GiftCardService {
     }
     
     public Mono<GiftCard> updateGiftCard(String shop, String accessToken, String giftCardId, GiftCardUpdateRequest request) {
-        String endpoint = "/admin/api/2023-10/gift_cards/" + giftCardId + ".json";
-        
-        return restClient.post(shop, accessToken, endpoint, Map.of("gift_card", request))
+        String endpoint = "/gift_cards/" + giftCardId + ".json";
+
+        return restClient.put(shop, accessToken, endpoint, Map.of("gift_card", request))
             .map(response -> {
                 try {
                     var data = response.get("gift_card");
@@ -82,7 +82,7 @@ public class GiftCardService {
     }
     
     public Mono<GiftCard> disableGiftCard(String shop, String accessToken, String giftCardId) {
-        String endpoint = "/admin/api/2023-10/gift_cards/" + giftCardId + "/disable.json";
+        String endpoint = "/gift_cards/" + giftCardId + "/disable.json";
         
         return restClient.post(shop, accessToken, endpoint, Map.of())
             .map(response -> {
@@ -97,7 +97,7 @@ public class GiftCardService {
     }
     
     public Mono<List<GiftCard>> searchGiftCards(String shop, String accessToken, String query, Integer limit) {
-        String endpoint = "/admin/api/2023-10/gift_cards/search.json";
+        String endpoint = "/gift_cards/search.json";
         Map<String, Object> params = Map.of(
             "query", query,
             "limit", limit != null ? limit : 50
@@ -117,7 +117,7 @@ public class GiftCardService {
     }
     
     public Mono<Integer> getGiftCardCount(String shop, String accessToken, String status) {
-        String endpoint = "/admin/api/2023-10/gift_cards/count.json";
+        String endpoint = "/gift_cards/count.json";
         Map<String, Object> params = status != null ? Map.of("status", status) : Map.of();
         
         return restClient.get(shop, accessToken, endpoint, params)
@@ -166,6 +166,7 @@ public class GiftCardService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class GiftCardCreateRequest {
         private String note;
         private BigDecimal initialValue;
@@ -178,6 +179,7 @@ public class GiftCardService {
     @lombok.NoArgsConstructor
     @lombok.AllArgsConstructor
     @lombok.Builder
+    @com.fasterxml.jackson.databind.annotation.JsonNaming(com.fasterxml.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy.class)
     public static class GiftCardUpdateRequest {
         private String note;
         private String templateSuffix;

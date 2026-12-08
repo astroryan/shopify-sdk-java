@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @Slf4j
 public class RateLimiter {
     
-    private final int capacity;
-    private final int refillRate; // tokens per second
+    private volatile int capacity;
+    private volatile int refillRate; // tokens per second
     private final AtomicInteger tokens;
     private final AtomicLong lastRefill;
     private final String name;
@@ -147,6 +147,22 @@ public class RateLimiter {
         }
     }
     
+    /**
+     * Updates the bucket from the throttle status of a GraphQL response ({@code extensions.cost.throttleStatus}).
+     * The bucket size and restore rate depend on the shop's plan, so they are taken from Shopify.
+     */
+    public void updateFromThrottleStatus(int currentlyAvailable, int maximumAvailable, int restoreRate) {
+        if (currentlyAvailable >= 0 && maximumAvailable > 0 && restoreRate > 0) {
+            capacity = maximumAvailable;
+            refillRate = restoreRate;
+            tokens.set(Math.min(currentlyAvailable, maximumAvailable));
+            lastRefill.set(System.currentTimeMillis());
+
+            log.debug("Rate limiter '{}' updated from throttle status: {} of {} available, restoring {}/s",
+                name, currentlyAvailable, maximumAvailable, restoreRate);
+        }
+    }
+
     /**
      * Refills tokens based on elapsed time.
      */

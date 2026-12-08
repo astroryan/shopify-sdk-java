@@ -56,6 +56,7 @@ public class ProductService {
                     isGiftCard
                     totalInventory
                     totalVariants
+                    variantsCount { count precision }
                     hasOnlyDefaultVariant
                     requiresSellingPlan
                     seo {
@@ -105,6 +106,7 @@ public class ProductService {
                             status
                             totalInventory
                             totalVariants
+                            variantsCount { count precision }
                             onlineStoreUrl
                         }
                         cursor
@@ -142,8 +144,8 @@ public class ProductService {
      */
     public Mono<Product> createProduct(String shop, String accessToken, ProductInput input) {
         String mutation = """
-            mutation productCreate($input: ProductInput!) {
-                productCreate(input: $input) {
+            mutation productCreate($product: ProductCreateInput!) {
+                productCreate(product: $product) {
                     product {
                         id
                         title
@@ -162,6 +164,7 @@ public class ProductService {
                         isGiftCard
                         totalInventory
                         totalVariants
+                        variantsCount { count precision }
                         hasOnlyDefaultVariant
                         requiresSellingPlan
                         seo {
@@ -179,9 +182,13 @@ public class ProductService {
             }
             """;
         
+        // ProductCreateInput has no collectionsToLeave
+        Map<String, Object> productMap = objectMapper.convertValue(input, Map.class);
+        productMap.remove("collectionsToLeave");
+
         Map<String, Object> variables = new HashMap<>();
-        variables.put("input", input);
-        
+        variables.put("product", productMap);
+
         return graphQLClient.query(shop, accessToken, mutation, variables)
             .map(this::extractProductFromMutationResponse);
     }
@@ -197,8 +204,8 @@ public class ProductService {
      */
     public Mono<Product> updateProduct(String shop, String accessToken, String productId, ProductInput input) {
         String mutation = """
-            mutation productUpdate($input: ProductInput!) {
-                productUpdate(input: $input) {
+            mutation productUpdate($product: ProductUpdateInput!) {
+                productUpdate(product: $product) {
                     product {
                         id
                         title
@@ -217,6 +224,7 @@ public class ProductService {
                         isGiftCard
                         totalInventory
                         totalVariants
+                        variantsCount { count precision }
                         hasOnlyDefaultVariant
                         requiresSellingPlan
                         seo {
@@ -234,12 +242,13 @@ public class ProductService {
             }
             """;
         
-        // Add the ID to the input
+        // Add the ID to the input; ProductUpdateInput has no giftCard
         Map<String, Object> inputMap = objectMapper.convertValue(input, Map.class);
+        inputMap.remove("giftCard");
         inputMap.put("id", productId);
-        
+
         Map<String, Object> variables = new HashMap<>();
-        variables.put("input", inputMap);
+        variables.put("product", inputMap);
         
         return graphQLClient.query(shop, accessToken, mutation, variables)
             .map(this::extractProductFromMutationResponse);

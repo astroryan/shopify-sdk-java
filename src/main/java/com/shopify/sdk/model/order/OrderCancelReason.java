@@ -22,5 +22,9 @@ public enum OrderCancelReason {
     /**
      * The order was cancelled for an unlisted reason.
      */
-    OTHER
+    OTHER,
+
+    DECLINED,
+
+    STAFF
 }

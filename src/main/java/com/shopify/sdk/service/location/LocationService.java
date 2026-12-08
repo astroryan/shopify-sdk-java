@@ -20,7 +20,7 @@ public class LocationService {
     private final ObjectMapper objectMapper;
     
     public Mono<List<Location>> getLocations(String shop, String accessToken) {
-        String endpoint = "/admin/api/2023-10/locations.json";
+        String endpoint = "/locations.json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -36,7 +36,7 @@ public class LocationService {
     }
     
     public Mono<Location> getLocation(String shop, String accessToken, String locationId) {
-        String endpoint = "/admin/api/2023-10/locations/" + locationId + ".json";
+        String endpoint = "/locations/" + locationId + ".json";
         
         return restClient.get(shop, accessToken, endpoint)
             .map(response -> {
@@ -50,19 +50,15 @@ public class LocationService {
             });
     }
     
+    /**
+     * @deprecated The REST Admin API has no endpoint that updates a location. Use
+     *             {@link LocationGraphQLService#updateLocation(String, String, String, String, Map)}.
+     *             This method fails without calling Shopify.
+     */
+    @Deprecated
     public Mono<Location> updateLocation(String shop, String accessToken, String locationId, LocationUpdateRequest request) {
-        String endpoint = "/admin/api/2023-10/locations/" + locationId + ".json";
-        
-        return restClient.post(shop, accessToken, endpoint, Map.of("location", request))
-            .map(response -> {
-                try {
-                    var data = response.get("location");
-                    return objectMapper.convertValue(data, Location.class);
-                } catch (Exception e) {
-                    log.error("Failed to parse update location response", e);
-                    throw new RuntimeException("Failed to parse update location response", e);
-                }
-            });
+        return Mono.error(new UnsupportedOperationException(
+            "The REST Admin API cannot update a location; use LocationGraphQLService.updateLocation"));
     }
     
     public Mono<List<Location>> getActiveLocations(String shop, String accessToken) {

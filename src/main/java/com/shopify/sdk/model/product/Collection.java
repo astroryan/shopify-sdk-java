@@ -1,6 +1,7 @@
 package com.shopify.sdk.model.product;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shopify.sdk.model.common.Count;
 import com.shopify.sdk.model.common.DateTime;
 import com.shopify.sdk.model.common.HTML;
 import com.shopify.sdk.model.common.ID;
@@ -61,6 +62,7 @@ public class Collection {
     /**
      * The date and time when the collection was published to the channel.
      */
+    @Deprecated // Not a field of Collection in the Admin GraphQL API (2026-01 to 2026-10).
     @JsonProperty("publishedAt")
     private DateTime publishedAt;
     
@@ -73,6 +75,7 @@ public class Collection {
     /**
      * The storefront ID of the collection.
      */
+    @Deprecated // Deprecated by Shopify: Use `id` instead.
     @JsonProperty("storefrontId")
     private ID storefrontId;
     
@@ -86,11 +89,12 @@ public class Collection {
      * The number of products in the collection.
      */
     @JsonProperty("productsCount")
-    private Integer productsCount;
+    private Count productsCount;
     
     /**
      * Whether the collection is available on the Online Store channel.
      */
+    @Deprecated // Not a field of Collection in the Admin GraphQL API (2026-01 to 2026-10).
     @JsonProperty("availablePublicationCount")
     private Integer availablePublicationCount;
     
@@ -103,12 +107,14 @@ public class Collection {
     /**
      * The online store URL for the collection.
      */
+    @Deprecated // Not a field of Collection in the Admin GraphQL API (2026-01 to 2026-10).
     @JsonProperty("onlineStoreUrl")
     private String onlineStoreUrl;
     
     /**
      * The online store preview URL for the collection.
      */
+    @Deprecated // Not a field of Collection in the Admin GraphQL API (2026-01 to 2026-10).
     @JsonProperty("onlineStorePreviewUrl")
     private String onlineStorePreviewUrl;
     

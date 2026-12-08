@@ -16,7 +16,12 @@ import java.util.Map;
 
 /**
  * REST-based service for managing Shopify products.
+ *
+ * @deprecated Shopify deprecated listing, creating, updating and deleting products through the
+ *             REST Admin API as of version 2024-04. The endpoints are still documented for 2026-10;
+ *             use {@link com.shopify.sdk.service.product.ProductService} (GraphQL) for new code.
  */
+@Deprecated
 @Slf4j
 @Service
 @RequiredArgsConstructor
