@@ -1,0 +1,59 @@
+package io.github.astroryan.commerce.model;
+
+import io.github.astroryan.commerce.extension.Extensions;
+import io.github.astroryan.commerce.extension.RequestScopeExtension;
+
+/**
+ * How to cancel an order. A field that is not set takes the platform's default.
+ *
+ * @param reason free text for the merchant
+ * @param restock whether the items go back into inventory
+ * @param notifyCustomer whether the platform tells the customer
+ */
+public record CancelOrder(String reason, Boolean restock, Boolean notifyCustomer,
+                          Extensions<RequestScopeExtension> scope) {
+
+    public CancelOrder {
+        scope = scope == null ? Extensions.none() : scope;
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public static final class Builder {
+
+        private String reason;
+        private Boolean restock;
+        private Boolean notifyCustomer;
+        private Extensions<RequestScopeExtension> scope = Extensions.none();
+
+        private Builder() {
+        }
+
+        public Builder reason(String reason) {
+            this.reason = reason;
+            return this;
+        }
+
+        public Builder restock(Boolean restock) {
+            this.restock = restock;
+            return this;
+        }
+
+        public Builder notifyCustomer(Boolean notifyCustomer) {
+            this.notifyCustomer = notifyCustomer;
+            return this;
+        }
+
+        /** @throws IllegalArgumentException when a scope extension of the same platform was already added */
+        public Builder scope(RequestScopeExtension scope) {
+            this.scope = this.scope.with(scope);
+            return this;
+        }
+
+        public CancelOrder build() {
+            return new CancelOrder(reason, restock, notifyCustomer, scope);
+        }
+    }
+}
