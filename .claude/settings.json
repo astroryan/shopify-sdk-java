@@ -63,7 +63,14 @@
       "Edit(/CHANGELOG.md)",
       "Edit(/TEST_SETUP.md)",
       "Edit(/PUBLISHING.md)",
-      "Edit(/MAVEN_CENTRAL_SETUP.md)"
+      "Edit(/MAVEN_CENTRAL_SETUP.md)",
+      "Bash(python3 -I shopify/spec/*)",
+      "Bash(python3 -I shopline-global/spec/*)",
+      "Bash(python3 -I shopline-asia/spec/*)",
+      "Bash(python3 -I cafe24/spec/*)",
+      "WebFetch(domain:open.shopline.io)",
+      "WebFetch(domain:graphql.org)",
+      "WebFetch(domain:spec.graphql.org)"
     ],
     "ask": [
       "Bash(*publish*)"
