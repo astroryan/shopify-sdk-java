@@ -53,8 +53,8 @@ class RestInvokerTest {
             .authorizer((call, token) -> call.withHeader("Authorization", "Bearer fixed"))
             .build();
         // The IP address: resolving the host name of the mock server can take seconds
-        invoker = new RestInvoker(executor, CommerceJson.mapper(),
-            store -> "http://127.0.0.1:" + server.getPort() + "/admin/openapi/v20260901");
+        invoker = RestInvoker.create(executor, CommerceJson.mapper(), STORE,
+            "http://127.0.0.1:" + server.getPort() + "/admin/openapi/v20260901");
     }
 
     @AfterEach
@@ -73,11 +73,11 @@ class RestInvokerTest {
         server.enqueue(json("{\"products\":[{\"id\":\"1\",\"title\":\"Linen shirt\",\"price\":39000.50,\"unknown\":true}]}")
             .addHeader("Link", "<https://acme.myshopline.com/next>; rel=\"next\""));
 
-        RestCall call = RestCall.builder(STORE, "GET", "/products/products.json")
+        RestCall call = RestCall.builder("GET", "/products/products.json")
             .operation("get-products")
-            .query("limit", 50)
-            .query("title", "Linen shirt & more")
-            .query("since_id", null)
+            .queryParam("limit", 50)
+            .queryParam("title", "Linen shirt & more")
+            .queryParam("since_id", null)
             .build();
 
         StepVerifier.create(invoker.invoke(call, new TypeReference<ProductList>() { }))
@@ -105,7 +105,7 @@ class RestInvokerTest {
     void writesJsonBodyWithoutNulls() throws Exception {
         server.enqueue(json("{\"id\":\"7\",\"title\":\"Socks\"}").setResponseCode(201));
 
-        RestCall call = RestCall.builder(STORE, "POST", "/products/products.json")
+        RestCall call = RestCall.builder("POST", "/products/products.json")
             .body(new Product(null, "Socks", new BigDecimal("12.00"), null))
             .header("X-Idempotency", "abc")
             .build();
@@ -126,11 +126,66 @@ class RestInvokerTest {
     }
 
     @Test
+    @DisplayName("Should fill and encode the path, repeat a query name per value and skip null values")
+    void fillsPathTemplateAndRepeatsQueryNames() throws Exception {
+        server.enqueue(json("{\"id\":\"a/b c\",\"title\":\"Linen shirt\"}"));
+
+        RestCall call = RestCall.builder("GET", "/products/{product_id}/variants/{id}.json")
+            .pathParam("product_id", "a/b c")
+            .pathParam("id", 7)
+            .queryParam("ids", 1)
+            .queryParam("ids", 2)
+            .queryParam("fields", null)
+            .header("X-Request-Source", "test")
+            .header("X-Absent", null)
+            .build();
+
+        StepVerifier.create(invoker.invoke(call, new TypeReference<Product>() { }))
+            .assertNext(response -> assertThat(response.body().id()).isEqualTo("a/b c"))
+            .expectComplete()
+            .verify(TIMEOUT);
+
+        RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+        assertThat(request.getPath())
+            .isEqualTo("/admin/openapi/v20260901/products/a%2Fb%20c/variants/7.json?ids=1&ids=2");
+        assertThat(request.getHeader("X-Request-Source")).isEqualTo("test");
+        assertThat(request.getHeader("X-Absent")).isNull();
+        assertThat(call.replaySafety()).isEqualTo(ReplaySafety.SAFE);
+    }
+
+    @Test
+    @DisplayName("Should fail without a request when a path parameter has no value")
+    void refusesUnfilledPathTemplate() {
+        StepVerifier.create(invoker.invoke(RestCall.builder("GET", "/products/{product_id}.json").build(),
+                new TypeReference<Product>() { }))
+            .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("/products/{product_id}.json"))
+            .verify(TIMEOUT);
+
+        assertThat(server.getRequestCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("Should read no body for the type Void, even when the platform sends one")
+    void readsNoBodyForVoid() {
+        server.enqueue(json("{\"deleted\":true}"));
+
+        StepVerifier.create(invoker.invoke(RestCall.builder("DELETE", "/products/1.json").build(),
+                new TypeReference<Void>() { }))
+            .assertNext(response -> {
+                assertThat(response.status()).isEqualTo(200);
+                assertThat(response.body()).isNull();
+            })
+            .expectComplete()
+            .verify(TIMEOUT);
+    }
+
+    @Test
     @DisplayName("Should return a response without a body as a null body")
     void readsEmptyBody() {
         server.enqueue(new MockResponse().setResponseCode(204));
 
-        StepVerifier.create(invoker.invoke(RestCall.builder(STORE, "DELETE", "/products/1.json").build(),
+        StepVerifier.create(invoker.invoke(RestCall.builder("DELETE", "/products/1.json").build(),
                 new TypeReference<JsonNode>() { }))
             .assertNext(response -> {
                 assertThat(response.status()).isEqualTo(204);
@@ -146,7 +201,7 @@ class RestInvokerTest {
         server.enqueue(new MockResponse().setResponseCode(502).setBody("Bad Gateway"));
         server.enqueue(json("{\"id\":\"1\",\"title\":\"Linen shirt\"}"));
 
-        Duration elapsed = StepVerifier.create(invoker.invoke(RestCall.builder(STORE, "GET", "/products/1.json").build(),
+        Duration elapsed = StepVerifier.create(invoker.invoke(RestCall.builder("GET", "/products/1.json").build(),
                 new TypeReference<Product>() { }))
             .assertNext(response -> assertThat(response.body().title()).isEqualTo("Linen shirt"))
             .expectComplete()
@@ -167,7 +222,7 @@ class RestInvokerTest {
         server.enqueue(json("{\"id\":\"2\"}"));
 
         StepVerifier.create(invoker.invoke(
-                RestCall.builder(STORE, "POST", "/products/products.json").body(new Product(null, "Socks", null, null)).build(),
+                RestCall.builder("POST", "/products/products.json").body(new Product(null, "Socks", null, null)).build(),
                 new TypeReference<Product>() { }))
             .expectErrorSatisfies(error -> {
                 assertThat(error).isInstanceOf(CommerceException.class);
@@ -193,7 +248,7 @@ class RestInvokerTest {
         server.enqueue(json("{\"id\":\"2\"}"));
 
         StepVerifier.create(invoker.invoke(
-                RestCall.builder(STORE, "POST", "/products/products.json").body(new Product(null, "Socks", null, null)).build(),
+                RestCall.builder("POST", "/products/products.json").body(new Product(null, "Socks", null, null)).build(),
                 new TypeReference<Product>() { }))
             .assertNext(response -> assertThat(response.body().id()).isEqualTo("2"))
             .expectComplete()
@@ -209,7 +264,7 @@ class RestInvokerTest {
     void reportsUnreadableResponse() {
         server.enqueue(new MockResponse().setBody("<html>maintenance</html>"));
 
-        StepVerifier.create(invoker.invoke(RestCall.builder(STORE, "GET", "/products/1.json").build(),
+        StepVerifier.create(invoker.invoke(RestCall.builder("GET", "/products/1.json").build(),
                 new TypeReference<Product>() { }))
             .expectErrorSatisfies(error -> {
                 assertThat(error).isInstanceOf(CommerceException.class);

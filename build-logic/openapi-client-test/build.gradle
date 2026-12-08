@@ -1,0 +1,94 @@
+// A module of the root build, not published. It applies commerce.openapi-client as a platform module
+// does, to the synthetic specification of the pipeline's own tests (../src/test/resources/openapi/fixture),
+// and compiles the generated client against the real core. Its tests call the client through the core's
+// RestInvoker. The fixture project of OpenApiClientPluginFunctionalTest compiles the same output against
+// stand-ins; this module is what keeps the templates and the core's types in step.
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.node.ArrayNode
+import com.fasterxml.jackson.databind.node.ObjectNode
+import io.github.astroryan.commerce.buildlogic.openapi.CommonRules
+import io.github.astroryan.commerce.buildlogic.openapi.NormaliserRules
+import io.github.astroryan.commerce.buildlogic.openapi.Specs
+
+plugins {
+    id 'commerce.java-library'
+    id 'commerce.openapi-client'
+}
+
+description = 'The client generated from the synthetic specification, on the real core (tests only)'
+
+dependencies {
+    // What a platform module declares: the generated code uses the core's http types, Reactor and Jackson
+    api project(':core')
+}
+
+// The same rules as SyntheticRules in ../src/test/resources/openapi/fixture/build.gradle
+class SyntheticRules implements NormaliserRules {
+
+    @Override
+    void apply(ObjectNode spec) {
+        CommonRules.removeHeaderParameters(spec, 'X-Cafe24-Api-Version')
+        spec.withObjectProperty('components').withObjectProperty('securitySchemes')
+                .putObject('frontKey').put('type', 'http').put('scheme', 'basic')
+
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            if (path.startsWith('/front/')) {
+                operation.putArray('security').addObject().putArray('frontKey')
+            }
+            operation.path('responses').each { JsonNode response ->
+                response.path('content').each { JsonNode mediaType -> listsAsArrays(mediaType.path('schema')) }
+            }
+        }
+
+        Specs.forEachSchema(spec) { ObjectNode schema ->
+            schema.path('properties').properties().each { property ->
+                if (property.key ==~ /.*(price|amount)/ && property.value.path('type').asText() == 'number') {
+                    property.value.put('type', 'string').put('format', 'number')
+                }
+            }
+            JsonNode values = schema.path('enum')
+            if (values.size() == 1 && values.get(0).asText().contains(' ')) {
+                ArrayNode split = schema.putArray('enum')
+                values.get(0).asText().split(' ').each { split.add(it) }
+            }
+            if (schema.get('required') instanceof ArrayNode) {
+                ArrayNode kept = spec.arrayNode()
+                schema.get('required').each { JsonNode name ->
+                    List<String> parts = name.asText().tokenize('.')
+                    if (parts.size() == 1) {
+                        kept.add(name)
+                    } else {
+                        JsonNode owner = schema
+                        parts.init().each { owner = owner.path('properties').path(it) }
+                        if (owner instanceof ObjectNode && !owner.has('$ref')) {
+                            owner.withArrayProperty('required').add(parts.last())
+                        }
+                    }
+                }
+                schema.set('required', kept)
+            }
+        }
+    }
+
+    private void listsAsArrays(JsonNode schema) {
+        Specs.fields(schema.path('properties')).each { property ->
+            JsonNode item = property.value
+            listsAsArrays(item)
+            if (property.key.endsWith('s') && item.path('type').asText() == 'object' && item.has('properties')) {
+                ObjectNode array = schema.get('properties').putObject(property.key)
+                array.put('type', 'array').set('items', item)
+            }
+        }
+    }
+}
+
+openApiClients {
+    synthetic {
+        spec = file('../src/test/resources/openapi/fixture/spec/raw.json')
+        overrides = file('../src/test/resources/openapi/fixture/spec/overrides.json')
+        rules = new SyntheticRules()
+        packageName = 'io.github.astroryan.commerce.synthetic.v1'
+        clientName = 'SyntheticApi'
+    }
+}

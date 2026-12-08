@@ -1,7 +1,5 @@
 package io.github.astroryan.commerce.http;
 
-import io.github.astroryan.commerce.StoreRef;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,67 +7,58 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * One REST operation as generated code describes it. It holds no HTTP logic: {@link RestInvoker}
- * adds the base URL of the store and runs it through the pipeline.
+ * One REST operation as generated code describes it. It holds no HTTP logic and names no store:
+ * the {@link RestInvoker} of a store adds the base URL, fills and encodes the path and the query,
+ * and runs the call through the pipeline.
  *
- * @param operation    the name of the operation for listeners and logs
- * @param path         the path after the store's base URL, starting with {@code /}
- * @param query        query parameters, not yet encoded
+ * @param operation    the name of the operation for listeners and logs; generated code gives the
+ *                     {@code operationId} of the specification
+ * @param pathTemplate the path after the store's base URL as the specification writes it, for
+ *                     example {@code /products/{product_id}.json}
+ * @param pathParams   the values of the {@code {name}} parts of the path, not yet encoded
+ * @param queryParams  query parameters, not yet encoded; a name with several values is sent once per value
  * @param headers      headers of this operation only; credentials are added by the pipeline
  * @param body         written as JSON with the SDK's mapper; null for no body
  */
-public record RestCall(StoreRef store, String operation, String method, String path,
-                       Map<String, List<String>> query, Map<String, String> headers, Object body,
+public record RestCall(String operation, String method, String pathTemplate, Map<String, String> pathParams,
+                       Map<String, List<String>> queryParams, Map<String, String> headers, Object body,
                        ReplaySafety replaySafety) {
 
     public RestCall {
-        Objects.requireNonNull(store, "store");
         Objects.requireNonNull(method, "method");
-        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(pathTemplate, "pathTemplate");
         Objects.requireNonNull(replaySafety, "replaySafety");
+        pathParams = pathParams != null ? pathParams : Map.of();
+        queryParams = queryParams != null ? queryParams : Map.of();
+        headers = headers != null ? headers : Map.of();
     }
 
-    public static Builder builder(StoreRef store, String method, String path) {
-        return new Builder(store, method, path);
+    /**
+     * @param method       upper case, for example {@code GET}
+     * @param pathTemplate as in the specification, for example {@code /products/{product_id}.json}
+     */
+    public static Builder builder(String method, String pathTemplate) {
+        return new Builder(method, pathTemplate);
     }
 
     public static final class Builder {
 
-        private final StoreRef store;
         private final String method;
-        private final String path;
+        private final String pathTemplate;
         private String operation;
-        private final Map<String, List<String>> query = new LinkedHashMap<>();
+        private final Map<String, String> pathParams = new LinkedHashMap<>();
+        private final Map<String, List<String>> queryParams = new LinkedHashMap<>();
         private final Map<String, String> headers = new LinkedHashMap<>();
         private Object body;
         private ReplaySafety replaySafety;
 
-        private Builder(StoreRef store, String method, String path) {
-            this.store = store;
+        private Builder(String method, String pathTemplate) {
             this.method = method;
-            this.path = path;
+            this.pathTemplate = pathTemplate;
         }
 
         public Builder operation(String operation) {
             this.operation = operation;
-            return this;
-        }
-
-        /** Adds a query parameter; a null value adds nothing. */
-        public Builder query(String name, Object value) {
-            if (value != null) {
-                query.computeIfAbsent(name, key -> new ArrayList<>()).add(value.toString());
-            }
-            return this;
-        }
-
-        public Builder header(String name, String value) {
-            headers.put(name, value);
-            return this;
-        }
-
-        public Builder body(Object body) {
-            this.body = body;
             return this;
         }
 
@@ -79,9 +68,37 @@ public record RestCall(StoreRef store, String operation, String method, String p
             return this;
         }
 
+        /** The value is written with {@code String.valueOf} and percent-encoded by the invoker. */
+        public Builder pathParam(String name, Object value) {
+            pathParams.put(name, String.valueOf(Objects.requireNonNull(value, name)));
+            return this;
+        }
+
+        /** A null value adds nothing. Calling it again with the same name adds a second value. */
+        public Builder queryParam(String name, Object value) {
+            if (value != null) {
+                queryParams.computeIfAbsent(name, key -> new ArrayList<>()).add(String.valueOf(value));
+            }
+            return this;
+        }
+
+        /** A null value adds nothing. */
+        public Builder header(String name, Object value) {
+            if (value != null) {
+                headers.put(name, String.valueOf(value));
+            }
+            return this;
+        }
+
+        public Builder body(Object body) {
+            this.body = body;
+            return this;
+        }
+
         public RestCall build() {
-            return new RestCall(store, operation != null ? operation : method + " " + path, method, path,
-                query, headers, body, replaySafety != null ? replaySafety : ReplaySafety.ofHttpMethod(method));
+            return new RestCall(operation != null ? operation : method + " " + pathTemplate, method, pathTemplate,
+                pathParams, queryParams, headers, body,
+                replaySafety != null ? replaySafety : ReplaySafety.ofHttpMethod(method));
         }
     }
 }

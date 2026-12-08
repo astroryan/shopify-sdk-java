@@ -11,3 +11,8 @@ include 'shopline-global'
 include 'shopline-asia'
 include 'cafe24'
 include 'spring-boot-starter'
+
+// Not published: the client that commerce.openapi-client generates from the synthetic specification,
+// compiled and tested against the real core
+include 'openapi-client-test'
+project(':openapi-client-test').projectDir = file('build-logic/openapi-client-test')
