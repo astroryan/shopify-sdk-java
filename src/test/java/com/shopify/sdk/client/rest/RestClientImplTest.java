@@ -87,8 +87,9 @@ class RestClientImplTest {
 
     @Test
     @DisplayName("Should send a request again after the time Retry-After gives")
-    void honoursRetryAfter() {
-        server.enqueue(new MockResponse().setResponseCode(429).addHeader("Retry-After", "0.3"));
+    void honoursRetryAfter() throws InterruptedException {
+        // Longer than the one second the client waits without the header
+        server.enqueue(new MockResponse().setResponseCode(429).addHeader("Retry-After", "1.3"));
         server.enqueue(json("{\"inventory_level\":{\"available\":4}}"));
 
         Duration elapsed = StepVerifier.create(
@@ -96,8 +97,14 @@ class RestClientImplTest {
             .assertNext(response -> assertThat(response.path("inventory_level").path("available").asInt()).isEqualTo(4))
             .verifyComplete();
 
+        // A lower bound only; RestClientRetryPolicyTest asserts the exact delays in virtual time
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1250));
         assertThat(server.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(250), Duration.ofMillis(950));
+        RecordedRequest first = server.takeRequest(1, TimeUnit.SECONDS);
+        RecordedRequest second = server.takeRequest(1, TimeUnit.SECONDS);
+        assertThat(second.getMethod()).isEqualTo("POST");
+        assertThat(second.getPath()).isEqualTo(first.getPath());
+        assertThat(second.getBody().readUtf8()).isEqualTo(first.getBody().readUtf8()).contains("\"available\":4");
     }
 
     @Test

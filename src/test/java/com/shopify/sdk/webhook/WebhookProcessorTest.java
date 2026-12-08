@@ -494,6 +494,88 @@ class WebhookProcessorTest {
         assertThat(event.getHeaders().get("X-Shopify-Triggered-At")).isEqualTo("2024-01-15T10:00:00Z");
     }
     
+    @Test
+    @DisplayName("Should neither parse nor dispatch a delivery before its signature is verified")
+    void testNothingIsParsedBeforeVerification() {
+        ObjectMapper spiedMapper = spy(new ObjectMapper());
+        ShopifyAuthContext context = ShopifyAuthContext.builder()
+            .apiKey("test-api-key")
+            .apiSecretKey(API_SECRET)
+            .hostName("test-app.example.com")
+            .build();
+        AtomicReference<WebhookEvent> handled = new AtomicReference<>();
+        handlers.add(new TestWebhookHandler("*", event -> {
+            handled.set(event);
+            return Mono.empty();
+        }));
+        WebhookProcessor processor = new WebhookProcessor(
+            context, new ShopifyOAuth(context, httpClientService, new ObjectMapper()), spiedMapper, handlers);
+        // Not JSON: parsing it would fail with another error than the one expected here
+        byte[] body = "{\"id\":1,, not json".getBytes(StandardCharsets.UTF_8);
+
+        StepVerifier.create(processor.processWebhook(body, delivery(sign("{\"id\":1}", API_SECRET))))
+            .expectErrorSatisfies(error -> assertThat(error)
+                .isInstanceOf(ShopifyApiException.class)
+                .hasMessageContaining("signature verification failed"))
+            .verify();
+        StepVerifier.create(processor.processWebhook(new String(body, StandardCharsets.UTF_8), delivery(null)))
+            .expectErrorSatisfies(error -> assertThat(error).hasMessageContaining("signature verification failed"))
+            .verify();
+
+        verifyNoInteractions(spiedMapper);
+        assertThat(handled.get()).isNull();
+
+        // The same body with its own signature passes the check and fails in the parser, after it
+        StepVerifier.create(processor.processWebhook(body, delivery(sign(body, API_SECRET))))
+            .expectErrorSatisfies(error -> assertThat(error).hasMessageContaining("Failed to parse webhook event"))
+            .verify();
+        assertThat(handled.get()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should verify the received bytes, and the UTF-8 bytes of a body given as String")
+    void testBytesAndStringBodies() {
+        String payload = "{\"id\":1,\"note\":\"Größe 42, café\"}";
+        byte[] utf8 = payload.getBytes(StandardCharsets.UTF_8);
+        byte[] latin1 = payload.getBytes(StandardCharsets.ISO_8859_1);
+
+        // Bytes, UTF-8
+        StepVerifier.create(webhookProcessor.processWebhook(utf8, delivery(sign(utf8, API_SECRET))))
+            .assertNext(event -> {
+                assertThat(event.getVerified()).isTrue();
+                assertThat(event.getRawBody()).isEqualTo(payload);
+                assertThat(event.getPayload().get("note").asText()).isEqualTo("Größe 42, café");
+            })
+            .verifyComplete();
+
+        // Bytes in the charset that Content-Type declares, signed over those bytes
+        Map<String, String> latin1Delivery = delivery(sign(latin1, API_SECRET));
+        latin1Delivery.put("content-type", "application/json; charset=ISO-8859-1");
+        StepVerifier.create(webhookProcessor.processWebhook(latin1, latin1Delivery))
+            .assertNext(event -> assertThat(event.getPayload().get("note").asText()).isEqualTo("Größe 42, café"))
+            .verifyComplete();
+        assertThat(webhookProcessor.verifyWebhookSignature(latin1, sign(latin1, API_SECRET))).isTrue();
+        assertThat(webhookProcessor.verifyWebhookSignature(latin1, sign(utf8, API_SECRET))).isFalse();
+
+        // A String body is hashed as UTF-8: the signature over the UTF-8 bytes matches, the other does not
+        StepVerifier.create(webhookProcessor.processWebhook(payload, delivery(sign(utf8, API_SECRET))))
+            .assertNext(event -> assertThat(event.getRawBody()).isEqualTo(payload))
+            .verifyComplete();
+        StepVerifier.create(webhookProcessor.processWebhook(payload, delivery(sign(latin1, API_SECRET))))
+            .expectError(ShopifyApiException.class)
+            .verify();
+    }
+
+    private static String sign(byte[] payload, String secret) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return Base64.getEncoder().encodeToString(mac.doFinal(payload));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     // Test webhook handler implementation
     private static class TestWebhookHandler implements WebhookHandler {
         private final String topic;

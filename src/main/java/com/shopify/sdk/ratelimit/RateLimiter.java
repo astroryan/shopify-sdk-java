@@ -19,53 +19,99 @@ public class RateLimiter {
     private final AtomicInteger tokens;
     private final AtomicLong lastRefill;
     private final String name;
-    
+    private final Duration maxWait;
+
+    /** How long {@link #acquire()} waits for a permit when no other limit is given. */
+    public static final Duration DEFAULT_MAX_WAIT = Duration.ofMinutes(1);
+
     public RateLimiter(String name, int capacity, int refillRate) {
+        this(name, capacity, refillRate, DEFAULT_MAX_WAIT);
+    }
+
+    /**
+     * @param maxWait the longest time {@link #acquire()} and {@link #acquire(int)} wait for a permit
+     */
+    public RateLimiter(String name, int capacity, int refillRate, Duration maxWait) {
         this.name = name;
         this.capacity = capacity;
         this.refillRate = refillRate;
+        this.maxWait = maxWait;
         this.tokens = new AtomicInteger(capacity);
         this.lastRefill = new AtomicLong(System.currentTimeMillis());
     }
-    
+
     /**
      * Attempts to acquire a token for request execution.
-     * 
+     *
      * @return Mono that completes when a token is acquired
      */
     public Mono<Void> acquire() {
         return acquire(1);
     }
-    
+
     /**
-     * Attempts to acquire multiple tokens for request execution.
-     * 
+     * Attempts to acquire multiple tokens for request execution, waiting no longer than the
+     * maximum wait of this limiter.
+     *
      * @param requestedTokens number of tokens to acquire
-     * @return Mono that completes when tokens are acquired
+     * @return Mono that completes when tokens are acquired, or fails with
+     *         {@link RateLimitPermitException} (see {@link #acquire(int, Duration)})
      */
     public Mono<Void> acquire(int requestedTokens) {
+        return acquire(requestedTokens, maxWait);
+    }
+
+    /**
+     * Attempts to acquire multiple tokens for request execution.
+     *
+     * @param requestedTokens number of tokens to acquire
+     * @param maxWait the longest time to wait, counted from the subscription
+     * @return Mono that completes when tokens are acquired. It fails with
+     *         {@link RateLimitPermitException} at once when the request is larger than the
+     *         bucket capacity (also when the capacity is lowered while the request waits), and
+     *         as soon as the tokens cannot be available before the deadline.
+     */
+    public Mono<Void> acquire(int requestedTokens, Duration maxWait) {
+        return Mono.defer(() -> acquireBefore(requestedTokens, System.nanoTime() + maxWait.toNanos(), maxWait));
+    }
+
+    private Mono<Void> acquireBefore(int requestedTokens, long deadlineNanos, Duration maxWait) {
         return Mono.defer(() -> {
+            // Read on every attempt: a throttle update can lower the capacity while the request waits
+            int currentCapacity = capacity;
+            if (requestedTokens > currentCapacity) {
+                return Mono.error(new RateLimitPermitException(String.format(
+                    "Rate limiter '%s' can never grant %d tokens: the bucket capacity is %d",
+                    name, requestedTokens, currentCapacity)));
+            }
+
             refillTokens();
-            
+
             int currentTokens = tokens.get();
             if (currentTokens >= requestedTokens) {
                 if (tokens.compareAndSet(currentTokens, currentTokens - requestedTokens)) {
-                    log.debug("Rate limiter '{}' acquired {} tokens, {} remaining", 
+                    log.debug("Rate limiter '{}' acquired {} tokens, {} remaining",
                         name, requestedTokens, tokens.get());
                     return Mono.empty();
                 }
                 // Retry if CAS failed
-                return acquire(requestedTokens);
+                return acquireBefore(requestedTokens, deadlineNanos, maxWait);
             }
-            
+
             // Not enough tokens, calculate wait time
-            long waitTimeMs = calculateWaitTime(requestedTokens);
-            
-            log.debug("Rate limiter '{}' delaying request by {}ms, current tokens: {}, requested: {}", 
+            long waitTimeMs = Math.max(1, calculateWaitTime(requestedTokens));
+            long remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000;
+            if (waitTimeMs > remainingMs) {
+                return Mono.error(new RateLimitPermitException(String.format(
+                    "Rate limiter '%s' could not grant %d tokens within %d ms: %d available, %d/s restored",
+                    name, requestedTokens, maxWait.toMillis(), currentTokens, refillRate)));
+            }
+
+            log.debug("Rate limiter '{}' delaying request by {}ms, current tokens: {}, requested: {}",
                 name, waitTimeMs, currentTokens, requestedTokens);
-            
+
             return Mono.delay(Duration.ofMillis(waitTimeMs))
-                .then(acquire(requestedTokens));
+                .then(acquireBefore(requestedTokens, deadlineNanos, maxWait));
         });
     }
     

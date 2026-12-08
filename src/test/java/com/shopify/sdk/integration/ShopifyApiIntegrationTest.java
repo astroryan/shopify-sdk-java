@@ -97,11 +97,11 @@ public class ShopifyApiIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("Should handle rate limiting correctly")
     void testRateLimiting() {
-        // Given - first response is a 429 that asks to wait 0.3 seconds
+        // Given - first response is a 429 that asks to wait 1.3 seconds
         mockWebServer.enqueue(new MockResponse()
             .setBody("{\"errors\":\"Exceeded 2 calls per second for api client. Reduce request rates to resume uninterrupted service.\"}")
             .addHeader("Content-Type", "application/json")
-            .addHeader("Retry-After", "0.3")
+            .addHeader("Retry-After", "1.3")
             .setResponseCode(429));
         enqueueFixture("admin-graphql/products/products-page-2.json");
 
@@ -111,9 +111,10 @@ public class ShopifyApiIntegrationTest extends BaseIntegrationTest {
             .expectComplete()
             .verify(TIMEOUT);
 
-        // Then - one retry, after the time Retry-After asks for (without the header the wait would be 1 second)
+        // Then - one retry, not before the time Retry-After asks for (without the header the wait would be 1 second).
+        // A lower bound only; GraphQLRetryPolicyTest asserts the exact delay in virtual time.
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(250), Duration.ofMillis(950));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1250));
     }
 
     @Test

@@ -226,6 +226,21 @@ public class ShopifyOAuth {
      * @return true if valid, false otherwise; false too when no secret is configured
      */
     public boolean validateWebhook(String rawBody, String receivedHmac) {
+        // The UTF-8 bytes of the String are hashed. They are the received bytes only when the
+        // body arrived as UTF-8; hand the bytes themselves to validateWebhook(byte[], String).
+        return rawBody != null && validateWebhook(rawBody.getBytes(StandardCharsets.UTF_8), receivedHmac);
+    }
+
+    /**
+     * Validates a webhook request by verifying the HMAC signature of the request body as it was
+     * received, byte for byte. The key is the webhook secret when one is configured, otherwise
+     * the API secret key.
+     *
+     * @param rawBody the bytes of the request body, before any decoding
+     * @param receivedHmac the received HMAC signature from header
+     * @return true if valid, false otherwise; false too when no secret is configured
+     */
+    public boolean validateWebhook(byte[] rawBody, String receivedHmac) {
         if (receivedHmac == null || rawBody == null) {
             return false;
         }
@@ -314,11 +329,11 @@ public class ShopifyOAuth {
         return bytesToHex(digest);
     }
     
-    private String calculateHmacSha256(String data, String secret) throws NoSuchAlgorithmException, InvalidKeyException {
+    private String calculateHmacSha256(byte[] data, String secret) throws NoSuchAlgorithmException, InvalidKeyException {
         Mac mac = Mac.getInstance("HmacSHA256");
         SecretKeySpec secretKeySpec = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         mac.init(secretKeySpec);
-        byte[] digest = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+        byte[] digest = mac.doFinal(data);
         return Base64.getEncoder().encodeToString(digest);
     }
     

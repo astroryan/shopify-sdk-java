@@ -31,12 +31,21 @@ Repository Settings > Secrets에 다음 추가:
 - `MAVEN_CENTRAL_PASSWORD`: Maven Central Portal User Token의 password
 - `GPG_KEY_ID`: GPG 키 ID (8자리)
 - `GPG_PASSPHRASE`: GPG 키 비밀번호
-- `GPG_PRIVATE_KEY`: Base64 인코딩된 GPG 개인키
+- `GPG_PRIVATE_KEY`: ASCII-armored 개인키를 Base64 인코딩한 값 (워크플로가 디코딩해서 플러그인에 전달)
   ```bash
-  gpg --export-secret-keys YOUR_KEY_ID | base64
+  gpg --armor --export-secret-keys YOUR_KEY_ID | base64
   ```
 
+워크플로는 이 값들을 플러그인이 읽는 환경 변수로 Gradle에 전달합니다:
+`ORG_GRADLE_PROJECT_mavenCentralUsername`, `ORG_GRADLE_PROJECT_mavenCentralPassword`,
+`ORG_GRADLE_PROJECT_signingInMemoryKey`, `ORG_GRADLE_PROJECT_signingInMemoryKeyId`,
+`ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`.
+
 ## 배포 방법
+
+릴리즈인지 스냅샷인지는 `build.gradle`의 `version`이 결정합니다 (`-SNAPSHOT`으로 끝나면 스냅샷).
+Gradle 태스크는 `publishToMavenCentral`(업로드; 릴리즈는 Portal에서 "Publish"를 눌러야 공개됨)과
+`publishAndReleaseToMavenCentral`(업로드 후 자동 공개)입니다. OSSRH/S01 태스크는 없습니다.
 
 ### 릴리즈 배포
 ```bash
@@ -51,6 +60,26 @@ Repository Settings > Secrets에 다음 추가:
 # Release type: snapshot
 # Version: 1.2.1
 ```
+
+### 로컬에서 배포 (scripts/deploy-maven-central.sh)
+
+비밀 값은 환경 변수로만 전달합니다. `-P` 같은 명령줄 인자로 넘기지 마세요.
+
+```bash
+export MAVEN_CENTRAL_USERNAME=...   # User Token의 username
+export MAVEN_CENTRAL_PASSWORD=...   # User Token의 password
+export GPG_SIGNING_KEY="$(gpg --armor --export-secret-keys YOUR_KEY_ID)"
+export GPG_PASSPHRASE=...
+# export GPG_KEY_ID=...             # 선택
+
+./scripts/deploy-maven-central.sh snapshot   # version이 -SNAPSHOT으로 끝나야 함
+./scripts/deploy-maven-central.sh release    # version이 -SNAPSHOT으로 끝나지 않아야 함
+```
+
+- 인자가 `build.gradle`의 `version`과 맞지 않으면 실행을 거부합니다. 스크립트는 version을 바꾸지 않습니다.
+- 필요한 환경 변수가 없으면 그 이름을 알려주고 종료합니다.
+- 릴리즈는 업로드까지만 합니다. 검증이 끝나면
+  [Deployments](https://central.sonatype.com/publishing/deployments)에서 "Publish"를 누릅니다.
 
 ## 의존성 추가 방법
 
@@ -80,9 +109,8 @@ implementation 'io.github.astroryan:shopify-spring-sdk:1.2.0'
    - GitHub 사용자명 기반 groupId 사용
 
 2. **첫 배포 후**: 
-   - Maven Central Portal에서 배포 상태 확인
-   - 자동으로 검증 및 배포 진행
-   - 배포 완료까지 약 30분 소요
+   - Maven Central Portal의 Deployments에서 배포 상태 확인
+   - 검증은 자동. 공개는 `publishAndReleaseToMavenCentral`이면 자동, `publishToMavenCentral`이면 "Publish"를 눌러야 함
 
 3. **User Token 보안**:
    - Token은 한 번만 표시되므로 안전하게 보관
@@ -92,3 +120,4 @@ implementation 'io.github.astroryan:shopify-spring-sdk:1.2.0'
    - 새로운 Central Portal API를 지원하는 플러그인 사용
    - 자동 릴리즈 및 서명 기능 포함
    - OSSRH 대신 Central Portal 직접 연동
+   - GitHub Packages 설정은 `build.gradle`에서 주석 처리되어 있어 해당 태스크는 없음 (PUBLISHING.md 참고)

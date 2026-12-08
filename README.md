@@ -3,7 +3,7 @@
 A comprehensive, enterprise-grade Java Spring SDK for the Shopify Admin GraphQL API. This SDK provides type-safe, reactive access to all Shopify Admin API features with built-in Spring Boot integration.
 
 [![Java](https://img.shields.io/badge/Java-17+-orange.svg)](https://adoptium.net/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2+-green.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4+-green.svg)](https://spring.io/projects/spring-boot)
 [![Gradle](https://img.shields.io/badge/Gradle-8.0+-blue.svg)](https://gradle.org/)
 [![GitHub Packages](https://img.shields.io/badge/Published%20on-GitHub%20Packages-blue.svg)](https://github.com/astroryan/shopify-sdk-java/packages)
 
@@ -30,7 +30,9 @@ A comprehensive, enterprise-grade Java Spring SDK for the Shopify Admin GraphQL 
 ## 📋 Requirements
 
 - **Java**: 17 or higher
-- **Spring Boot**: 3.2.0 or higher
+- **Spring Boot**: 3.4.0 or higher. The SDK keeps its `ObjectMapper` apart from the application's
+  with `@Bean(defaultCandidate = false)`, which needs Spring Framework 6.2. It is built and tested
+  with Spring Boot 3.5; older versions were not run.
 - **Gradle**: 8.0 or higher
 
 ## 🛠️ Installation
@@ -135,6 +137,34 @@ the configured version, because Shopify changed it in `2026-07`.
 A throttled GraphQL request (error code `THROTTLED`) and an HTTP 429 are sent again up to three
 times. The client waits until the cost bucket has refilled (`extensions.cost`) or as long as the
 `Retry-After` header says.
+
+An HTTP 5xx leaves open whether Shopify processed the request. The GraphQL client sends a request
+again after a 5xx only when the document holds no mutation, or when the mutation carries an
+idempotency key (the `@idempotent(key:)` directive or an `idempotencyKey:` argument with a
+non-blank value, as `InventoryService.adjustInventoryQuantities` and
+`BillingService.createUsageRecord` send). Any other mutation is sent once and the error reaches
+the caller: check whether the write happened before repeating it. The operation type is read from
+the document, not from the name of the method that sends it. The REST client retries nothing but
+an HTTP 429. Neither client retries a connection failure or a timeout.
+
+### Activation
+
+The auto-configuration registers the SDK's beans only when `shopify.api-key` or
+`shopify.admin-api-access-token` is set, so an application that uses only the model classes starts
+without any `shopify.*` property. `shopify.enabled=true` switches the SDK on explicitly and
+`shopify.enabled=false` switches it off. Once active, the whole configuration is validated and an
+incomplete one stops the application with a `ShopifyConfigException` that names what is missing.
+
+The SDK does not enable `@Scheduled` processing for the application. `InMemorySessionStore` removes
+expired sessions on a scheduler of its own, which is shut down with the application context.
+
+### Rate limiter
+
+`RateLimiter.acquire` fails with a `RateLimitPermitException` instead of waiting without end: at
+once when more tokens are requested than the bucket can hold, and when the permit cannot be
+granted before the deadline (`RateLimitConfig.maxWaitTime`, one minute by default, or the maximum
+wait passed to `acquire`). A request that is already waiting fails the same way when a throttle
+update lowers the capacity below it.
 
 ### JSON Mapping
 
@@ -490,11 +520,11 @@ public class OrderWebhookController {
 
     @PostMapping("/orders/create")
     public Mono<ResponseEntity<String>> handleOrderCreate(
-            @RequestBody String payload,
+            @RequestBody byte[] rawBody,
             @RequestHeader Map<String, String> headers) {
 
-        // processWebhook verifies the HMAC of the raw body first; a delivery that fails is an error
-        return webhookProcessor.processWebhook(payload, headers)
+        // processWebhook verifies the HMAC of the received bytes first; a delivery that fails is an error
+        return webhookProcessor.processWebhook(rawBody, headers)
             .map(event -> {
                 if (event.getEventType() == WebhookEventType.ORDERS_CREATE) {
                     log.info("New order received: {}", event.getPayload().path("name").asText());
@@ -511,7 +541,11 @@ public class OrderWebhookController {
 
 Every delivery is verified: `WebhookProcessor` compares the `X-Shopify-Hmac-SHA256` header with
 the HMAC-SHA256 of the raw request body, in constant time, and processes nothing that fails.
-Pass the body exactly as it arrived; a body that was parsed and written again does not match.
+Pass the body exactly as it arrived, as bytes (`@RequestBody byte[]`): the HMAC is computed over
+those bytes, and the JSON is parsed only after the check succeeded, with the charset of the
+`Content-Type` header (UTF-8 without one). The methods that take a `String` still work; they hash
+the UTF-8 bytes of that string, which equals the received bytes only for a body that was sent as
+UTF-8 and decoded as UTF-8. A body that was parsed and written again does not match.
 
 | Configuration | Key used for the check |
 | - | - |

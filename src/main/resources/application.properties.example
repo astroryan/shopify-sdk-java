@@ -1,4 +1,8 @@
 # Shopify SDK Configuration
+# The SDK's beans are registered when shopify.api-key or shopify.admin-api-access-token is set.
+# shopify.enabled=true switches the SDK on explicitly (the configuration is then validated),
+# shopify.enabled=false switches it off.
+#shopify.enabled=true
 shopify.api-key=your-api-key
 shopify.api-secret-key=your-api-secret-key
 shopify.host-name=your-app-host.com

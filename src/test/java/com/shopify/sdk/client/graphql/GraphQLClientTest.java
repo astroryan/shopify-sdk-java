@@ -4,6 +4,7 @@ import com.shopify.sdk.client.HttpClientConfig;
 import com.shopify.sdk.config.JacksonConfiguration;
 import com.shopify.sdk.config.ShopifyAuthContext;
 import com.shopify.sdk.exception.ShopifyGraphQLException;
+import com.shopify.sdk.exception.ShopifyHttpException;
 import com.shopify.sdk.model.common.ApiVersion;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -19,6 +20,7 @@ import reactor.test.StepVerifier;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -104,9 +106,13 @@ class GraphQLClientTest {
         assertThat(server.takeRequest(1, TimeUnit.SECONDS).getSequenceNumber()).isEqualTo(1);
     }
 
+    // The delays themselves are asserted in virtual time by GraphQLRetryPolicyTest. The tests here
+    // show over HTTP what is sent and how often; where they look at the clock, it is a lower bound
+    // only, which a slow machine cannot break.
+
     @Test
     @DisplayName("Should retry a throttled request after the cost bucket has refilled")
-    void retriesThrottledRequest() {
+    void retriesThrottledRequest() throws InterruptedException {
         server.enqueue(json(THROTTLED_BODY));
         server.enqueue(json(OK_BODY));
 
@@ -116,22 +122,139 @@ class GraphQLClientTest {
             .verifyComplete();
 
         assertThat(server.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(450), Duration.ofMillis(950));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(450));
+        // The retry is the same request
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8())
+            .isEqualTo(server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8());
     }
 
     @Test
     @DisplayName("Should wait as long as Retry-After says after a 429")
     void honoursRetryAfter() {
-        server.enqueue(new MockResponse().setResponseCode(429).addHeader("Retry-After", "0.3"));
+        // Longer than the one second the client waits without the header
+        server.enqueue(new MockResponse().setResponseCode(429).addHeader("Retry-After", "1.3"));
         server.enqueue(json(OK_BODY));
 
-        // Without the header the first retry would wait one second
         Duration elapsed = StepVerifier.create(client.query(context, shop, "token", "{ shop { name } }"))
             .expectNextCount(1)
             .verifyComplete();
 
         assertThat(server.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(250), Duration.ofMillis(950));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1250));
+    }
+
+    private static final String PRODUCT_CREATE = """
+        mutation productCreate($product: ProductCreateInput!) {
+            productCreate(product: $product) { product { id } userErrors { field message } }
+        }
+        """;
+    private static final String INVENTORY_ADJUST = """
+        mutation inventoryAdjustQuantities($input: InventoryAdjustQuantitiesInput!, $idempotencyKey: String!) {
+            inventoryAdjustQuantities(input: $input) @idempotent(key: $idempotencyKey) {
+                inventoryAdjustmentGroup { id } userErrors { field message }
+            }
+        }
+        """;
+
+    @Test
+    @DisplayName("Should send a mutation once when the answer is a 502, and pass the error on")
+    void doesNotReplayMutationAfterServerError() throws InterruptedException {
+        // Shopify may have created the product before the gateway failed
+        server.enqueue(new MockResponse().setResponseCode(502).setBody("Bad Gateway"));
+        server.enqueue(json("{\"data\":{\"productCreate\":{\"product\":{\"id\":\"gid://shopify/Product/2\"},\"userErrors\":[]}}}"));
+
+        StepVerifier.create(client.query(context, shop, "token", PRODUCT_CREATE, Map.of("product", Map.of("title", "Socks"))))
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(ShopifyHttpException.class);
+                assertThat(((ShopifyHttpException) error).getStatusCode()).isEqualTo(502);
+            })
+            .verify(Duration.ofSeconds(10));
+
+        // Not a second productCreate: a retry would have been sent within the backoff of one second
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS)).isNotNull();
+        assertThat(server.takeRequest(1500, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(server.getRequestCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Should send a query again when the answer is a 502")
+    void retriesQueryAfterServerError() {
+        server.enqueue(new MockResponse().setResponseCode(502).setBody("Bad Gateway"));
+        server.enqueue(json(OK_BODY));
+
+        StepVerifier.create(client.query(context, shop, "token", "query { shop { name } }"))
+            .assertNext(response -> assertThat(response.getData().path("shop").path("name").asText()).isEqualTo("Test Shop"))
+            .expectComplete()
+            .verify(Duration.ofSeconds(10));
+
+        assertThat(server.getRequestCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Should send a mutation with an idempotency key again after a 502, with the same key")
+    void retriesIdempotentMutationAfterServerError() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(502).setBody("Bad Gateway"));
+        server.enqueue(json("{\"data\":{\"inventoryAdjustQuantities\":{\"inventoryAdjustmentGroup\":{\"id\":\"gid://shopify/InventoryAdjustmentGroup/1\"},\"userErrors\":[]}}}"));
+        Map<String, Object> variables = Map.of(
+            "input", Map.of("name", "available", "reason", "correction", "changes", List.of()),
+            "idempotencyKey", "3f6c1f0e-9d53-4a52-a7d1-1c0a8f2b6c11");
+
+        StepVerifier.create(client.query(context, shop, "token", INVENTORY_ADJUST, variables))
+            .assertNext(response -> assertThat(response.hasErrors()).isFalse())
+            .expectComplete()
+            .verify(Duration.ofSeconds(10));
+
+        assertThat(server.getRequestCount()).isEqualTo(2);
+        String first = server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8();
+        String second = server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8();
+        assertThat(first).contains("\"idempotencyKey\":\"3f6c1f0e-9d53-4a52-a7d1-1c0a8f2b6c11\"");
+        assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("Should not send a mutation again after a 502 when its idempotency key has no value")
+    void doesNotReplayMutationWithoutKeyValue() {
+        server.enqueue(new MockResponse().setResponseCode(503));
+        java.util.HashMap<String, Object> variables = new java.util.HashMap<>();
+        variables.put("input", Map.of());
+        variables.put("idempotencyKey", null);
+
+        StepVerifier.create(client.query(context, shop, "token", INVENTORY_ADJUST, variables))
+            .expectError(ShopifyHttpException.class)
+            .verify(Duration.ofSeconds(10));
+
+        assertThat(server.getRequestCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Should send a mutation again after a 429: Shopify did not process it")
+    void retriesMutationAfterTooManyRequests() throws InterruptedException {
+        server.enqueue(new MockResponse().setResponseCode(429).addHeader("Retry-After", "0.1"));
+        server.enqueue(json("{\"data\":{\"productCreate\":{\"product\":{\"id\":\"gid://shopify/Product/2\"},\"userErrors\":[]}}}"));
+
+        StepVerifier.create(client.query(context, shop, "token", PRODUCT_CREATE, Map.of("product", Map.of("title", "Socks"))))
+            .assertNext(response -> assertThat(response.getData().path("productCreate").path("product").path("id").asText())
+                .isEqualTo("gid://shopify/Product/2"))
+            .expectComplete()
+            .verify(Duration.ofSeconds(10));
+
+        assertThat(server.getRequestCount()).isEqualTo(2);
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8())
+            .isEqualTo(server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8());
+    }
+
+    @Test
+    @DisplayName("Should send a throttled mutation again: THROTTLED means it was not processed")
+    void retriesThrottledMutation() {
+        server.enqueue(json(THROTTLED_BODY.replace("\"currentlyAvailable\":50", "\"currentlyAvailable\":99")));
+        server.enqueue(json("{\"data\":{\"productCreate\":{\"product\":{\"id\":\"gid://shopify/Product/2\"},\"userErrors\":[]}}}"));
+
+        StepVerifier.create(client.query(context, shop, "token", PRODUCT_CREATE, Map.of("product", Map.of("title", "Socks"))))
+            .expectNextCount(1)
+            .expectComplete()
+            .verify(Duration.ofSeconds(10));
+
+        assertThat(server.getRequestCount()).isEqualTo(2);
     }
 
     @Test

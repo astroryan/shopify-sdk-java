@@ -8,10 +8,13 @@ import com.shopify.sdk.config.ShopifyAuthContext;
 import com.shopify.sdk.exception.ShopifyApiException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -42,17 +45,38 @@ public class WebhookProcessor {
     private final Map<String, AtomicLong> eventTypeStats = new ConcurrentHashMap<>();
     
     /**
-     * Processes a webhook request.
+     * Processes a webhook request whose body is given as the bytes that were received.
+     * This is the form to use for a delivery from Shopify: the HMAC is computed over exactly
+     * these bytes, and the body is decoded and parsed only after the check succeeded.
+     *
+     * @param rawBody the bytes of the request body, before any decoding
+     * @param headers the request headers; a charset in {@code Content-Type} is used to decode the
+     *                body after verification (UTF-8 when there is none)
+     * @return Mono containing the processed webhook event
+     */
+    public Mono<WebhookEvent> processWebhook(byte[] rawBody, Map<String, String> headers) {
+        return process(rawBody, null, headers);
+    }
+
+    /**
+     * Processes a webhook request whose body is given as text.
+     *
+     * <p>The HMAC is computed over the UTF-8 bytes of {@code rawBody}. They equal the received
+     * bytes only when the delivery arrived as UTF-8 and was decoded as UTF-8; a body that arrived
+     * in another charset fails the check. Prefer {@link #processWebhook(byte[], Map)}.
      *
      * @param rawBody the raw request body
      * @param headers the request headers
      * @return Mono containing the processed webhook event
      */
     public Mono<WebhookEvent> processWebhook(String rawBody, Map<String, String> headers) {
+        return process(rawBody != null ? rawBody.getBytes(StandardCharsets.UTF_8) : null, rawBody, headers);
+    }
+
+    private Mono<WebhookEvent> process(byte[] rawBytes, String rawText, Map<String, String> headers) {
         totalReceived.incrementAndGet();
-        
-        return Mono.fromSupplier(() -> parseWebhookEvent(rawBody, headers))
-            .flatMap(this::verifyWebhook)
+
+        return Mono.fromSupplier(() -> verifyAndParse(rawBytes, rawText, headers))
             .flatMap(this::routeToHandlers)
             .doOnSuccess(event -> {
                 totalProcessed.incrementAndGet();
@@ -84,7 +108,8 @@ public class WebhookProcessor {
 
     /**
      * Verifies a webhook signature with the webhook secret, or with the API secret key when no
-     * webhook secret is configured.
+     * webhook secret is configured. The UTF-8 bytes of {@code rawBody} are hashed; see
+     * {@link #verifyWebhookSignature(byte[], String)} for the received bytes.
      *
      * @param rawBody the raw request body
      * @param hmacSignature the HMAC signature from header
@@ -92,6 +117,18 @@ public class WebhookProcessor {
      *         or no secret is configured
      */
     public boolean verifyWebhookSignature(String rawBody, String hmacSignature) {
+        return shopifyOAuth.validateWebhook(rawBody, hmacSignature);
+    }
+
+    /**
+     * Verifies a webhook signature over the bytes of the request body as they were received.
+     *
+     * @param rawBody the bytes of the request body, before any decoding
+     * @param hmacSignature the HMAC signature from header
+     * @return true if verification succeeds; false when the signature does not match, is missing,
+     *         or no secret is configured
+     */
+    public boolean verifyWebhookSignature(byte[] rawBody, String hmacSignature) {
         return shopifyOAuth.validateWebhook(rawBody, hmacSignature);
     }
     
@@ -120,28 +157,40 @@ public class WebhookProcessor {
         log.info("Webhook statistics reset");
     }
     
-    private WebhookEvent parseWebhookEvent(String rawBody, Map<String, String> headers) {
+    // Verifies the signature over the received bytes first. The body is decoded and parsed only
+    // after that, so that nothing of an unauthenticated request reaches the JSON parser or a handler.
+    // rawText is the body as the caller gave it, or null when the caller gave the bytes.
+    private WebhookEvent verifyAndParse(byte[] rawBytes, String rawText, Map<String, String> headers) {
+        // Header names are case-insensitive: Shopify writes X-Shopify-Hmac-SHA256, HTTP/2 sends lower case
+        Map<String, String> lookup = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        headers.forEach((name, value) -> {
+            if (name != null) {
+                lookup.put(name, value);
+            }
+        });
+        String topic = lookup.get("X-Shopify-Topic");
+        String shop = lookup.get("X-Shopify-Shop-Domain");
+        String hmacSignature = lookup.get("X-Shopify-Hmac-Sha256");
+        String apiVersion = lookup.get("X-Shopify-API-Version");
+        String webhookId = lookup.get("X-Shopify-Webhook-Id");
+        String eventId = webhookId != null ? webhookId : UUID.randomUUID().toString();
+
+        // Never skipped: without a secret to verify with, the delivery is rejected
+        if (!shopifyOAuth.validateWebhook(rawBytes, hmacSignature)) {
+            throw new ShopifyApiException("Webhook signature verification failed for event: " + eventId);
+        }
+        log.debug("Webhook signature verified for event: {}", eventId);
+
         try {
-            // Header names are case-insensitive: Shopify writes X-Shopify-Hmac-SHA256, HTTP/2 sends lower case
-            Map<String, String> lookup = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-            headers.forEach((name, value) -> {
-                if (name != null) {
-                    lookup.put(name, value);
-                }
-            });
-            String topic = lookup.get("X-Shopify-Topic");
-            String shop = lookup.get("X-Shopify-Shop-Domain");
-            String hmacSignature = lookup.get("X-Shopify-Hmac-Sha256");
-            String apiVersion = lookup.get("X-Shopify-API-Version");
-            String webhookId = lookup.get("X-Shopify-Webhook-Id");
-            
+            String rawBody = rawText != null ? rawText : new String(rawBytes, bodyCharset(lookup.get("Content-Type")));
+
             JsonNode payload = null;
-            if (rawBody != null && !rawBody.trim().isEmpty()) {
+            if (!rawBody.trim().isEmpty()) {
                 payload = objectMapper.readTree(rawBody);
             }
-            
+
             WebhookEvent event = WebhookEvent.builder()
-                .id(webhookId != null ? webhookId : UUID.randomUUID().toString())
+                .id(eventId)
                 .topic(topic)
                 .eventType(WebhookEventType.fromTopic(topic))
                 .shop(shop)
@@ -151,32 +200,32 @@ public class WebhookProcessor {
                 .hmacSignature(hmacSignature)
                 .apiVersion(apiVersion)
                 .receivedAt(Instant.now())
-                .verified(false) // Will be set during verification
+                .verified(true)
                 .processed(false)
                 .build();
-            
+
             log.debug("Parsed webhook event: {} from shop: {}", topic, shop);
             return event;
-            
+
         } catch (Exception e) {
             log.error("Failed to parse webhook event", e);
             throw new ShopifyApiException("Failed to parse webhook event", e);
         }
     }
-    
-    private Mono<WebhookEvent> verifyWebhook(WebhookEvent event) {
-        return Mono.fromSupplier(() -> {
-            // Never skipped: without a secret to verify with, the delivery is rejected
-            boolean isValid = verifyWebhookSignature(event.getRawBody(), event.getHmacSignature());
-            event.setVerified(isValid);
-            
-            if (!isValid) {
-                throw new ShopifyApiException("Webhook signature verification failed for event: " + event.getId());
+
+    // The charset the sender declared for the body; UTF-8 when it declared none or an unknown one
+    private Charset bodyCharset(String contentType) {
+        if (contentType != null) {
+            try {
+                Charset charset = MediaType.parseMediaType(contentType).getCharset();
+                if (charset != null) {
+                    return charset;
+                }
+            } catch (RuntimeException e) {
+                log.debug("Cannot read a charset from Content-Type '{}', decoding the webhook body as UTF-8", contentType);
             }
-            
-            log.debug("Webhook signature verified for event: {}", event.getId());
-            return event;
-        });
+        }
+        return StandardCharsets.UTF_8;
     }
     
     private Mono<WebhookEvent> routeToHandlers(WebhookEvent event) {

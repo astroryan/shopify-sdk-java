@@ -51,6 +51,10 @@ Integration tests are tagged with `@Tag("integration")` and run separately from 
   A subclass can override it with `@TestPropertySource`, as `CollectionLegacyVersionIntegrationTest` does.
 - Tests call the SDK through `ShopifyApi`, then assert the recorded request (path with the API
   version, headers, GraphQL document, variables) and the returned DTO.
+- Retry delays are asserted in virtual time (`StepVerifier.withVirtualTime`) by the unit tests
+  `GraphQLRetryPolicyTest`, `RestClientRetryPolicyTest` and `RetryServiceTest`. The tests that go
+  over HTTP assert how often and what is sent; where they look at the clock it is a lower bound
+  only. Do not add an upper bound on elapsed wall-clock time: a slow machine fails it.
 
 ### Response fixtures
 

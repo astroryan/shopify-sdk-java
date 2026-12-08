@@ -176,8 +176,9 @@ public class RateLimitService {
         return rateLimiters.computeIfAbsent(REST_LIMITER_KEY, key -> 
             new RateLimiter(
                 "REST API", 
-                config.getRestBucketCapacity(), 
-                config.getMaxRestRequestsPerSecond()
+                config.getRestBucketCapacity(),
+                config.getMaxRestRequestsPerSecond(),
+                config.getMaxWaitTime()
             )
         );
     }
@@ -189,8 +190,9 @@ public class RateLimitService {
         return rateLimiters.computeIfAbsent(GRAPHQL_LIMITER_KEY, key -> 
             new RateLimiter(
                 "GraphQL API", 
-                config.getGraphQLBucketCapacity(), 
-                config.getMaxGraphQLRequestsPerSecond()
+                config.getGraphQLBucketCapacity(),
+                config.getMaxGraphQLRequestsPerSecond(),
+                config.getMaxWaitTime()
             )
         );
     }
@@ -199,7 +201,7 @@ public class RateLimitService {
      * Creates a custom rate limiter with specified parameters.
      */
     public RateLimiter createCustomRateLimiter(String name, int capacity, int refillRate) {
-        RateLimiter limiter = new RateLimiter(name, capacity, refillRate);
+        RateLimiter limiter = new RateLimiter(name, capacity, refillRate, config.getMaxWaitTime());
         rateLimiters.put(name, limiter);
         return limiter;
     }

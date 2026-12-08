@@ -99,20 +99,28 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.ConfigurationPropertiesBinding;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.util.List;
 
 /**
  * Auto-configuration for Shopify SDK.
+ *
+ * It registers the SDK's beans only when Shopify configuration is present or
+ * {@code shopify.enabled=true} (see {@link ShopifyConfiguredCondition}), so an application that
+ * uses only the model classes starts without credentials. Once active, the whole configuration is
+ * validated and an incomplete one stops the application with a {@code ShopifyConfigException}.
+ *
+ * It does not enable {@code @Scheduled} processing: the session store cleans up on a scheduler
+ * of its own.
  */
 @Configuration
+@Conditional(ShopifyConfiguredCondition.class)
 // After Spring Boot's Jackson auto-configuration, so that the application's ObjectMapper is defined first
 @AutoConfigureAfter(name = "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration")
 @EnableConfigurationProperties(ShopifyProperties.class)
-@EnableScheduling
 public class ShopifyAutoConfiguration {
 
     /**

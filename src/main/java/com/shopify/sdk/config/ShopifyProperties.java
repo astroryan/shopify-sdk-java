@@ -14,7 +14,13 @@ import java.util.List;
 @Data
 @ConfigurationProperties(prefix = "shopify")
 public class ShopifyProperties {
-    
+
+    /**
+     * Switches the SDK's auto-configuration on or off. Not set: the SDK's beans are registered
+     * when {@code shopify.api-key} or {@code shopify.admin-api-access-token} has a value.
+     */
+    private Boolean enabled;
+
     /**
      * The API key for your app (Client ID).
      */

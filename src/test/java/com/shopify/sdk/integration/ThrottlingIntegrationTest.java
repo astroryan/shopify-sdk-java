@@ -15,6 +15,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Rate limit handling of the real GraphQL and REST clients against the mock server:
  * HTTP 429 with and without Retry-After, and the THROTTLED error of the GraphQL cost limit.
+ *
+ * These tests show over HTTP what is sent again and how often. Where they look at the clock it is
+ * a lower bound only: a retry cannot come earlier than its delay, however slow the machine is, and
+ * the delays that Shopify dictates are chosen longer than the client's own one second, so the
+ * lower bound shows that they were used. The exact delays are asserted in virtual time by
+ * GraphQLRetryPolicyTest and RestClientRetryPolicyTest.
  */
 @DisplayName("Throttling Integration Tests")
 public class ThrottlingIntegrationTest extends BaseIntegrationTest {
@@ -32,8 +38,11 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
     @Test
     @DisplayName("Should retry a THROTTLED GraphQL request after the cost bucket has refilled")
     void testThrottledWithCost() throws Exception {
-        // requestedQueryCost 100, currentlyAvailable 60, restoreRate 100 per second: 0.4 seconds
-        enqueueFixture("admin-graphql/errors/throttled.json");
+        // requestedQueryCost 190, currentlyAvailable 60, restoreRate 100 per second: 1.3 seconds
+        String throttled = fixture("admin-graphql/errors/throttled.json")
+            .replace("\"requestedQueryCost\": 100", "\"requestedQueryCost\": 190");
+        assertThat(throttled).contains("\"requestedQueryCost\": 190");
+        enqueueJson(throttled);
         enqueueJson(SHOP_RESPONSE);
 
         Duration elapsed = StepVerifier.create(shopifyApi.getGraphQLClient().query(shop, ACCESS_TOKEN, SHOP_QUERY))
@@ -45,7 +54,7 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(350), Duration.ofMillis(950));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1250));
         // The retry is the same request
         assertThat(takeAdminGraphQLRequest()).isEqualTo(takeAdminGraphQLRequest());
     }
@@ -62,7 +71,7 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(950), Duration.ofMillis(1900));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(950));
     }
 
     @Test
@@ -131,13 +140,13 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(950), Duration.ofMillis(1900));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(950));
     }
 
     @Test
     @DisplayName("Should wait as long as Retry-After says after a GraphQL 429")
     void testGraphQLTooManyRequestsWithRetryAfter() {
-        mockWebServer.enqueue(tooManyRequests().addHeader("Retry-After", "0.4"));
+        mockWebServer.enqueue(tooManyRequests().addHeader("Retry-After", "1.3"));
         enqueueJson(SHOP_RESPONSE);
 
         Duration elapsed = StepVerifier.create(shopifyApi.getGraphQLClient().query(shop, ACCESS_TOKEN, SHOP_QUERY))
@@ -146,7 +155,7 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(350), Duration.ofMillis(950));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1250));
     }
 
     @Test
@@ -161,14 +170,14 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(950), Duration.ofMillis(1900));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(950));
     }
 
     @Test
     @DisplayName("Should wait as long as Retry-After says after a REST 429, also for a write")
     void testRestTooManyRequestsWithRetryAfter() throws Exception {
         // Shopify sends the seconds as a decimal
-        mockWebServer.enqueue(tooManyRequests().addHeader("Retry-After", "0.4"));
+        mockWebServer.enqueue(tooManyRequests().addHeader("Retry-After", "1.3"));
         enqueueJson("{\"inventory_level\":{\"inventory_item_id\":808950810,\"location_id\":655441491,\"available\":6,\"updated_at\":\"2026-12-08T09:00:00-05:00\",\"admin_graphql_api_id\":\"gid://shopify/InventoryLevel/655441491?inventory_item_id=808950810\"}}");
 
         Duration elapsed = StepVerifier.create(shopifyApi.getInventory()
@@ -178,7 +187,7 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(350), Duration.ofMillis(950));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(1250));
         // Both attempts are the same POST
         String first = takeRequest().getBody().readUtf8();
         String second = takeRequest().getBody().readUtf8();
@@ -197,7 +206,7 @@ public class ThrottlingIntegrationTest extends BaseIntegrationTest {
             .verify(TIMEOUT);
 
         assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
-        assertThat(elapsed).isBetween(Duration.ofMillis(950), Duration.ofMillis(1900));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(950));
     }
 
     @Test

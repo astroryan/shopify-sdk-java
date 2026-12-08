@@ -162,14 +162,76 @@ class ShopifyAutoConfigurationRegistrationTest {
         }
     }
 
+    private static void assertNoSdkBeans(ConfigurableApplicationContext context) {
+        assertThat(context.getBeanNamesForType(ShopifyAutoConfiguration.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ShopifyApi.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ShopifyAuthContext.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(GraphQLClient.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ShopifyGraphQLClient.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(StorefrontGraphQLClient.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(RestClient.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ProductService.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(WebhookProcessor.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(SessionStore.class)).isEmpty();
+        assertThat(context.containsBean(ShopifyObjectMapper.BEAN_NAME)).isFalse();
+    }
+
     @Test
-    @DisplayName("Should fail to start with a message that names the missing properties")
-    void failsWithoutRequiredProperties() {
-        assertThatThrownBy(() -> start(ConsumerApplication.class).close())
+    @DisplayName("Should start without SDK client beans when no Shopify configuration is present")
+    void staysInactiveWithoutShopifyProperties() throws Exception {
+        // An application that has the SDK on the classpath for its model classes only
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class)) {
+            assertNoSdkBeans(context);
+
+            // The model classes work without the SDK's beans
+            Product product = new JacksonConfiguration().objectMapper()
+                .readValue("{\"id\":\"gid://shopify/Product/1\"}", Product.class);
+            assertThat(product.getId().getValue()).isEqualTo("gid://shopify/Product/1");
+        }
+    }
+
+    @Test
+    @DisplayName("Should stay inactive when only properties that are no credentials are set")
+    void staysInactiveWithoutCredentialProperties() {
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class,
+                "shopify.api-version=2026-07", "shopify.api-key=")) {
+            assertNoSdkBeans(context);
+        }
+    }
+
+    @Test
+    @DisplayName("Should fail to start with a message that names the missing properties when the configuration is partial")
+    void failsWithPartialProperties() {
+        assertThatThrownBy(() -> start(ConsumerApplication.class, "shopify.api-key=test-api-key").close())
+            .hasRootCauseInstanceOf(ShopifyConfigException.class)
+            .rootCause()
+            .hasMessageContaining("apiSecretKey")
+            .hasMessageContaining("hostName");
+
+        assertThatThrownBy(() -> start(ConsumerApplication.class, "shopify.admin-api-access-token=test-admin-token").close())
+            .hasRootCauseInstanceOf(ShopifyConfigException.class);
+    }
+
+    @Test
+    @DisplayName("Should validate the configuration when the SDK is switched on with shopify.enabled=true")
+    void failsWhenEnabledWithoutProperties() {
+        assertThatThrownBy(() -> start(ConsumerApplication.class, "shopify.enabled=true").close())
             .hasRootCauseInstanceOf(ShopifyConfigException.class)
             .rootCause()
             .hasMessageContaining("apiSecretKey")
             .hasMessageContaining("hostName")
             .hasMessageContaining("apiKey");
+    }
+
+    @Test
+    @DisplayName("Should register no SDK beans when shopify.enabled=false, also with complete properties")
+    void staysInactiveWhenSwitchedOff() {
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class,
+                "shopify.api-key=test-api-key",
+                "shopify.api-secret-key=test-api-secret",
+                "shopify.host-name=test-app.example.com",
+                "shopify.enabled=false")) {
+            assertNoSdkBeans(context);
+        }
     }
 }

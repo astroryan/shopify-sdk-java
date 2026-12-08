@@ -121,23 +121,29 @@ public class RestClientImpl implements RestClient {
             .onErrorMap(this::mapToShopifyApiException);
     }
 
-    // A 429 means the request was not processed: wait as long as Retry-After says and send it again
     private Mono<JsonNode> exchange(WebClient.RequestHeadersSpec<?> requestSpec) {
         return requestSpec
             .retrieve()
             .bodyToMono(String.class)
             .map(this::parseResponse)
-            .retryWhen(Retry.from(signals -> signals.flatMap(signal -> {
-                Throwable failure = signal.failure();
-                if (signal.totalRetries() >= MAX_RATE_LIMIT_RETRIES
-                        || !(failure instanceof WebClientResponseException.TooManyRequests)) {
-                    return Mono.<Long>error(failure);
-                }
-                return Mono.delay(retryAfter((WebClientResponseException) failure));
-            })));
+            .retryWhen(rateLimitRetry());
     }
 
-    private Duration retryAfter(WebClientResponseException response) {
+    // A 429 means the request was not processed: wait as long as Retry-After says and send it again.
+    // Nothing else is retried, for reads and writes alike: after a 5xx, a timeout or a broken
+    // connection it is unknown whether Shopify processed the request.
+    static Retry rateLimitRetry() {
+        return Retry.from(signals -> signals.flatMap(signal -> {
+            Throwable failure = signal.failure();
+            if (signal.totalRetries() >= MAX_RATE_LIMIT_RETRIES
+                    || !(failure instanceof WebClientResponseException.TooManyRequests)) {
+                return Mono.<Long>error(failure);
+            }
+            return Mono.delay(retryAfter((WebClientResponseException) failure));
+        }));
+    }
+
+    private static Duration retryAfter(WebClientResponseException response) {
         String retryAfter = response.getHeaders().getFirst("Retry-After");
         if (retryAfter == null) {
             return DEFAULT_RETRY_AFTER;

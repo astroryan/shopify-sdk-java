@@ -31,7 +31,8 @@ public class WebhookController {
     /**
      * Handles webhook requests from Shopify.
      *
-     * @param requestBody the raw request body
+     * @param requestBody the request body as the bytes that were received: the HMAC is computed
+     *                    over them, so they must not be decoded and encoded again on the way
      * @param request the HTTP request for header extraction
      * @return ResponseEntity with processing result
      */
@@ -40,7 +41,7 @@ public class WebhookController {
         consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_PLAIN_VALUE, MediaType.ALL_VALUE}
     )
     public Mono<ResponseEntity<String>> handleWebhook(
-            @RequestBody String requestBody,
+            @RequestBody byte[] requestBody,
             HttpServletRequest request) {
         
         Map<String, String> headers = extractHeaders(request);

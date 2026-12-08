@@ -124,7 +124,7 @@ public class RetryService {
     /**
      * Calculates the delay for a retry attempt.
      */
-    private Duration calculateDelay(long attemptNumber, Throwable failure) {
+    Duration calculateDelay(long attemptNumber, Throwable failure) {
         Duration baseDelay = config.getBaseDelay();
         
         // Check for Retry-After header in HTTP responses
@@ -155,17 +155,22 @@ public class RetryService {
             baseDelay = Duration.ofMillis(delayMs);
         }
         
-        // Cap at max delay
+        // Cap before the jitter, so that the jitter is a share of a delay within the limit
         if (baseDelay.compareTo(config.getMaxDelay()) > 0) {
             baseDelay = config.getMaxDelay();
         }
-        
+
         // Add jitter to prevent thundering herd
         if (config.getJitterPercentage() > 0) {
             long jitterMs = (long) (baseDelay.toMillis() * config.getJitterPercentage() * random.nextDouble());
             baseDelay = baseDelay.plusMillis(jitterMs);
         }
-        
+
+        // Cap again after the jitter: the configured maximum is never exceeded
+        if (baseDelay.compareTo(config.getMaxDelay()) > 0) {
+            baseDelay = config.getMaxDelay();
+        }
+
         return baseDelay;
     }
     

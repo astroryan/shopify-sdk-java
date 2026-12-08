@@ -12,7 +12,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Nothing in this section was run against a real Shopify store. The GraphQL documents were checked
 against the introspected Admin and Storefront schemas of 2026-01 to 2026-10.
 
+#### Requirements
+- **Spring Boot 3.4 is the minimum.** The SDK's `ObjectMapper` is kept apart from the application's
+  with `@Bean(defaultCandidate = false)`, which Spring Framework 6.2 introduced; Spring Boot 3.2
+  and 3.3 use Framework 6.1. The SDK is built and tested with Spring Boot 3.5.16. Older versions,
+  3.4 included, were not run.
+
+#### Known issues
+- `CollectionService.createCollection` with products (2026-07 and later): when the collection is
+  created and adding a product then fails with a user error, the error does not carry the ID of
+  the created collection, and calling again creates another collection.
+- A query for a resource that does not exist (`{"data":{"product":null}}`) ends with a
+  `NullPointerException` from Reactor instead of an empty result or a not-found error, in
+  `ProductService`, `FulfillmentGraphQLService` and services built the same way.
+- `CollectionService.removeProductsFromCollection` reads the collection right after starting the
+  asynchronous removal job, so the returned collection can still hold the removed products. The
+  deprecated order-cancel wrapper of `OrderService` has the same limitation.
+- `RestOrderService` does not map order number, totals, status and creation time of a REST order;
+  the test `ShopifyApiMockIntegrationTest` asserts that these fields stay null and has to change
+  with the mapper.
+
 #### Security
+- **The GraphQL client no longer repeats a mutation after an ambiguous failure.** An HTTP 5xx
+  leaves open whether Shopify processed the request; before, every operation was sent again, so a
+  `productCreate` answered with a 502 could create the product twice. Now a 5xx is retried only
+  for a document without a mutation and for a mutation with an idempotency key (`@idempotent(key:)`
+  or an `idempotencyKey:` argument with a non-blank value: inventory adjustment and usage records).
+  The operation type is read from the document. HTTP 429 and `THROTTLED` are still retried for
+  every operation. **Behaviour change:** a mutation without a key that is answered with a 5xx now
+  fails with the `ShopifyHttpException` after one send.
+- **Webhook signatures are computed over the received bytes.** `WebhookController` takes the body
+  as `byte[]`, the HMAC is computed over exactly those bytes, and the JSON is parsed only after
+  the check succeeded (with the charset of `Content-Type`, UTF-8 without one). Before, the body
+  was decoded to a `String` and its UTF-8 bytes were hashed, which rejected a correctly signed
+  body in another charset. New: `WebhookProcessor.processWebhook(byte[], Map)`,
+  `verifyWebhookSignature(byte[], String)`, `ShopifyOAuth.validateWebhook(byte[], String)`. The
+  methods that take a `String` remain and hash the UTF-8 bytes of that string.
+- `scripts/deploy-maven-central.sh` passed the signing key, its passphrase and the Central
+  password as Gradle command-line arguments and called an OSSRH task that the build does not have.
+  It now hands them to Gradle as `ORG_GRADLE_PROJECT_` environment variables, runs
+  `publishToMavenCentral`, and refuses to run when its `release`/`snapshot` argument does not match
+  the version in `build.gradle`. `PUBLISHING.md` and `MAVEN_CENTRAL_SETUP.md` describe the Central
+  Portal; the GitHub Packages instructions are gone because that configuration is commented out.
 - **Webhook deliveries are now always verified.** Before, an application configured through
   `shopify.*` properties verified no delivery at all: the HMAC check was skipped when no webhook
   secret was set, and no property could set one. Any request to the webhook endpoint was
@@ -149,8 +190,21 @@ against the introspected Admin and Storefront schemas of 2026-01 to 2026-10.
   `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Spring Boot 3
   does not read the `EnableAutoConfiguration` key of `spring.factories`, so the SDK was only
   configured in applications that scanned `com.shopify.sdk`. The SDK now starts in any application
-  that has it on the classpath, and the application then needs `shopify.api-key`,
-  `shopify.api-secret-key` and `shopify.host-name`.
+  that has it on the classpath and sets `shopify.api-key` or `shopify.admin-api-access-token`, or
+  `shopify.enabled=true`; the whole configuration is then validated (`shopify.api-key`,
+  `shopify.api-secret-key` and `shopify.host-name` are required). Without any of these, or with
+  `shopify.enabled=false`, no SDK bean is registered and the application starts, so the model
+  classes can be used without credentials.
+- **The SDK no longer enables `@Scheduled` processing for the whole application.**
+  `@EnableScheduling` is removed from `ShopifyAutoConfiguration`; `InMemorySessionStore` cleans up
+  on a scheduler of its own (daemon thread `shopify-session-cleanup`) that is shut down with the
+  context. An application that relied on the SDK to run its own `@Scheduled` methods must add
+  `@EnableScheduling` itself.
+- `RateLimiter.acquire` could wait forever. A request for more tokens than the bucket holds is
+  rejected at once, and waiting ends at a deadline (`RateLimitConfig.maxWaitTime`, or the new
+  `acquire(int, Duration)`), also when a throttle update lowers the capacity while a request
+  waits. Both fail with the new `RateLimitPermitException`.
+- `RetryService` applies the maximum delay after the jitter; a saturated backoff could exceed it.
 - `ShopifyGraphQLClient.storefrontQuery` sent its requests to `/api/{version}/graphql/graphql`;
   it now sends them to `/api/{version}/graphql.json`.
 - `userErrors` of a mutation are reported as `ShopifyApiException` in the eleven services that

@@ -2,7 +2,6 @@ package com.shopify.sdk.session;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -33,19 +32,37 @@ public class InMemorySessionStore implements SessionStore {
     
     private final ConcurrentHashMap<String, ShopifySession> sessions = new ConcurrentHashMap<>();
     private final AtomicInteger sessionCount = new AtomicInteger(0);
-    private final ScheduledExecutorService cleanupExecutor = new ScheduledThreadPoolExecutor(1);
-    
+    private final long cleanupIntervalMs;
+    // The store's own scheduler: the SDK does not turn on @Scheduled processing for the application.
+    // A daemon thread, so that a store that is never destroyed cannot keep the JVM alive.
+    private final ScheduledExecutorService cleanupExecutor = new ScheduledThreadPoolExecutor(1, runnable -> {
+        Thread thread = new Thread(runnable, "shopify-session-cleanup");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    public InMemorySessionStore() {
+        this(CLEANUP_INTERVAL_MS);
+    }
+
+    InMemorySessionStore(long cleanupIntervalMs) {
+        this.cleanupIntervalMs = cleanupIntervalMs;
+    }
+
     @PostConstruct
     public void init() {
         // Schedule automatic cleanup of expired sessions
         cleanupExecutor.scheduleWithFixedDelay(
             this::cleanupExpiredSessions,
-            CLEANUP_INTERVAL_MS,
-            CLEANUP_INTERVAL_MS,
+            cleanupIntervalMs,
+            cleanupIntervalMs,
             TimeUnit.MILLISECONDS
         );
-        log.info("InMemorySessionStore initialized with automatic cleanup every {} minutes", 
-                 CLEANUP_INTERVAL_MS / 60000);
+        log.info("InMemorySessionStore initialized with automatic cleanup every {} ms", cleanupIntervalMs);
+    }
+
+    boolean isCleanupSchedulerShutDown() {
+        return cleanupExecutor.isShutdown();
     }
     
     @PreDestroy
@@ -229,9 +246,8 @@ public class InMemorySessionStore implements SessionStore {
     }
     
     /**
-     * Scheduled cleanup of expired sessions.
+     * Cleanup of expired sessions. The scheduler of this store calls it; see {@link #init()}.
      */
-    @Scheduled(fixedDelay = CLEANUP_INTERVAL_MS)
     public void cleanupExpiredSessions() {
         deleteExpiredSessions()
             .subscribe(count -> {
