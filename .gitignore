@@ -11,6 +11,7 @@ build/
 *.iml
 *.ipr
 out/
+/bin/
 .vscode/
 .project
 .classpath
