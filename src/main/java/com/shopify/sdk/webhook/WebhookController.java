@@ -62,39 +62,6 @@ public class WebhookController {
     }
     
     /**
-     * Handles webhook requests with verification disabled (for testing).
-     *
-     * @param requestBody the raw request body
-     * @param request the HTTP request for header extraction
-     * @return ResponseEntity with processing result
-     */
-    @PostMapping(
-        value = "/test",
-        consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_PLAIN_VALUE, MediaType.ALL_VALUE}
-    )
-    public Mono<ResponseEntity<String>> handleTestWebhook(
-            @RequestBody String requestBody,
-            HttpServletRequest request) {
-        
-        Map<String, String> headers = extractHeaders(request);
-        String topic = headers.get("X-Shopify-Topic");
-        String shop = headers.get("X-Shopify-Shop-Domain");
-        
-        log.info("Received test webhook: {} from shop: {}", topic, shop);
-        
-        return webhookProcessor.processWebhookWithoutVerification(requestBody, headers)
-            .map(event -> {
-                log.debug("Successfully processed test webhook: {}", event.getId());
-                return ResponseEntity.ok("Test webhook processed successfully");
-            })
-            .onErrorResume(error -> {
-                log.error("Failed to process test webhook: {} from shop: {}", topic, shop, error);
-                return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Failed to process test webhook: " + error.getMessage()));
-            });
-    }
-    
-    /**
      * Handles webhook verification requests from Shopify.
      * This endpoint is used by Shopify to verify that the webhook endpoint is reachable.
      *

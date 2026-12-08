@@ -7,6 +7,172 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Shopify API 2026-10 refresh
+
+Nothing in this section was run against a real Shopify store. The GraphQL documents were checked
+against the introspected Admin and Storefront schemas of 2026-01 to 2026-10.
+
+#### Security
+- **Webhook deliveries are now always verified.** Before, an application configured through
+  `shopify.*` properties verified no delivery at all: the HMAC check was skipped when no webhook
+  secret was set, and no property could set one. Any request to the webhook endpoint was
+  processed. Now `WebhookProcessor` checks the HMAC-SHA256 of the raw body for every delivery,
+  in constant time, and processes nothing that fails.
+- **Behaviour change:** the key is `shopify.api-secret-key`, which Shopify signs the webhooks of an
+  app with. Webhooks created by hand in the Shopify admin are signed with a secret of their own:
+  **put that secret in the new property `shopify.webhook-secret`**, or their deliveries are
+  rejected from this version on. When `shopify.webhook-secret` is set, only that secret is
+  accepted. When neither secret is configured, every delivery is rejected.
+- The endpoint `POST /webhooks/shopify/test` of `WebhookController`, which processed deliveries
+  without verification, is removed. `WebhookProcessor.processWebhookWithoutVerification` is
+  deprecated and verifies like `processWebhook`.
+- `ShopifyOAuth.validateHmac` and `validateWebhook` compare signatures in constant time.
+- `WebhookProcessor` finds Shopify's headers whatever their case (`X-Shopify-Hmac-SHA256`,
+  lower-case names over HTTP/2). It looked them up case-sensitively.
+
+#### Breaking changes
+- **The SDK no longer publishes a `@Primary` `ObjectMapper`.** It reads and writes Shopify JSON
+  with a mapper of its own, the bean `shopifyObjectMapper`, which is injected only through the
+  qualifier `@ShopifyObjectMapper` and is not a default autowire candidate. The application's
+  `ObjectMapper` is Spring Boot's (or the application's own) again, and `spring.jackson.*` applies
+  to it. An application that relied on the SDK's mapper for its own JSON (dates as ISO strings,
+  unknown properties ignored, empty strings as null) must configure its mapper itself.
+  `JacksonConfiguration` is no longer a Spring configuration; it only builds the mapper.
+  To replace the SDK's mapper, define `@Bean(defaultCandidate = false) @ShopifyObjectMapper`
+  with the name `shopifyObjectMapper` (see README, "JSON Mapping").
+- **Default API version is `2026-10`** (was `2025-04`). `ApiVersion.LATEST` points to `OCTOBER_26`,
+  `RELEASE_CANDIDATE` to `JANUARY_27`. Every request uses the configured version: the literal
+  versions in the Storefront client (`2024-01`), the REST client (`2024-01`) and the REST endpoints
+  of eight services (`2023-10`) are gone.
+- **Public DTO fields changed type**, because the old type cannot hold what the API returns:
+
+  | Field | Old type | New type |
+  | - | - | - |
+  | `customer.Customer.amountSpent` | `MoneyScalar` | `MoneyV2` |
+  | `collection.Collection.productsCount`, `product.Collection.productsCount` | `Integer` | `Count` |
+  | `b2b.Company.contactsCount`, `.locationsCount`, `.ordersCount` | `Integer` | `Count` |
+  | `b2b.CompanyLocation.ordersCount` | `Integer` | `Count` |
+  | `shipping.DeliveryProfile.productVariantsCount` | `Integer` | `Count` |
+  | `market.MarketWebPresence.defaultLocale` | `String` | `ShopLocale` |
+  | `market.MarketWebPresence.alternateLocales` | `List<String>` | `List<ShopLocale>` |
+  | `payment.ShopifyPaymentsAccount.balance` | `Balance` | `List<MoneyV2>` |
+  | `refund.Refund.transactions` | `List<RefundTransaction>` | `Connection<RefundTransaction>` |
+  | `order.Order.shippingLines` | `List<ShippingLine>` | `Connection<ShippingLine>` |
+  | `order.OrderLineItem.weight` | `Double` | `Weight` |
+  | `shipping.ShippingLine.discountedPrice`, `.originalPrice` | `MoneyScalar` | `MoneyV2` |
+  | `metaobject.MetaobjectFieldDefinition.type` | `String` | `MetafieldDefinitionType` |
+  | `webhook.WebhookSubscription.apiVersion` | `String` | `WebhookSubscriptionApiVersion` |
+
+- `metafield.MetafieldType` is written and read as Shopify's value (`single_line_text_field`),
+  not as the constant name.
+- DTOs with `@AllArgsConstructor` that gained fields have a longer constructor, among them
+  `Customer`, `Order`, `OrderLineItem`, `Product`, `WebhookSubscription`, `Market`,
+  `MarketingActivity`, `Shop`, `ShopPlan`, `ShopifyPaymentsAccount`, `Publication`,
+  `ReturnLineItem`, `ReturnLineItemInput`, `CustomerPaymentInstrument` and the storefront `Article`.
+- The `ObjectMapper` of the SDK no longer applies a snake_case naming strategy. REST request classes
+  carry `@JsonNaming` themselves.
+- `RestClientImpl` needs a `ShopifyAuthContext` to know the API version; the two-argument
+  constructor is deprecated and uses `ApiVersion.LATEST`. REST endpoints are passed without the
+  `/admin/api/{version}` prefix.
+- Fields that the 2026-10 schema does not have are no longer selected, so their DTO members stay
+  `null`: for example `Order.financialStatus`, `.fulfillmentStatus`, `.orderNumber`
+  (use `displayFinancialStatus`, `displayFulfillmentStatus`, `number`), `Customer.ordersCount`
+  (`numberOfOrders`), `OrderLineItem.giftCard` (`isGiftCard`), `Menu.itemsCount`, `Theme.previewable`,
+  `Page.bodyHtml`, `Article.contentHtml`, the `seo` of blogs, articles and pages, and `updatedAt`
+  of markets, catalogs, price lists, returns and segments.
+- `GraphQLClient` passes the original error on when its retries run out; it no longer wraps it in
+  Reactor's "Retries exhausted" exception.
+
+#### Deprecated, with replacement
+- `OrderService.cancelOrder(shop, token, orderId, String reason, notifyCustomer, refund)`:
+  use `cancelOrder(shop, token, orderId, OrderCancelReason, restock, notifyCustomer, refund, staffNote)`,
+  which returns the cancel job.
+- `InventoryService.adjustInventoryQuantity`, `bulkAdjustInventory`: use `adjustInventoryQuantities`
+  (`inventoryAdjustQuantities` with an idempotency key). `getInventoryLevels`: use
+  `getInventoryLevelsAtLocation`.
+- `MetafieldService.deleteMetafield(shop, token, metafieldId)`: use
+  `deleteMetafield(shop, token, ownerId, namespace, key)` (`metafieldsDelete`).
+- `CustomerService.updateCustomerAddress` and `deleteCustomerAddress` without a customer ID: use the
+  overloads that take the customer ID. The old ones fail without calling Shopify.
+- `ReturnService.getReturns`: use `getReturnsForOrder`. `BlogService.getArticles` with a query: use
+  the overload without it. `BusinessEntityService.getBusinessEntities(first, after)`: use
+  `getBusinessEntities(shop, token)`. `CartTransformService.createCartTransform(functionId)`: use
+  `createCartTransformByHandle`. `DataPrivacyService.dataSaleOptOut(customerId)`: use
+  `dataSaleOptOutByEmail`. `DeliveryPromiseService.upsertDeliveryPromiseProvider(title, active)`: use
+  `upsertDeliveryPromiseProviderForLocation`. `GiftCardGraphQLService.sendNotification(id, email)`:
+  use `sendNotification(id)`.
+- REST: `BillingService.activateRecurringCharge` (Shopify activates a charge on approval) and
+  `createApplicationCredit`; `FulfillmentService.createFulfillment`, `updateFulfillment`,
+  `completeFulfillment`, `openFulfillment`; `RestOrderService.createFulfillment`;
+  `LocationService.updateLocation`; `DiscountService.lookupDiscountCode`;
+  `ScriptTagService.getScriptTagCount`; the class `RestProductService`.
+- The class `RestOrderService`: use `OrderService`. It maps REST JSON to the GraphQL-shaped
+  `Order` and fills only `id`, `name`, `email`, `phone`, `confirmed`, `test` and `number`; order
+  number, prices, statuses, dates, addresses and line items stay `null`. This is not fixed.
+- `WebhookEventType.FULFILLMENT_SERVICES_CREATE`, `_UPDATE`, `_DELETE` and `DOMAINS_DELETE` are not
+  topics of 2026-10.
+
+#### Added
+- `shopify.webhook-secret` (see "Security") and the qualifier `@ShopifyObjectMapper`.
+- `shopify.api-version` accepts `"2026-10"` as well as the constant name.
+- `ShopifyOAuth.exchangeCodeForTokenAsync`, `BulkOperationService.getOperation`,
+  `ShopifyGraphQLClient.getApiVersion`.
+- 156 webhook topics of the 2026-10 `WebhookSubscriptionTopic` enum in `WebhookEventType`.
+- Replacement fields on DTOs: `Market.status`, `Market.webPresences`,
+  `MarketingActivity.marketingChannelType`, `.statusBadgeTypeV2`, `Shop.shopAddress`,
+  `ShopPlan.publicDisplayName`, `ShopifyPaymentsAccount.chargeStatementDescriptors`,
+  `Publication.catalog`, `ReturnLineItem.returnReasonDefinition`,
+  `ReturnLineItemInput.returnReasonDefinitionId`, `CustomerPaymentInstrument.paypalAccountEmail`,
+  storefront `Article.authorV2`.
+
+#### Changed
+- All GraphQL documents of the services match the 2026-10 schema. Replaced operations:
+  `productCreate`/`productUpdate` (`product:` argument), `inventoryAdjustQuantities`,
+  `orderCancel`, `fulfillmentCreate`, `fulfillmentTrackingInfoUpdate`, `metafieldsDelete`,
+  `collectionCreate`/`collectionUpdate` (`collection:` argument from 2026-07),
+  `returnCreate` (`returnInput:`), `cartTransformCreate` (`functionHandle:`),
+  `carrierServiceCreate`/`carrierServiceUpdate` (new input types), `giftCardUpdate`,
+  `giftCardSendNotificationToRecipient`, `customerAddressUpdate`/`Delete`, `customerMerge`,
+  `dataSaleOptOut`, `deliveryPromiseProviderUpsert`, `shopifyqlQuery`,
+  `allSubscriptions`, `appUsageRecordCreate` (payload `appUsageRecord`, idempotency key).
+- A throttled GraphQL request (`THROTTLED`) is sent again after the time `extensions.cost` gives;
+  an HTTP 429 after the time of `Retry-After`, for GraphQL and REST.
+- `RetryService` waits for `Retry-After` and retries `ShopifyHttpException`; `RateLimitService`
+  takes bucket size and restore rate from the GraphQL throttle status.
+- Unknown properties and unknown enum values in responses no longer fail deserialisation.
+- `HttpClientConfig` builds its HTTP connector and codecs once; the Storefront client uses the
+  shared client with its timeouts.
+- Bulk operation polling reads the operation by ID (`bulkOperation(id:)`).
+
+#### Fixed
+- **Auto-configuration is registered for Spring Boot 3**, in
+  `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`. Spring Boot 3
+  does not read the `EnableAutoConfiguration` key of `spring.factories`, so the SDK was only
+  configured in applications that scanned `com.shopify.sdk`. The SDK now starts in any application
+  that has it on the classpath, and the application then needs `shopify.api-key`,
+  `shopify.api-secret-key` and `shopify.host-name`.
+- `ShopifyGraphQLClient.storefrontQuery` sent its requests to `/api/{version}/graphql/graphql`;
+  it now sends them to `/api/{version}/graphql.json`.
+- `userErrors` of a mutation are reported as `ShopifyApiException` in the eleven services that
+  dropped them, so that the call ended with a `NullPointerException` or a parse error: billing,
+  discounts, metafields, webhook subscriptions, collections, returns, refunds, order capture,
+  subscription contracts, checkout branding and the Storefront cart.
+- In an auto-configured application the SDK read Shopify responses with Spring Boot's
+  `ObjectMapper`, which fails on an enum value it does not know. It now always reads with its own
+  mapper (see "Breaking changes").
+- REST responses: a numeric `id` is read into the `ID` type, and the lowercase `status` of a REST
+  fulfillment into `FulfillmentStatus`. Both failed the whole response before.
+
+#### Dependencies
+- Spring Boot 3.3.9 → 3.5.16, Gradle wrapper 8.10 → 9.9.3, `io.spring.dependency-management`
+  1.1.4 → 1.1.7, `com.vanniktech.maven.publish` 0.28.0 → 0.37.0.
+- Jackson 2.16.0 → 2.21.4 and `slf4j-api` 2.0.9 → 2.0.18 (both now from the Spring Boot BOM),
+  OkHttp and MockWebServer 4.12.0 → 5.5.1, `graphql-java` 21.3 → 26.2,
+  `graphql-java-extended-scalars` 21.0 → 24.1, jjwt 0.12.3 → 0.13.0, BouncyCastle 1.76 → 1.87,
+  `commons-lang3` 3.13.0 → 3.22.0, Lombok 1.18.48, JUnit 5.14.5, Mockito 5.25.0, Awaitility 4.4.0.
+- Removed: `io.leangen.graphql:spqr`, `org.yaml:snakeyaml` (both were `api` dependencies, so
+  consumers no longer get them through the SDK), `javafaker`, the explicit `jsonassert`.
+
 ### Added
 - Advanced webhook processing with event validation
 - Comprehensive monitoring and metrics integration

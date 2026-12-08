@@ -2,6 +2,7 @@ package com.shopify.sdk.service.subscription;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class SubscriptionService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     // Selling Plan Group operations
@@ -222,11 +224,17 @@ public class SubscriptionService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                JsonNode userErrors = result.path("userErrors");
+                if (userErrors.isArray() && userErrors.size() > 0) {
+                    throw new ShopifyApiException("Subscription contract mutation failed: " + userErrors);
+                }
                 if (result.has("contract") && !result.get("contract").isNull()) {
                     return objectMapper.treeToValue(result.get("contract"), SubscriptionContract.class);
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting contract from mutation response", e);
             throw new ShopifyApiException("Failed to parse contract mutation response", e);

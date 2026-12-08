@@ -3,9 +3,14 @@ shopify.api-key=your-api-key
 shopify.api-secret-key=your-api-secret-key
 shopify.host-name=your-app-host.com
 shopify.host-scheme=https
-shopify.api-version=2025-04
+shopify.api-version=2026-10
 shopify.is-embedded-app=true
 shopify.is-custom-store-app=false
+
+# Webhook deliveries are verified with shopify.api-secret-key, which Shopify signs the webhooks
+# of an app with. Set this only for webhooks created by hand in the Shopify admin, which carry
+# a secret of their own; it then replaces the API secret key for the verification.
+#shopify.webhook-secret=your-webhook-secret
 
 # For custom store apps
 #shopify.admin-api-access-token=your-admin-api-access-token

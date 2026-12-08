@@ -1,0 +1,42 @@
+{
+  "data": {
+    "giftCards": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/GiftCard/411106674",
+            "balance": { "amount": "25.00", "currencyCode": "USD" },
+            "initialValue": { "amount": "50.00", "currencyCode": "USD" },
+            "lastCharacters": "d7a2",
+            "note": "Birthday gift",
+            "expiresOn": "2027-06-30",
+            "createdAt": "2026-06-30T10:00:00Z",
+            "updatedAt": "2026-11-11T10:00:00Z",
+            "deactivatedAt": null
+          },
+          "cursor": "eyJsYXN0X2lkIjo0MTExMDY2NzR9"
+        },
+        {
+          "node": {
+            "id": "gid://shopify/GiftCard/766118925",
+            "balance": { "amount": "0.00", "currencyCode": "USD" },
+            "initialValue": { "amount": "10.00", "currencyCode": "USD" },
+            "lastCharacters": "0e0e",
+            "note": null,
+            "expiresOn": null,
+            "createdAt": "2026-01-15T10:00:00Z",
+            "updatedAt": "2026-03-01T10:00:00Z",
+            "deactivatedAt": "2026-03-01T10:00:00Z"
+          },
+          "cursor": "eyJsYXN0X2lkIjo3NjYxMTg5MjV9"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "hasPreviousPage": false,
+        "startCursor": "eyJsYXN0X2lkIjo0MTExMDY2NzR9",
+        "endCursor": "eyJsYXN0X2lkIjo3NjYxMTg5MjV9"
+      }
+    }
+  }
+}

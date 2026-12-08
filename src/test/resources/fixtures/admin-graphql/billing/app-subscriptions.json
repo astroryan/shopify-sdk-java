@@ -1,0 +1,66 @@
+{
+  "data": {
+    "currentAppInstallation": {
+      "allSubscriptions": {
+        "edges": [
+          {
+            "cursor": "eyJsYXN0X2lkIjoxMDI5MjY2OTUwfQ==",
+            "node": {
+              "id": "gid://shopify/AppSubscription/1029266950",
+              "name": "Super Duper Recurring Plan",
+              "status": "ACTIVE",
+              "test": false,
+              "trialDays": 7,
+              "returnUrl": "https://app.example.com/billing/return",
+              "createdAt": "2026-11-08T09:00:00Z",
+              "currentPeriodEnd": "2026-12-15T09:00:00Z",
+              "lineItems": [
+                {
+                  "id": "gid://shopify/AppSubscriptionLineItem/1029266950?v=1&index=0",
+                  "plan": {
+                    "pricingDetails": {
+                      "__typename": "AppRecurringPricing",
+                      "price": { "amount": "10.0", "currencyCode": "USD" },
+                      "interval": "EVERY_30_DAYS"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "cursor": "eyJsYXN0X2lkIjoxMDI5MjY2OTQ5fQ==",
+            "node": {
+              "id": "gid://shopify/AppSubscription/1029266949",
+              "name": "Usage plan",
+              "status": "CANCELLED",
+              "test": false,
+              "trialDays": 0,
+              "returnUrl": "https://app.example.com/billing/return",
+              "createdAt": "2026-06-01T09:00:00Z",
+              "currentPeriodEnd": null,
+              "lineItems": [
+                {
+                  "id": "gid://shopify/AppSubscriptionLineItem/1029266949?v=1&index=0",
+                  "plan": {
+                    "pricingDetails": {
+                      "__typename": "AppUsagePricing",
+                      "cappedAmount": { "amount": "100.0", "currencyCode": "USD" },
+                      "terms": "$1 for 100 emails"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "eyJsYXN0X2lkIjoxMDI5MjY2OTUwfQ==",
+          "endCursor": "eyJsYXN0X2lkIjoxMDI5MjY2OTQ5fQ=="
+        }
+      }
+    }
+  }
+}

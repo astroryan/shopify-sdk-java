@@ -2,6 +2,7 @@ package com.shopify.sdk.service.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyRestClient;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.order.Order;
@@ -16,13 +17,28 @@ import java.util.Map;
 
 /**
  * REST-based service for managing Shopify orders.
+ *
+ * <p><b>Known limitation:</b> the methods map the REST order to {@link Order}, which has the shape
+ * of the GraphQL object. Only the fields whose REST and GraphQL names are equal are filled:
+ * {@code id}, {@code name}, {@code email}, {@code phone}, {@code confirmed}, {@code test} and
+ * {@code number}. Every field that the REST resource writes in snake_case stays {@code null},
+ * among them the order number ({@code order_number}), all prices ({@code total_price},
+ * {@code subtotal_price}, {@code total_tax}), the statuses ({@code financial_status},
+ * {@code fulfillment_status}), the dates ({@code created_at}, {@code updated_at}), the addresses
+ * and the line items.
+ *
+ * @deprecated The REST Admin API is a legacy API and this service returns incomplete orders
+ *             (see above). Use {@link com.shopify.sdk.service.order.OrderService} (GraphQL),
+ *             which fills the whole {@link Order}.
  */
+@Deprecated
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class RestOrderService {
     
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     /**

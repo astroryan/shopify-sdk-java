@@ -10,7 +10,7 @@ A comprehensive, enterprise-grade Java Spring SDK for the Shopify Admin GraphQL 
 ## 🚀 Features
 
 ### Core Capabilities
-- **🎯 Complete API Coverage**: Full implementation of Shopify Admin GraphQL API v2025-07
+- **🎯 Complete API Coverage**: Services for the Shopify Admin GraphQL API, written against version 2026-10
 - **🔒 Type-Safe**: Fully typed models with Jackson serialization and validation
 - **⚡ Reactive Programming**: Built on Spring WebFlux for high-performance asynchronous operations
 - **🔄 Automatic Retry**: Intelligent retry mechanisms for rate limits and transient errors
@@ -94,7 +94,7 @@ For most use cases, Shopify recommends using Private App Access Tokens:
 shopify:
   # Simple token-based configuration (Recommended)
   admin-api-access-token: ${SHOPIFY_ACCESS_TOKEN}
-  api-version: "2025-07"
+  api-version: "2026-10"
   
   # Optional logging configuration
   logging:
@@ -113,7 +113,7 @@ shopify:
   api-key: ${SHOPIFY_API_KEY}
   api-secret-key: ${SHOPIFY_API_SECRET}
   host-name: ${SHOPIFY_APP_HOST}
-  api-version: "2025-07"
+  api-version: "2026-10"
   is-embedded-app: true
   
   logging:
@@ -121,6 +121,55 @@ shopify:
     http-requests: false
     timestamps: true
 ```
+
+### API Version
+
+`shopify.api-version` sets the version of every Admin GraphQL, Storefront and REST Admin request.
+It defaults to the latest stable version the SDK knows, `2026-10`, and accepts the version as
+Shopify writes it (`"2026-10"`) or the constant name of `ApiVersion` (`OCTOBER_26`).
+
+The GraphQL documents of the services are valid for the stable versions `2026-01` to `2026-10`.
+`CollectionService.createCollection` and `updateCollection` send the mutation shape that matches
+the configured version, because Shopify changed it in `2026-07`.
+
+A throttled GraphQL request (error code `THROTTLED`) and an HTTP 429 are sent again up to three
+times. The client waits until the cost bucket has refilled (`extensions.cost`) or as long as the
+`Retry-After` header says.
+
+### JSON Mapping
+
+The SDK reads and writes Shopify JSON with an `ObjectMapper` of its own: unknown properties are
+ignored, an enum value that this SDK version does not know is read as `null`, and `java.time`
+types are supported. It is a bean named `shopifyObjectMapper` that is injected only through the
+qualifier `@ShopifyObjectMapper`.
+
+Your application's `ObjectMapper` is not touched: the SDK neither uses it nor replaces it, and
+`spring.jackson.*` settings apply to your mapper only. This holds with auto-configuration and
+when you component-scan `com.shopify.sdk`. (Up to 1.2.2 the SDK published a `@Primary` mapper
+that became the mapper of the whole application.)
+
+To replace the SDK's mapper on purpose, define a bean with the same name and qualifier.
+`defaultCandidate = false` keeps it from becoming your application's mapper as well:
+
+```java
+@Bean(defaultCandidate = false)
+@ShopifyObjectMapper
+public ObjectMapper shopifyObjectMapper() {
+    ObjectMapper mapper = new JacksonConfiguration().objectMapper(); // the SDK's settings
+    mapper.registerModule(new MyModule());
+    return mapper;
+}
+```
+
+A mapper that fails on unknown properties or enum values will break on responses of a newer
+Shopify API version.
+
+### REST Services
+
+`RestOrderService` (`ShopifyApi.getRestOrders()`) and `RestProductService` are deprecated. Both map
+REST JSON to the DTOs of the GraphQL API, so `RestOrderService` fills only `id`, `name`, `email`,
+`phone`, `confirmed`, `test` and `number`; order number, prices, statuses, dates, addresses and
+line items stay `null`. Use `OrderService` and `ProductService`.
 
 ### How to Get Access Token
 
@@ -434,34 +483,44 @@ public class BulkDataService {
 ```java
 @RestController
 @RequestMapping("/webhooks")
-public class WebhookController {
-    
+public class OrderWebhookController {
+
     @Autowired
     private WebhookProcessor webhookProcessor;
-    
+
     @PostMapping("/orders/create")
-    public ResponseEntity<String> handleOrderCreate(
+    public Mono<ResponseEntity<String>> handleOrderCreate(
             @RequestBody String payload,
             @RequestHeader Map<String, String> headers) {
-        
-        try {
-            WebhookEvent event = webhookProcessor.processWebhook(payload, headers);
-            
-            if (event.getTopic() == WebhookEventType.ORDERS_CREATE) {
-                Order order = (Order) event.getData();
-                // Process new order
-                log.info("New order received: {} for customer: {}", 
-                    order.getName(), order.getCustomer().getEmail());
-            }
-            
-            return ResponseEntity.ok("Webhook processed successfully");
-        } catch (ShopifyWebhookException e) {
-            log.error("Webhook processing failed: {}", e.getMessage());
-            return ResponseEntity.badRequest().body("Webhook validation failed");
-        }
+
+        // processWebhook verifies the HMAC of the raw body first; a delivery that fails is an error
+        return webhookProcessor.processWebhook(payload, headers)
+            .map(event -> {
+                if (event.getEventType() == WebhookEventType.ORDERS_CREATE) {
+                    log.info("New order received: {}", event.getPayload().path("name").asText());
+                }
+                return ResponseEntity.ok("Webhook processed successfully");
+            })
+            .onErrorResume(ShopifyApiException.class, e ->
+                Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Webhook validation failed")));
     }
 }
 ```
+
+#### Webhook verification
+
+Every delivery is verified: `WebhookProcessor` compares the `X-Shopify-Hmac-SHA256` header with
+the HMAC-SHA256 of the raw request body, in constant time, and processes nothing that fails.
+Pass the body exactly as it arrived; a body that was parsed and written again does not match.
+
+| Configuration | Key used for the check |
+| - | - |
+| nothing but `shopify.api-secret-key` | the API secret key. Shopify signs the webhooks that an app registers through the API with the app's client secret, so this needs no setup. |
+| `shopify.webhook-secret` set | that secret only. Set it for webhooks created by hand in the Shopify admin (Settings → Notifications → Webhooks), which are signed with a secret of their own. |
+| neither | none: every delivery is rejected. |
+
+The SDK's own `WebhookController` (`shopify.webhook.enabled=true`) uses the same check. Its
+`/webhooks/shopify/test` endpoint, which processed deliveries without verification, was removed.
 
 ### OAuth Authentication Flow (Advanced - For Public Apps Only)
 
@@ -584,14 +643,9 @@ public class ShopifyTestConfig {
 @Configuration
 public class SecurityConfig {
     
-    @Value("${shopify.webhook.secret}")
-    private String webhookSecret;
-    
-    @Bean
-    public WebhookValidator webhookValidator() {
-        return new HmacWebhookValidator(webhookSecret);
-    }
-    
+    // Webhooks need no bean: they are verified with shopify.api-secret-key, or with
+    // shopify.webhook-secret when it is set (see "Webhook verification").
+
     @Bean
     public SessionStore sessionStore() {
         // Use Redis or database for production
@@ -606,7 +660,7 @@ public class SecurityConfig {
 # application-prod.yml
 shopify:
   admin-api-access-token: ${SHOPIFY_PROD_ACCESS_TOKEN}
-  api-version: "2025-07"
+  api-version: "2026-10"
   logging:
     http-requests: false
     level: WARN
@@ -614,7 +668,7 @@ shopify:
 # application-dev.yml  
 shopify:
   admin-api-access-token: ${SHOPIFY_DEV_ACCESS_TOKEN}
-  api-version: "2025-07"
+  api-version: "2026-10"
   logging:
     http-requests: true
     level: DEBUG
@@ -622,7 +676,7 @@ shopify:
 # application-test.yml
 shopify:
   admin-api-access-token: ${SHOPIFY_TEST_ACCESS_TOKEN}
-  api-version: "2025-07"
+  api-version: "2026-10"
   logging:
     http-requests: true
     level: DEBUG

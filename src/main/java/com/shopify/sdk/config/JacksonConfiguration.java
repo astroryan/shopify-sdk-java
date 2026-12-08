@@ -4,21 +4,20 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 
 /**
  * Jackson configuration for Shopify SDK.
+ *
+ * This class builds the mapper that the SDK reads and writes Shopify JSON with. It is not a
+ * Spring configuration and publishes no bean: {@link ShopifyAutoConfiguration} registers the
+ * mapper under the qualifier {@link ShopifyObjectMapper}, and the {@code ObjectMapper} of the
+ * application stays as the application configures it.
  */
-@Configuration
 public class JacksonConfiguration {
-    
-    @Bean
-    @Primary
+
     public ObjectMapper objectMapper() {
         ObjectMapper mapper = new ObjectMapper();
-        
+
         // Register Java 8 time module
         mapper.registerModule(new JavaTimeModule());
 
@@ -35,7 +34,7 @@ public class JacksonConfiguration {
         mapper.enable(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT);
         // Shopify adds enum values in new API versions; an unknown value must not fail the response
         mapper.enable(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL);
-        
+
         return mapper;
     }
 }

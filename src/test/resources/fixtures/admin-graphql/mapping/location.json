@@ -1,0 +1,22 @@
+{
+  "data": {
+    "location": {
+      "id": "gid://shopify/Location/124656943",
+      "name": "Ottawa warehouse",
+      "isActive": true,
+      "address": {
+        "address1": "150 Elgin St",
+        "address2": "8th floor",
+        "city": "Ottawa",
+        "zip": "K2P 1L4",
+        "province": "Ontario",
+        "provinceCode": "ON",
+        "country": "Canada",
+        "countryCode": "CA",
+        "phone": "+16135550100"
+      },
+      "createdAt": "2025-01-10T09:00:00Z",
+      "updatedAt": "2026-10-10T09:00:00Z"
+    }
+  }
+}

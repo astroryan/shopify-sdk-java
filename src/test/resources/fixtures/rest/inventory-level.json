@@ -1,0 +1,9 @@
+{
+  "inventory_level": {
+    "inventory_item_id": 808950810,
+    "location_id": 655441491,
+    "available": 6,
+    "updated_at": "2026-12-08T09:00:00-05:00",
+    "admin_graphql_api_id": "gid://shopify/InventoryLevel/655441491?inventory_item_id=808950810"
+  }
+}

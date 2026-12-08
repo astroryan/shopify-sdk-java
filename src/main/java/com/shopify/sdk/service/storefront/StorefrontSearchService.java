@@ -2,6 +2,7 @@ package com.shopify.sdk.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.StorefrontGraphQLClient;
 import com.shopify.sdk.model.storefront.search.PredictiveSearchResult;
 import com.shopify.sdk.model.storefront.search.SearchType;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 public class StorefrontSearchService {
 
     private final StorefrontGraphQLClient storefrontGraphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     /**

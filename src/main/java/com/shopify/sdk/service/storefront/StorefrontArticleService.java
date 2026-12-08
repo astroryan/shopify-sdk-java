@@ -2,6 +2,7 @@ package com.shopify.sdk.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.StorefrontGraphQLClient;
 import com.shopify.sdk.model.storefront.article.Article;
 import com.shopify.sdk.model.storefront.article.ArticleConnection;
@@ -28,6 +29,7 @@ import java.util.Map;
 public class StorefrontArticleService {
 
     private final StorefrontGraphQLClient storefrontGraphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String ARTICLE_FIELDS = """

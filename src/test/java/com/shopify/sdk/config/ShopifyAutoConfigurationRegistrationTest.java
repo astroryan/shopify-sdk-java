@@ -1,0 +1,175 @@
+package com.shopify.sdk.config;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.ShopifyApi;
+import com.shopify.sdk.client.ShopifyGraphQLClient;
+import com.shopify.sdk.client.StorefrontGraphQLClient;
+import com.shopify.sdk.client.graphql.GraphQLClient;
+import com.shopify.sdk.model.product.Product;
+import com.shopify.sdk.client.rest.RestClient;
+import com.shopify.sdk.client.rest.RestClientImpl;
+import com.shopify.sdk.exception.ShopifyConfigException;
+import com.shopify.sdk.model.common.ApiVersion;
+import com.shopify.sdk.service.product.ProductService;
+import com.shopify.sdk.session.InMemorySessionStore;
+import com.shopify.sdk.session.SessionStore;
+import com.shopify.sdk.webhook.WebhookController;
+import com.shopify.sdk.webhook.WebhookProcessor;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Starts an application the way a consumer of the SDK does: with Spring Boot auto-configuration
+ * and without component scanning of {@code com.shopify.sdk}. The SDK must configure itself.
+ */
+class ShopifyAutoConfigurationRegistrationTest {
+
+    private static final String[] REQUIRED_PROPERTIES = {
+        "shopify.api-key=test-api-key",
+        "shopify.api-secret-key=test-api-secret",
+        "shopify.host-name=test-app.example.com"
+    };
+
+    // @EnableAutoConfiguration does not scan for components.
+    // @TestConfiguration keeps these classes out of the component scan of TestApplication in other tests.
+    @TestConfiguration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class ConsumerApplication {
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class ConsumerApplicationWithSessionStore {
+        @Bean
+        SessionStore consumerSessionStore() {
+            return Mockito.mock(SessionStore.class);
+        }
+    }
+
+    private ConfigurableApplicationContext start(Class<?> application, String... properties) {
+        return new SpringApplicationBuilder(application)
+            .web(WebApplicationType.NONE)
+            .properties(properties)
+            .run();
+    }
+
+    @Test
+    @DisplayName("Should configure the SDK through auto-configuration, without component scanning")
+    void configuresSdkWithoutComponentScanning() {
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
+            assertThat(context.getBeanNamesForType(ShopifyAutoConfiguration.class)).hasSize(1);
+
+            ShopifyApi shopifyApi = context.getBean(ShopifyApi.class);
+            assertThat(shopifyApi.getConfig().getApiVersion()).isEqualTo(ApiVersion.LATEST);
+            assertThat(shopifyApi.getProducts()).isSameAs(context.getBean(ProductService.class));
+            assertThat(shopifyApi.getGraphQLClient()).isSameAs(context.getBean(ShopifyGraphQLClient.class));
+            assertThat(shopifyApi.getStorefrontGraphQLClient()).isSameAs(context.getBean(StorefrontGraphQLClient.class));
+            assertThat(shopifyApi.getWebhooks()).isSameAs(context.getBean(WebhookProcessor.class));
+            assertThat(context.getBean(RestClient.class)).isExactlyInstanceOf(RestClientImpl.class);
+            assertThat(context.getBean(SessionStore.class)).isExactlyInstanceOf(InMemorySessionStore.class);
+
+            // The webhook endpoint is a component found by scanning only
+            assertThat(context.getBeanNamesForType(WebhookController.class)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("Should read Shopify responses with a mapper that tolerates unknown fields and enum values")
+    void readsResponsesWithTolerantMapper() throws Exception {
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
+            // The mapper that the SDK's services are built with in this application. It is the SDK's own
+            // bean, injected by the qualifier @ShopifyObjectMapper; the application's mapper is another bean
+            // (ShopifyObjectMapperIsolationTest shows that, and that the services really read with this one).
+            ObjectMapper objectMapper = context.getBean(ShopifyObjectMapper.BEAN_NAME, ObjectMapper.class);
+            assertThat(ReflectionTestUtils.getField(context.getBean(ProductService.class), "objectMapper")).isSameAs(objectMapper);
+            assertThat(ReflectionTestUtils.getField(context.getBean(GraphQLClient.class), "objectMapper")).isSameAs(objectMapper);
+            assertThat(ReflectionTestUtils.getField(context.getBean(RestClient.class), "objectMapper")).isSameAs(objectMapper);
+
+            assertThat(objectMapper.isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)).isFalse();
+            // Shopify adds enum values in new API versions; JacksonConfiguration enables this for that reason
+            assertThat(objectMapper.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)).isTrue();
+
+            Product product = objectMapper.readValue(
+                "{\"id\":\"gid://shopify/Product/1\",\"status\":\"A_STATUS_ADDED_LATER\",\"fieldAddedLater\":true,"
+                    + "\"createdAt\":\"2026-09-12T08:15:30Z\"}", Product.class);
+            assertThat(product.getStatus()).isNull();
+            assertThat(product.getId().getValue()).isEqualTo("gid://shopify/Product/1");
+            assertThat(product.getCreatedAt()).isNotNull();
+        }
+    }
+
+    @Test
+    @DisplayName("Should verify webhooks with shopify.webhook-secret when it is set, and with the API secret key otherwise")
+    void bindsWebhookSecret() {
+        String payload = "{\"id\":1}";
+
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
+            assertThat(context.getBean(ShopifyAuthContext.class).hasWebhookSecret()).isFalse();
+            WebhookProcessor processor = context.getBean(WebhookProcessor.class);
+            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "test-api-secret"))).isTrue();
+            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "another-key"))).isFalse();
+        }
+
+        try (ConfigurableApplicationContext context = start(ConsumerApplication.class,
+                "shopify.api-key=test-api-key",
+                "shopify.api-secret-key=test-api-secret",
+                "shopify.host-name=test-app.example.com",
+                "shopify.webhook-secret=secret-of-an-admin-webhook")) {
+            assertThat(context.getBean(ShopifyAuthContext.class).getWebhookSecret()).isEqualTo("secret-of-an-admin-webhook");
+            WebhookProcessor processor = context.getBean(WebhookProcessor.class);
+            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "secret-of-an-admin-webhook"))).isTrue();
+            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "test-api-secret"))).isFalse();
+        }
+    }
+
+    private static String sign(String payload, String secret) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return Base64.getEncoder().encodeToString(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    @DisplayName("Should bind the API version and use a session store the application defines")
+    void usesPropertiesAndBeansOfTheApplication() {
+        try (ConfigurableApplicationContext context = start(ConsumerApplicationWithSessionStore.class,
+                "shopify.api-key=test-api-key",
+                "shopify.api-secret-key=test-api-secret",
+                "shopify.host-name=test-app.example.com",
+                "shopify.api-version=2026-07")) {
+            assertThat(context.getBean(ShopifyApi.class).getConfig().getApiVersion()).isEqualTo(ApiVersion.JULY_26);
+            assertThat(context.getBeansOfType(SessionStore.class)).containsOnlyKeys("consumerSessionStore");
+        }
+    }
+
+    @Test
+    @DisplayName("Should fail to start with a message that names the missing properties")
+    void failsWithoutRequiredProperties() {
+        assertThatThrownBy(() -> start(ConsumerApplication.class).close())
+            .hasRootCauseInstanceOf(ShopifyConfigException.class)
+            .rootCause()
+            .hasMessageContaining("apiSecretKey")
+            .hasMessageContaining("hostName")
+            .hasMessageContaining("apiKey");
+    }
+}

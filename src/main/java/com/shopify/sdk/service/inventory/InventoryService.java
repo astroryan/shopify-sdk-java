@@ -2,6 +2,7 @@ package com.shopify.sdk.service.inventory;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -30,6 +31,7 @@ public class InventoryService {
 
     private final ShopifyGraphQLClient graphQLClient;
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String INVENTORY_LEVELS_QUERY = """

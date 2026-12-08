@@ -2,6 +2,7 @@ package com.shopify.sdk.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.shopify.sdk.client.StorefrontGraphQLClient;
 import com.shopify.sdk.model.storefront.metaobject.Metaobject;
@@ -26,6 +27,7 @@ import java.util.Map;
 public class StorefrontMetaobjectService {
 
     private final StorefrontGraphQLClient storefrontGraphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String METAOBJECT_FIELDS = """

@@ -2,6 +2,7 @@ package com.shopify.sdk.service.publication;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class PublicationService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<Publication> getPublication(String shop, String accessToken, String publicationId) {

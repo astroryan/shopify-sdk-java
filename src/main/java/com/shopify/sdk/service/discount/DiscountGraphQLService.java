@@ -2,6 +2,7 @@ package com.shopify.sdk.service.discount;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -23,6 +24,7 @@ import java.util.Map;
 public class DiscountGraphQLService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     // Basic Code Discount operations
@@ -110,6 +112,7 @@ public class DiscountGraphQLService {
                     JsonNode data = response.getData();
                     if (data != null && data.has("discountCodeDelete")) {
                         JsonNode result = data.get("discountCodeDelete");
+                        checkUserErrors(result);
                         if (result.has("deletedCodeDiscountId")) {
                             return result.get("deletedCodeDiscountId").asText();
                         }
@@ -249,6 +252,7 @@ public class DiscountGraphQLService {
                     JsonNode data = response.getData();
                     if (data != null && data.has("discountAutomaticDelete")) {
                         JsonNode result = data.get("discountAutomaticDelete");
+                        checkUserErrors(result);
                         if (result.has("deletedAutomaticDiscountId")) {
                             return result.get("deletedAutomaticDiscountId").asText();
                         }
@@ -327,9 +331,20 @@ public class DiscountGraphQLService {
 
         return graphQLClient.query(shop, accessToken, mutation, variables)
                 .map(response -> {
+                    JsonNode data = response.getData();
+                    if (data != null && data.has("discountRedeemCodeBulkAdd")) {
+                        checkUserErrors(data.get("discountRedeemCodeBulkAdd"));
+                    }
                     // Returns bulk creation info, not the code directly
                     return new DiscountRedeemCode();
                 });
+    }
+
+    private void checkUserErrors(JsonNode result) {
+        JsonNode userErrors = result.path("userErrors");
+        if (userErrors.isArray() && userErrors.size() > 0) {
+            throw new ShopifyApiException("Discount mutation failed: " + userErrors);
+        }
     }
 
     private DiscountCodeBasic extractDiscountCodeBasicFromMutationResponse(GraphQLResponse response, String mutationName) {
@@ -337,6 +352,7 @@ public class DiscountGraphQLService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                checkUserErrors(result);
                 if (result.has("codeDiscountNode") && !result.get("codeDiscountNode").isNull()) {
                     JsonNode node = result.get("codeDiscountNode");
                     if (node.has("codeDiscount") && !node.get("codeDiscount").isNull()) {
@@ -345,6 +361,8 @@ public class DiscountGraphQLService {
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting discount code basic from mutation response", e);
             throw new ShopifyApiException("Failed to parse discount code basic mutation response", e);
@@ -356,6 +374,7 @@ public class DiscountGraphQLService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                checkUserErrors(result);
                 if (result.has("automaticDiscountNode") && !result.get("automaticDiscountNode").isNull()) {
                     JsonNode node = result.get("automaticDiscountNode");
                     if (node.has("automaticDiscount") && !node.get("automaticDiscount").isNull()) {
@@ -364,6 +383,8 @@ public class DiscountGraphQLService {
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting discount automatic basic from mutation response", e);
             throw new ShopifyApiException("Failed to parse discount automatic basic mutation response", e);

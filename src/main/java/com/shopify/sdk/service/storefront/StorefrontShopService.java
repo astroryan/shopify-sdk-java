@@ -2,6 +2,7 @@ package com.shopify.sdk.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.shopify.sdk.client.StorefrontGraphQLClient;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -27,6 +28,7 @@ import java.util.Map;
 public class StorefrontShopService {
 
     private final StorefrontGraphQLClient storefrontClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<StorefrontShop> getShop(String shop, String storefrontAccessToken) {

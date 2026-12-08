@@ -2,6 +2,7 @@ package com.shopify.sdk.service.metaobject;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -21,6 +22,7 @@ import java.util.Map;
 public class MetaobjectService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<Metaobject> getMetaobject(String shop, String accessToken, String id) {

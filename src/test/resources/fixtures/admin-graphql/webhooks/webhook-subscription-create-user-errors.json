@@ -1,0 +1,10 @@
+{
+  "data": {
+    "webhookSubscriptionCreate": {
+      "webhookSubscription": null,
+      "userErrors": [
+        { "field": ["webhookSubscription", "callbackUrl"], "message": "Address for this topic has already been taken" }
+      ]
+    }
+  }
+}

@@ -2,6 +2,7 @@ package com.shopify.sdk.service.refund;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class RefundService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<Refund> getRefund(String shop, String accessToken, String refundId) {
@@ -173,11 +175,17 @@ public class RefundService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                JsonNode userErrors = result.path("userErrors");
+                if (userErrors.isArray() && userErrors.size() > 0) {
+                    throw new ShopifyApiException("Refund mutation failed: " + userErrors);
+                }
                 if (result.has("refund") && !result.get("refund").isNull()) {
                     return objectMapper.treeToValue(result.get("refund"), Refund.class);
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting refund from mutation response", e);
             throw new ShopifyApiException("Failed to parse refund mutation response", e);

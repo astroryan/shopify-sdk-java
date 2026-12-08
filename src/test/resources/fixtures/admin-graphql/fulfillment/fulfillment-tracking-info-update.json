@@ -1,0 +1,13 @@
+{
+  "data": {
+    "fulfillmentTrackingInfoUpdate": {
+      "fulfillment": {
+        "id": "gid://shopify/Fulfillment/1069019862",
+        "trackingInfo": [
+          { "number": "9400111899223197428490", "url": "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111899223197428490", "company": "USPS" }
+        ]
+      },
+      "userErrors": []
+    }
+  }
+}

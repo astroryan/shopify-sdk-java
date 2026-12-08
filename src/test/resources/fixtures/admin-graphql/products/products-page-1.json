@@ -1,0 +1,61 @@
+{
+  "data": {
+    "products": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Product/20995642",
+            "title": "Element",
+            "handle": "element",
+            "description": "Element snowboard",
+            "createdAt": "2026-08-01T10:00:00Z",
+            "updatedAt": "2026-10-01T10:00:00Z",
+            "publishedAt": "2026-08-02T10:00:00Z",
+            "productType": "Snowboards",
+            "vendor": "Arbor",
+            "tags": ["winter"],
+            "status": "ACTIVE",
+            "totalInventory": 40,
+            "totalVariants": 1,
+            "variantsCount": { "count": 1, "precision": "EXACT" },
+            "onlineStoreUrl": "https://snowdevil.myshopify.com/products/element"
+          },
+          "cursor": "eyJsYXN0X2lkIjoyMDk5NTY0Mn0="
+        },
+        {
+          "node": {
+            "id": "gid://shopify/Product/108828309",
+            "title": "Draft",
+            "handle": "draft",
+            "description": "Draft snowboard",
+            "createdAt": "2026-09-12T08:15:30Z",
+            "updatedAt": "2026-10-20T11:02:44Z",
+            "publishedAt": null,
+            "productType": "Snowboards",
+            "vendor": "Arbor",
+            "tags": [],
+            "status": "DRAFT",
+            "totalInventory": 12,
+            "totalVariants": 3,
+            "variantsCount": { "count": 3, "precision": "EXACT" },
+            "onlineStoreUrl": null
+          },
+          "cursor": "eyJsYXN0X2lkIjoxMDg4MjgzMDl9"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": true,
+        "hasPreviousPage": false,
+        "startCursor": "eyJsYXN0X2lkIjoyMDk5NTY0Mn0=",
+        "endCursor": "eyJsYXN0X2lkIjoxMDg4MjgzMDl9"
+      }
+    }
+  },
+  "extensions": {
+    "cost": {
+      "requestedQueryCost": 8,
+      "actualQueryCost": 6,
+      "throttleStatus": { "maximumAvailable": 2000.0, "currentlyAvailable": 1994, "restoreRate": 100.0 }
+    }
+  }
+}

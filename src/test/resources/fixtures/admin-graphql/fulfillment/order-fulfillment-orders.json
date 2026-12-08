@@ -1,0 +1,71 @@
+{
+  "data": {
+    "order": {
+      "fulfillmentOrders": {
+        "edges": [
+          {
+            "node": {
+              "id": "gid://shopify/FulfillmentOrder/1046000778",
+              "status": "OPEN",
+              "requestStatus": "UNSUBMITTED",
+              "assignedLocation": {
+                "name": "Ottawa warehouse",
+                "address1": "150 Elgin St",
+                "address2": null,
+                "city": "Ottawa",
+                "province": "Ontario",
+                "zip": "K2P 1L4",
+                "countryCode": "CA",
+                "phone": null
+              },
+              "destination": {
+                "id": "gid://shopify/FulfillmentOrderDestination/1046000778",
+                "firstName": "Bob",
+                "lastName": "Bobsen",
+                "company": null,
+                "address1": "123 Amoebobacterieae St",
+                "address2": null,
+                "city": "Ottawa",
+                "province": "Ontario",
+                "zip": "K2P 0V6",
+                "countryCode": "CA",
+                "phone": null,
+                "email": "bob@example.com"
+              },
+              "createdAt": "2026-11-20T15:04:06Z",
+              "updatedAt": "2026-11-20T15:04:06Z"
+            },
+            "cursor": "eyJsYXN0X2lkIjoxMDQ2MDAwNzc4fQ=="
+          },
+          {
+            "node": {
+              "id": "gid://shopify/FulfillmentOrder/1046000779",
+              "status": "CLOSED",
+              "requestStatus": "CLOSED",
+              "assignedLocation": {
+                "name": "Third-party fulfillment",
+                "address1": null,
+                "address2": null,
+                "city": null,
+                "province": null,
+                "zip": null,
+                "countryCode": "US",
+                "phone": null
+              },
+              "destination": null,
+              "createdAt": "2026-11-20T15:04:06Z",
+              "updatedAt": "2026-11-22T11:00:00Z"
+            },
+            "cursor": "eyJsYXN0X2lkIjoxMDQ2MDAwNzc5fQ=="
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": true,
+          "startCursor": "eyJsYXN0X2lkIjoxMDQ2MDAwNzc4fQ==",
+          "endCursor": "eyJsYXN0X2lkIjoxMDQ2MDAwNzc5fQ=="
+        }
+      }
+    }
+  }
+}

@@ -24,6 +24,12 @@ public class ID {
         return new ID(idString);
     }
 
+    // REST resources carry their IDs as numbers
+    @JsonCreator
+    public static ID of(long id) {
+        return new ID(String.valueOf(id));
+    }
+
     public static ID of(String resourceType, String id) {
         return new ID(String.format("gid://shopify/%s/%s", resourceType, id));
     }

@@ -2,6 +2,7 @@ package com.shopify.sdk.service.abandonedcheckout;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -20,6 +21,7 @@ import java.util.Map;
 public class AbandonedCheckoutService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<AbandonedCheckoutConnection> getAbandonedCheckouts(String shop, String accessToken, int first, String after, String query) {

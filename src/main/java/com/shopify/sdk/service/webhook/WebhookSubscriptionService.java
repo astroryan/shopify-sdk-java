@@ -2,6 +2,7 @@ package com.shopify.sdk.service.webhook;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -23,6 +24,7 @@ import java.util.Map;
 public class WebhookSubscriptionService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<WebhookSubscription> getWebhookSubscription(String shop, String accessToken, String webhookSubscriptionId) {
@@ -147,6 +149,7 @@ public class WebhookSubscriptionService {
                     JsonNode data = response.getData();
                     if (data != null && data.has("webhookSubscriptionDelete")) {
                         JsonNode result = data.get("webhookSubscriptionDelete");
+                        checkUserErrors(result);
                         if (result.has("deletedWebhookSubscriptionId")) {
                             return result.get("deletedWebhookSubscriptionId").asText();
                         }
@@ -196,14 +199,24 @@ public class WebhookSubscriptionService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                checkUserErrors(result);
                 if (result.has("webhookSubscription") && !result.get("webhookSubscription").isNull()) {
                     return objectMapper.treeToValue(result.get("webhookSubscription"), WebhookSubscription.class);
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting webhook subscription from mutation response", e);
             throw new ShopifyApiException("Failed to parse webhook subscription mutation response", e);
+        }
+    }
+
+    private void checkUserErrors(JsonNode result) {
+        JsonNode userErrors = result.path("userErrors");
+        if (userErrors.isArray() && userErrors.size() > 0) {
+            throw new ShopifyApiException("Webhook subscription mutation failed: " + userErrors);
         }
     }
 }

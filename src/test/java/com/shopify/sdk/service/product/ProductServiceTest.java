@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
@@ -107,13 +108,15 @@ class ProductServiceTest {
             .build();
         
         GraphQLResponse mockResponse = createMockCreateProductResponse();
-        
-        when(graphQLClient.query(eq(shop), eq(accessToken), anyString(), anyMap()))
+
+        ArgumentCaptor<String> document = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
+        when(graphQLClient.query(eq(shop), eq(accessToken), document.capture(), variables.capture()))
             .thenReturn(Mono.just(mockResponse));
-        
+
         // When
         Mono<Product> result = productService.createProduct(shop, accessToken, input);
-        
+
         // Then
         StepVerifier.create(result)
             .assertNext(product -> {
@@ -123,6 +126,11 @@ class ProductServiceTest {
                 assertThat(product.getVendor()).isEqualTo("Test Vendor");
             })
             .verifyComplete();
+
+        // productCreate takes `product: ProductCreateInput`; fields that are not set are not sent
+        assertThat(document.getValue()).contains("productCreate(product: $product)", "$product: ProductCreateInput!");
+        assertThat(variables.getValue().get("product")).isEqualTo(
+            Map.of("title", "New Product", "productType", "Test Type", "vendor", "Test Vendor"));
     }
     
     @Test

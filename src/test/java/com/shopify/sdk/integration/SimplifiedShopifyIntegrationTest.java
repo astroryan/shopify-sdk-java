@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 /**
  * Simplified integration test for Shopify SDK with MockWebServer.
  */
-@Tag("integration-disabled")
+@Tag("integration")
 @DisplayName("Simplified Shopify Integration Tests")
 public class SimplifiedShopifyIntegrationTest {
     
@@ -57,7 +57,7 @@ public class SimplifiedShopifyIntegrationTest {
             .scopes(java.util.List.of("read_products", "write_products"))
             .hostName("test-shop.myshopify.com")
             .hostScheme("https")
-            .apiVersion(ApiVersion.JANUARY_24)
+            .apiVersion(ApiVersion.OCTOBER_26)
             .isEmbeddedApp(false)
             .adminApiAccessToken("test-access-token")
             .build();
@@ -82,7 +82,7 @@ public class SimplifiedShopifyIntegrationTest {
             .apiSecretKey("test-api-secret")
             .scopes(java.util.List.of("read_products"))
             .hostName("test-shop.myshopify.com")
-            .apiVersion(ApiVersion.JANUARY_24)
+            .apiVersion(ApiVersion.OCTOBER_26)
             .build();
         
         ShopifyGraphQLClient client = new ShopifyGraphQLClient(mockGraphQLClient, authContext);

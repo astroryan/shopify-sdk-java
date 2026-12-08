@@ -34,8 +34,8 @@ public class MockWebServerTest {
     
     @BeforeEach
     void init() {
-        String baseUrl = String.format("http://%s:%s", 
-            mockWebServer.getHostName(), mockWebServer.getPort());
+        // The IP address: resolving the host name of the mock server took 30 seconds on macOS
+        String baseUrl = String.format("http://127.0.0.1:%s", mockWebServer.getPort());
         webClient = WebClient.builder()
             .baseUrl(baseUrl)
             .build();

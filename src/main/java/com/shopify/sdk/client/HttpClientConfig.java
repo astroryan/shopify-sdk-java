@@ -8,6 +8,7 @@ import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
 import reactor.netty.resources.ConnectionProvider;
@@ -30,9 +31,10 @@ public class HttpClientConfig {
     private final WebClient defaultWebClient;
     private String defaultUserAgent;
     private final ConnectionProvider connectionProvider;
-    // One connector for every WebClient: the pool key includes the HttpClient configuration,
-    // so a client built per call would open a new connection pool per call.
+    // Built once and shared by every WebClient: building the codecs for each client is what
+    // made a WebClient per request expensive
     private final ReactorClientHttpConnector connector;
+    private final ExchangeStrategies exchangeStrategies;
 
     public HttpClientConfig() {
         this.connectionProvider = ConnectionProvider.builder("shopify-http-pool")
@@ -57,12 +59,15 @@ public class HttpClientConfig {
             .followRedirect(true); // Follow redirects
 
         this.connector = new ReactorClientHttpConnector(httpClient);
+        this.exchangeStrategies = ExchangeStrategies.builder()
+            .codecs(configurer -> configurer
+                .defaultCodecs()
+                .maxInMemorySize(5 * 1024 * 1024)) // 5MB max response size
+            .build();
         this.defaultWebClient = WebClient.builder()
             .clientConnector(connector)
             .defaultHeader("User-Agent", getUserAgent())
-            .codecs(configurer -> configurer
-                .defaultCodecs()
-                .maxInMemorySize(5 * 1024 * 1024))
+            .exchangeStrategies(exchangeStrategies)
             .build();
     }
     
@@ -88,10 +93,8 @@ public class HttpClientConfig {
             .clientConnector(connector)
             .defaultHeader("User-Agent", buildUserAgent(context))
             .defaultHeader(ShopifyHeader.API_VERSION.getHeaderName(), context.getApiVersion().getVersion())
-            .codecs(configurer -> configurer
-                .defaultCodecs()
-                .maxInMemorySize(5 * 1024 * 1024)); // 5MB max response size
-        
+            .exchangeStrategies(exchangeStrategies);
+
         if (baseUrl != null) {
             builder.baseUrl(baseUrl);
         }
@@ -142,7 +145,7 @@ public class HttpClientConfig {
     
     private String buildStorefrontApiUrl(String shop, String apiVersion) {
         String protocol = isTestEnvironment() ? "http" : "https";
-        return String.format("%s://%s/api/%s/graphql", protocol, shop, apiVersion);
+        return String.format("%s://%s/api/%s", protocol, shop, apiVersion);
     }
     
     private boolean isTestEnvironment() {

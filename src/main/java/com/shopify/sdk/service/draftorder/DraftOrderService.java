@@ -1,6 +1,7 @@
 package com.shopify.sdk.service.draftorder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyRestClient;
 import com.shopify.sdk.model.draftorder.DraftOrder;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.Map;
 public class DraftOrderService {
     
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     public Mono<List<DraftOrder>> getDraftOrders(String shop, String accessToken, String status, Integer limit) {

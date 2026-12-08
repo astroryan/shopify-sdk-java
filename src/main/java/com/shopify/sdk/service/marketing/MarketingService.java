@@ -2,6 +2,7 @@ package com.shopify.sdk.service.marketing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.model.marketing.MarketingActivity;
 import com.shopify.sdk.model.marketing.MarketingActivityConnection;
@@ -26,6 +27,7 @@ import java.util.Map;
 public class MarketingService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String MARKETING_ACTIVITY_FIELDS = """

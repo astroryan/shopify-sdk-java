@@ -111,7 +111,9 @@ public class ShopifyAuthContext {
     private final boolean isTesting = false;
     
     /**
-     * The webhook secret key for verifying webhook signatures.
+     * The secret that webhook deliveries are signed with, when it is not the API secret key:
+     * webhooks created by hand in the Shopify admin carry a secret of their own.
+     * When empty, deliveries are verified with {@link #apiSecretKey}.
      */
     private final String webhookSecret;
     
@@ -140,11 +142,27 @@ public class ShopifyAuthContext {
     }
     
     /**
-     * Checks if webhook verification is enabled.
+     * Checks if a dedicated webhook secret is configured.
      *
      * @return true if webhook secret is configured
      */
     public boolean hasWebhookSecret() {
         return webhookSecret != null && !webhookSecret.trim().isEmpty();
+    }
+
+    /**
+     * Gets the secret to verify the HMAC of webhook deliveries with: the webhook secret when
+     * one is configured, otherwise the API secret key, which Shopify signs an app's webhooks with.
+     *
+     * @return the secret, or null when neither is configured; a delivery is then rejected
+     */
+    public String getWebhookVerificationSecret() {
+        if (hasWebhookSecret()) {
+            return webhookSecret;
+        }
+        if (apiSecretKey != null && !apiSecretKey.trim().isEmpty()) {
+            return apiSecretKey;
+        }
+        return null;
     }
 }

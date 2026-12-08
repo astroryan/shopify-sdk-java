@@ -49,7 +49,7 @@ public class ShopifyTestConfiguration {
             .apiSecretKey("test-api-secret")
             .scopes(List.of("read_products", "write_products", "read_orders", "write_orders"))
             .hostName("test-app.example.com")
-            .apiVersion(ApiVersion.JANUARY_24)
+            .apiVersion(ApiVersion.OCTOBER_26)
             .isEmbeddedApp(true)
             .build();
     }

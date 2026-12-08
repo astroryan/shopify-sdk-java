@@ -165,6 +165,43 @@ class RateLimitServiceTest {
     }
     
     @Test
+    @DisplayName("Should take bucket size and restore rate from the GraphQL throttle status")
+    void testThrottleStatusSetsCapacityAndRestoreRate() {
+        // Given - a shop whose bucket is larger than the configured 1000 points
+        Map<String, Object> extensions = Map.of(
+            "cost", Map.of(
+                "requestedQueryCost", 101,
+                "actualQueryCost", 46,
+                "throttleStatus", Map.of(
+                    "maximumAvailable", 2000.0,
+                    "currentlyAvailable", 1954,
+                    "restoreRate", 100.0
+                )
+            )
+        );
+
+        // When
+        rateLimitService.updateGraphQLLimitsFromResponse(extensions);
+
+        // Then
+        RateLimiter.RateLimiterState state = rateLimitService.getStatus().getGraphQLState();
+        assertThat(state.getCapacity()).isEqualTo(2000);
+        assertThat(state.getRefillRate()).isEqualTo(100);
+        assertThat(state.getAvailableTokens()).isBetween(1954, 2000);
+        assertThat(rateLimitService.canMakeGraphQLRequest(1500)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Should read the REST call limit header whatever its case")
+    void testRestCallLimitHeaderIsCaseInsensitive() {
+        // When - HTTP/2 delivers header names in lower case
+        rateLimitService.updateRestLimitsFromHeaders(Map.of("x-shopify-shop-api-call-limit", "39/40"));
+
+        // Then - one request is left
+        assertThat(rateLimitService.getStatus().getRestState().getAvailableTokens()).isBetween(1, 2);
+    }
+
+    @Test
     @DisplayName("Should handle null extensions in GraphQL response")
     void testHandleNullExtensions() {
         // When

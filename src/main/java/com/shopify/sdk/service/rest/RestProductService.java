@@ -2,6 +2,7 @@ package com.shopify.sdk.service.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyRestClient;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.product.Product;
@@ -28,6 +29,7 @@ import java.util.Map;
 public class RestProductService {
     
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     /**

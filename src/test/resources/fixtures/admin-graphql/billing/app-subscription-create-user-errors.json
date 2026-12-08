@@ -1,0 +1,14 @@
+{
+  "data": {
+    "appSubscriptionCreate": {
+      "appSubscription": null,
+      "confirmationUrl": null,
+      "userErrors": [
+        {
+          "field": ["returnUrl"],
+          "message": "Return url is invalid"
+        }
+      ]
+    }
+  }
+}

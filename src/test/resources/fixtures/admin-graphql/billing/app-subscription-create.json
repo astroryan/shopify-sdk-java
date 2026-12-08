@@ -1,0 +1,38 @@
+{
+  "data": {
+    "appSubscriptionCreate": {
+      "appSubscription": {
+        "id": "gid://shopify/AppSubscription/1029266950",
+        "name": "Super Duper Recurring Plan",
+        "status": "PENDING",
+        "test": true,
+        "trialDays": 7,
+        "returnUrl": "https://app.example.com/billing/return",
+        "createdAt": "2026-12-08T09:00:00Z",
+        "lineItems": [
+          {
+            "id": "gid://shopify/AppSubscriptionLineItem/1029266950?v=1&index=0",
+            "plan": {
+              "pricingDetails": {
+                "__typename": "AppRecurringPricing",
+                "price": { "amount": "10.0", "currencyCode": "USD" }
+              }
+            }
+          },
+          {
+            "id": "gid://shopify/AppSubscriptionLineItem/1029266950?v=1&index=1",
+            "plan": {
+              "pricingDetails": {
+                "__typename": "AppUsagePricing",
+                "cappedAmount": { "amount": "20.0", "currencyCode": "USD" },
+                "terms": "$1 for 100 emails"
+              }
+            }
+          }
+        ]
+      },
+      "confirmationUrl": "https://snowdevil.myshopify.com/admin/charges/193172482/1029266950/RecurringApplicationCharge/confirm_recurring_application_charge?signature=example",
+      "userErrors": []
+    }
+  }
+}

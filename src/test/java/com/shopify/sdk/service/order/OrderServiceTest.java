@@ -10,8 +10,9 @@ import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.model.order.Order;
 import com.shopify.sdk.model.order.OrderCancelReason;
 import com.shopify.sdk.model.order.OrderConnection;
-import com.shopify.sdk.model.order.OrderFinancialStatus;
-import com.shopify.sdk.model.order.OrderFulfillmentStatus;
+import com.shopify.sdk.exception.ShopifyGraphQLException;
+import com.shopify.sdk.model.order.OrderDisplayFinancialStatus;
+import com.shopify.sdk.model.order.OrderDisplayFulfillmentStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +24,7 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
@@ -67,6 +69,8 @@ class OrderServiceTest {
                 assertThat(orders.getOrderEdges()).hasSize(2);
                 assertThat(orders.getOrderEdges().get(0).getNode().getName()).isEqualTo("#1001");
                 assertThat(orders.getOrderEdges().get(0).getNode().getTotalPrice()).isNotNull();
+                assertThat(orders.getOrderEdges().get(0).getNode().getDisplayFinancialStatus())
+                    .isEqualTo(OrderDisplayFinancialStatus.PAID);
                 assertThat(orders.getOrderEdges().get(1).getNode().getName()).isEqualTo("#1002");
             })
             .verifyComplete();
@@ -94,8 +98,10 @@ class OrderServiceTest {
                 assertThat(order).isNotNull();
                 assertThat(order.getId().getValue()).isEqualTo("gid://shopify/Order/1001");
                 assertThat(order.getName()).isEqualTo("#1001");
-                assertThat(order.getFinancialStatus()).isEqualTo(OrderFinancialStatus.PAID);
-                assertThat(order.getFulfillmentStatus()).isEqualTo(OrderFulfillmentStatus.UNFULFILLED);
+                assertThat(order.getNumber()).isEqualTo(1001);
+                assertThat(order.getDisplayFinancialStatus()).isEqualTo(OrderDisplayFinancialStatus.PAID);
+                assertThat(order.getDisplayFulfillmentStatus()).isEqualTo(OrderDisplayFulfillmentStatus.UNFULFILLED);
+                assertThat(order.getTotalPriceSet().getShopMoney().getAmount()).isEqualTo("100.00");
                 assertThat(order.getEmail()).isEqualTo("customer@example.com");
             })
             .verifyComplete();
@@ -176,21 +182,21 @@ class OrderServiceTest {
         String shop = "test-shop.myshopify.com";
         String accessToken = "test-token";
         
-        GraphQLResponse errorResponse = new GraphQLResponse();
-        GraphQLResponse.GraphQLError error = new GraphQLResponse.GraphQLError();
-        error.setMessage("Order not found");
-        error.setExtensions(Map.of("code", "ORDER_NOT_FOUND"));
-        errorResponse.setErrors(java.util.Collections.singletonList(error));
-        
+        // The GraphQL client reports top-level errors as ShopifyGraphQLException
+        ShopifyGraphQLException.GraphQLError error = new ShopifyGraphQLException.GraphQLError(
+            "Invalid global id 'invalid-id'", null, List.of("order"), "{code=argumentLiteralsIncompatible}");
+
         when(graphQLClient.query(eq(shop), eq(accessToken), anyString(), anyMap()))
-            .thenReturn(Mono.just(errorResponse));
-        
+            .thenReturn(Mono.error(new ShopifyGraphQLException(error.getMessage(), List.of(error))));
+
         // When
         Mono<Order> result = orderService.getOrder(shop, accessToken, "invalid-id");
-        
-        // Then
+
+        // Then: the service passes the client's error on
         StepVerifier.create(result)
-            .expectError(RuntimeException.class)
+            .expectErrorSatisfies(throwable -> assertThat(throwable)
+                .isInstanceOf(ShopifyGraphQLException.class)
+                .hasMessageContaining("Invalid global id"))
             .verify();
     }
     
@@ -208,7 +214,10 @@ class OrderServiceTest {
         node1.put("id", "gid://shopify/Order/1001");
         node1.put("name", "#1001");
         node1.put("email", "customer1@example.com");
-        
+        node1.put("number", 1001);
+        node1.put("displayFinancialStatus", "PAID");
+        node1.put("displayFulfillmentStatus", "FULFILLED");
+
         node1.put("totalPrice", "100.00");
         
         // Order 2
@@ -236,11 +245,16 @@ class OrderServiceTest {
         order.put("id", "gid://shopify/Order/1001");
         order.put("name", "#1001");
         order.put("email", "customer@example.com");
-        order.put("financialStatus", "PAID");
-        order.put("fulfillmentStatus", "UNFULFILLED");
-        order.put("createdAt", "2024-01-01T00:00:00Z");
-        
+        order.put("number", 1001);
+        order.put("displayFinancialStatus", "PAID");
+        order.put("displayFulfillmentStatus", "UNFULFILLED");
+        order.put("createdAt", "2026-10-01T00:00:00Z");
+
+        // The deprecated scalar is still selected next to the money bag
         order.put("totalPrice", "100.00");
+        ObjectNode totalPriceSet = order.putObject("totalPriceSet");
+        totalPriceSet.putObject("shopMoney").put("amount", "100.00").put("currencyCode", "USD");
+        totalPriceSet.putObject("presentmentMoney").put("amount", "100.00").put("currencyCode", "USD");
         
         GraphQLResponse response = new GraphQLResponse();
         response.setData(data);
@@ -268,7 +282,7 @@ class OrderServiceTest {
         ObjectNode data = objectMapper.createObjectNode();
         ObjectNode order = data.putObject("order");
         order.put("id", "gid://shopify/Order/1001");
-        order.put("cancelledAt", "2024-01-15T00:00:00Z");
+        order.put("cancelledAt", "2026-10-15T00:00:00Z");
         order.put("cancelReason", "CUSTOMER");
         order.put("displayFinancialStatus", "REFUNDED");
 

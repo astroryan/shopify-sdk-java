@@ -1,0 +1,12 @@
+{
+  "data": {
+    "collectionAddProducts": {
+      "collection": {
+        "id": "gid://shopify/Collection/1063001322",
+        "title": "Winter picks",
+        "productsCount": { "count": 2, "precision": "EXACT" }
+      },
+      "userErrors": []
+    }
+  }
+}

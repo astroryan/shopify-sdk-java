@@ -1,6 +1,7 @@
 package com.shopify.sdk.service.scripttag;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyRestClient;
 import com.shopify.sdk.model.scripttag.ScriptTag;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ import java.util.Map;
 public class ScriptTagService {
     
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     /**

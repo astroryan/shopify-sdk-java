@@ -1,0 +1,22 @@
+{
+  "data": {
+    "customerAddressUpdate": {
+      "address": {
+        "id": "gid://shopify/MailingAddress/544365967?model_name=CustomerAddress",
+        "address1": "1 Rideau St",
+        "address2": "Suite 200",
+        "city": "Ottawa",
+        "company": null,
+        "country": "Canada",
+        "countryCode": "CA",
+        "firstName": "Bob",
+        "lastName": "Bobsen",
+        "phone": "+13125551212",
+        "province": "Ontario",
+        "provinceCode": "ON",
+        "zip": "K1N 8S7"
+      },
+      "userErrors": []
+    }
+  }
+}

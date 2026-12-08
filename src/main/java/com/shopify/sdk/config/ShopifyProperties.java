@@ -24,7 +24,14 @@ public class ShopifyProperties {
      * The API secret key for your app (Client Secret).
      */
     private String apiSecretKey;
-    
+
+    /**
+     * The secret to verify webhook deliveries with. Leave it empty for webhooks that the app
+     * registers through the API: Shopify signs those with the API secret key, which is then used.
+     * Set it for webhooks created by hand in the Shopify admin, which carry a secret of their own.
+     */
+    private String webhookSecret;
+
     /**
      * The scopes your app needs to access the API.
      */

@@ -2,6 +2,7 @@ package com.shopify.sdk.service.giftcard;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
@@ -21,6 +22,7 @@ import java.util.Map;
 public class GiftCardGraphQLService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String GIFT_CARD_FIELDS = "id balance { amount currencyCode } initialValue { amount currencyCode } lastCharacters note templateSuffix expiresOn createdAt updatedAt deactivatedAt customer { id }";

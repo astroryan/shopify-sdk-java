@@ -1,0 +1,12 @@
+{
+  "data": {
+    "order": {
+      "id": "gid://shopify/Order/148977776",
+      "cancelReason": "STAFF",
+      "cancelledAt": "2026-12-08T09:10:00Z",
+      "displayFinancialStatus": "REFUNDED",
+      "displayFulfillmentStatus": "UNFULFILLED",
+      "updatedAt": "2026-12-08T09:10:00Z"
+    }
+  }
+}

@@ -2,6 +2,7 @@ package com.shopify.sdk.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopify.sdk.ShopifyApi;
+import com.shopify.sdk.model.common.ApiVersion;
 import com.shopify.sdk.client.HttpClientConfig;
 import com.shopify.sdk.client.HttpClientService;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
@@ -93,10 +94,13 @@ import com.shopify.sdk.webhook.WebhookHandler;
 import com.shopify.sdk.webhook.DefaultWebhookHandler;
 import com.shopify.sdk.webhook.BillingWebhookHandler;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.ConfigurationPropertiesBinding;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.util.List;
@@ -105,17 +109,48 @@ import java.util.List;
  * Auto-configuration for Shopify SDK.
  */
 @Configuration
+// After Spring Boot's Jackson auto-configuration, so that the application's ObjectMapper is defined first
+@AutoConfigureAfter(name = "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration")
 @EnableConfigurationProperties(ShopifyProperties.class)
 @EnableScheduling
 public class ShopifyAutoConfiguration {
-    
-    @Bean
-    @ConditionalOnMissingBean
+
+    /**
+     * The mapper the SDK reads and writes Shopify JSON with. It is injected only where
+     * {@link ShopifyObjectMapper} asks for it (it is not a default autowire candidate), so the
+     * application's own {@code ObjectMapper} is neither used nor replaced. An application
+     * replaces it by defining a bean with this name and qualifier.
+     */
+    @Bean(defaultCandidate = false)
+    @ShopifyObjectMapper
+    @ConditionalOnMissingBean(name = ShopifyObjectMapper.BEAN_NAME)
     public ObjectMapper shopifyObjectMapper() {
-        // The same mapper as JacksonConfiguration: services must behave alike with either bean
         return new JacksonConfiguration().objectMapper();
     }
     
+    /**
+     * Lets {@code shopify.api-version} be written as Shopify writes versions ("2026-10").
+     * Without it only the constant names of {@link ApiVersion} bind.
+     */
+    @Bean
+    @ConfigurationPropertiesBinding
+    public static Converter<String, ApiVersion> shopifyApiVersionConverter() {
+        return new ApiVersionConverter();
+    }
+
+    static class ApiVersionConverter implements Converter<String, ApiVersion> {
+        @Override
+        public ApiVersion convert(String source) {
+            String value = source.trim();
+            for (ApiVersion apiVersion : ApiVersion.values()) {
+                if (apiVersion.getVersion().equals(value)) {
+                    return apiVersion;
+                }
+            }
+            return ApiVersion.valueOf(value.toUpperCase().replace('-', '_'));
+        }
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public ShopifyConfigFactory shopifyConfigFactory() {
@@ -142,7 +177,7 @@ public class ShopifyAutoConfiguration {
     
     @Bean
     @ConditionalOnMissingBean
-    public GraphQLClient graphQLClient(HttpClientConfig httpClientConfig, ObjectMapper objectMapper) {
+    public GraphQLClient graphQLClient(HttpClientConfig httpClientConfig, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new GraphQLClient(httpClientConfig, objectMapper);
     }
     
@@ -154,7 +189,7 @@ public class ShopifyAutoConfiguration {
     
     @Bean
     @ConditionalOnMissingBean
-    public RestClient restClient(HttpClientConfig httpClientConfig, ObjectMapper objectMapper, ShopifyAuthContext context) {
+    public RestClient restClient(HttpClientConfig httpClientConfig, @ShopifyObjectMapper ObjectMapper objectMapper, ShopifyAuthContext context) {
         return new RestClientImpl(httpClientConfig, objectMapper, context);
     }
     
@@ -166,25 +201,25 @@ public class ShopifyAutoConfiguration {
     
     @Bean
     @ConditionalOnMissingBean
-    public ProductService productService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public ProductService productService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ProductService(shopifyGraphQLClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
-    public OrderService orderService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public OrderService orderService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new OrderService(shopifyGraphQLClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
-    public RestProductService restProductService(ShopifyRestClient shopifyRestClient, ObjectMapper objectMapper) {
+    public RestProductService restProductService(ShopifyRestClient shopifyRestClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new RestProductService(shopifyRestClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
-    public RestOrderService restOrderService(ShopifyRestClient shopifyRestClient, ObjectMapper objectMapper) {
+    public RestOrderService restOrderService(ShopifyRestClient shopifyRestClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new RestOrderService(shopifyRestClient, objectMapper);
     }
     
@@ -196,7 +231,7 @@ public class ShopifyAutoConfiguration {
     
     @Bean
     @ConditionalOnMissingBean
-    public ShopifyOAuth shopifyOAuth(ShopifyAuthContext context, HttpClientService httpClientService, ObjectMapper objectMapper) {
+    public ShopifyOAuth shopifyOAuth(ShopifyAuthContext context, HttpClientService httpClientService, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ShopifyOAuth(context, httpClientService, objectMapper);
     }
     
@@ -216,7 +251,7 @@ public class ShopifyAutoConfiguration {
     @ConditionalOnMissingBean
     public WebhookProcessor webhookProcessor(ShopifyAuthContext context, 
                                            ShopifyOAuth shopifyOAuth, 
-                                           ObjectMapper objectMapper, 
+                                           @ShopifyObjectMapper ObjectMapper objectMapper, 
                                            List<WebhookHandler> webhookHandlers) {
         return new WebhookProcessor(context, shopifyOAuth, objectMapper, webhookHandlers);
     }
@@ -225,7 +260,7 @@ public class ShopifyAutoConfiguration {
     @ConditionalOnMissingBean
     public BillingService billingService(ShopifyGraphQLClient shopifyGraphQLClient, 
                                        ShopifyRestClient shopifyRestClient, 
-                                       ObjectMapper objectMapper) {
+                                       @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new BillingService(shopifyGraphQLClient, shopifyRestClient, objectMapper);
     }
     
@@ -233,14 +268,14 @@ public class ShopifyAutoConfiguration {
     @ConditionalOnMissingBean
     public InventoryService inventoryService(ShopifyGraphQLClient shopifyGraphQLClient, 
                                            ShopifyRestClient shopifyRestClient, 
-                                           ObjectMapper objectMapper) {
+                                           @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new InventoryService(shopifyGraphQLClient, shopifyRestClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
     public FulfillmentService fulfillmentService(ShopifyRestClient shopifyRestClient, 
-                                                ObjectMapper objectMapper) {
+                                                @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new FulfillmentService(shopifyRestClient, objectMapper);
     }
     
@@ -248,49 +283,49 @@ public class ShopifyAutoConfiguration {
     @ConditionalOnMissingBean
     public MetafieldService metafieldService(ShopifyGraphQLClient shopifyGraphQLClient, 
                                            ShopifyRestClient shopifyRestClient, 
-                                           ObjectMapper objectMapper) {
+                                           @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new MetafieldService(shopifyGraphQLClient, shopifyRestClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
     public LocationService locationService(ShopifyRestClient shopifyRestClient, 
-                                         ObjectMapper objectMapper) {
+                                         @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new LocationService(shopifyRestClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
     public DiscountService discountService(ShopifyRestClient shopifyRestClient,
-                                         ObjectMapper objectMapper) {
+                                         @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new DiscountService(shopifyRestClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public DiscountGraphQLService discountGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                        ObjectMapper objectMapper) {
+                                                        @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new DiscountGraphQLService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public GiftCardService giftCardService(ShopifyRestClient shopifyRestClient, 
-                                         ObjectMapper objectMapper) {
+                                         @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new GiftCardService(shopifyRestClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
     public DraftOrderService draftOrderService(ShopifyRestClient shopifyRestClient, 
-                                              ObjectMapper objectMapper) {
+                                              @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new DraftOrderService(shopifyRestClient, objectMapper);
     }
     
     @Bean
     @ConditionalOnMissingBean
     public BulkOperationService bulkOperationService(ShopifyGraphQLClient shopifyGraphQLClient, 
-                                                   ObjectMapper objectMapper) {
+                                                   @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new BulkOperationService(shopifyGraphQLClient, objectMapper);
     }
     
@@ -303,7 +338,7 @@ public class ShopifyAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public FileUploadService fileUploadService(ShopifyGraphQLClient shopifyGraphQLClient, 
-                                             ObjectMapper objectMapper,
+                                             @ShopifyObjectMapper ObjectMapper objectMapper,
                                              WebClient fileUploadWebClient) {
         return new FileUploadService(shopifyGraphQLClient, objectMapper, fileUploadWebClient);
     }
@@ -317,264 +352,264 @@ public class ShopifyAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public ScriptTagService scriptTagService(ShopifyRestClient shopifyRestClient,
-                                           ObjectMapper objectMapper) {
+                                           @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ScriptTagService(shopifyRestClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public CustomerService customerService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                          ObjectMapper objectMapper) {
+                                          @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new CustomerService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public PageService pageService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                  ObjectMapper objectMapper) {
+                                  @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new PageService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public BlogService blogService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                  ObjectMapper objectMapper) {
+                                  @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new BlogService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ThemeService themeService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                    ObjectMapper objectMapper) {
+                                    @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ThemeService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public NavigationService navigationService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                              ObjectMapper objectMapper) {
+                                              @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new NavigationService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ShippingService shippingService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                          ObjectMapper objectMapper) {
+                                          @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ShippingService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public CompanyService companyService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                        ObjectMapper objectMapper) {
+                                        @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new CompanyService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public MarketService marketService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                      ObjectMapper objectMapper) {
+                                      @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new MarketService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ShopService shopService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                  ObjectMapper objectMapper) {
+                                  @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ShopService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public AppService appService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                ObjectMapper objectMapper) {
+                                @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new AppService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public WebhookSubscriptionService webhookSubscriptionService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                                ObjectMapper objectMapper) {
+                                                                @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new WebhookSubscriptionService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public PaymentService paymentService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                        ObjectMapper objectMapper) {
+                                        @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new PaymentService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public CollectionService collectionService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                              ObjectMapper objectMapper) {
+                                              @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new CollectionService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public RefundService refundService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                      ObjectMapper objectMapper) {
+                                      @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new RefundService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ReturnService returnService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                      ObjectMapper objectMapper) {
+                                      @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ReturnService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public TransactionService transactionService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                ObjectMapper objectMapper) {
+                                                @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new TransactionService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public SubscriptionService subscriptionService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                  ObjectMapper objectMapper) {
+                                                  @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new SubscriptionService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public PublicationService publicationService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                ObjectMapper objectMapper) {
+                                                @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new PublicationService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public TranslationService translationService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                ObjectMapper objectMapper) {
+                                                @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new TranslationService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public PriceListService priceListService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                            ObjectMapper objectMapper) {
+                                            @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new PriceListService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public AnalyticsService analyticsService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                            ObjectMapper objectMapper) {
+                                            @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new AnalyticsService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public MarketingService marketingService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                            ObjectMapper objectMapper) {
+                                            @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new MarketingService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public CheckoutBrandingService checkoutBrandingService(ShopifyGraphQLClient shopifyGraphQLClient,
-                                                           ObjectMapper objectMapper) {
+                                                           @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new CheckoutBrandingService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public MetaobjectService metaobjectService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public MetaobjectService metaobjectService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new MetaobjectService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public AbandonedCheckoutService abandonedCheckoutService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public AbandonedCheckoutService abandonedCheckoutService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new AbandonedCheckoutService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public FulfillmentGraphQLService fulfillmentGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public FulfillmentGraphQLService fulfillmentGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new FulfillmentGraphQLService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public LocationGraphQLService locationGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public LocationGraphQLService locationGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new LocationGraphQLService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public GiftCardGraphQLService giftCardGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public GiftCardGraphQLService giftCardGraphQLService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new GiftCardGraphQLService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public StoreCreditService storeCreditService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public StoreCreditService storeCreditService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StoreCreditService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public CatalogService catalogService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public CatalogService catalogService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new CatalogService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public StaffMemberService staffMemberService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public StaffMemberService staffMemberService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StaffMemberService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public TaxonomyService taxonomyService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public TaxonomyService taxonomyService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new TaxonomyService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public DeliveryPromiseService deliveryPromiseService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public DeliveryPromiseService deliveryPromiseService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new DeliveryPromiseService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public BusinessEntityService businessEntityService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public BusinessEntityService businessEntityService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new BusinessEntityService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public StorefrontAccessTokenService storefrontAccessTokenService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public StorefrontAccessTokenService storefrontAccessTokenService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontAccessTokenService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public CartTransformService cartTransformService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public CartTransformService cartTransformService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new CartTransformService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public MobilePlatformAppService mobilePlatformAppService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public MobilePlatformAppService mobilePlatformAppService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new MobilePlatformAppService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ValidationService validationService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public ValidationService validationService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new ValidationService(shopifyGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public SavedSearchService savedSearchService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public SavedSearchService savedSearchService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new SavedSearchService(shopifyGraphQLClient, objectMapper);
     }
 
@@ -592,7 +627,7 @@ public class ShopifyAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public OrderEditService orderEditService(ShopifyGraphQLClient shopifyGraphQLClient, ObjectMapper objectMapper) {
+    public OrderEditService orderEditService(ShopifyGraphQLClient shopifyGraphQLClient, @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new OrderEditService(shopifyGraphQLClient, objectMapper);
     }
 
@@ -613,56 +648,56 @@ public class ShopifyAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public StorefrontCartService storefrontCartService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                      ObjectMapper objectMapper) {
+                                                      @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontCartService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontCustomerService storefrontCustomerService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                               ObjectMapper objectMapper) {
+                                                               @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontCustomerService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontProductService storefrontProductService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                            ObjectMapper objectMapper) {
+                                                            @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontProductService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontCollectionService storefrontCollectionService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                                  ObjectMapper objectMapper) {
+                                                                  @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontCollectionService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontShopService storefrontShopService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                      ObjectMapper objectMapper) {
+                                                      @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontShopService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontSearchService storefrontSearchService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                          ObjectMapper objectMapper) {
+                                                          @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontSearchService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontArticleService storefrontArticleService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                            ObjectMapper objectMapper) {
+                                                            @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontArticleService(storefrontGraphQLClient, objectMapper);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public StorefrontMetaobjectService storefrontMetaobjectService(StorefrontGraphQLClient storefrontGraphQLClient,
-                                                                   ObjectMapper objectMapper) {
+                                                                   @ShopifyObjectMapper ObjectMapper objectMapper) {
         return new StorefrontMetaobjectService(storefrontGraphQLClient, objectMapper);
     }
 

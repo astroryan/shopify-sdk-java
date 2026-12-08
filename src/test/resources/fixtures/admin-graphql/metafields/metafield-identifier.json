@@ -1,0 +1,11 @@
+{
+  "data": {
+    "node": {
+      "namespace": "custom",
+      "key": "care_guide",
+      "owner": {
+        "id": "gid://shopify/Product/108828309"
+      }
+    }
+  }
+}

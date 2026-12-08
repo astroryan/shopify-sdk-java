@@ -2,6 +2,7 @@ package com.shopify.sdk.webhook;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.auth.ShopifyOAuth;
 import com.shopify.sdk.config.ShopifyAuthContext;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -29,6 +31,7 @@ public class WebhookProcessor {
     
     private final ShopifyAuthContext context;
     private final ShopifyOAuth shopifyOAuth;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     private final List<WebhookHandler> webhookHandlers;
     
@@ -67,41 +70,28 @@ public class WebhookProcessor {
     }
     
     /**
-     * Processes a webhook with verification disabled (for testing).
-     *
      * @param rawBody the raw request body
      * @param headers the request headers
      * @return Mono containing the processed webhook event
+     * @deprecated A delivery is never processed without a successful HMAC check any more.
+     *             This method verifies the signature exactly as
+     *             {@link #processWebhook(String, Map)} does; call that method.
      */
+    @Deprecated
     public Mono<WebhookEvent> processWebhookWithoutVerification(String rawBody, Map<String, String> headers) {
-        totalReceived.incrementAndGet();
-        
-        return Mono.fromSupplier(() -> parseWebhookEvent(rawBody, headers))
-            .flatMap(this::routeToHandlers)
-            .doOnSuccess(event -> {
-                totalProcessed.incrementAndGet();
-                log.debug("Successfully processed unverified webhook: {} for shop: {}", 
-                    event.getTopic(), event.getShop());
-            })
-            .doOnError(error -> {
-                totalFailed.incrementAndGet();
-                log.error("Failed to process unverified webhook", error);
-            });
+        return processWebhook(rawBody, headers);
     }
-    
+
     /**
-     * Verifies a webhook signature.
+     * Verifies a webhook signature with the webhook secret, or with the API secret key when no
+     * webhook secret is configured.
      *
      * @param rawBody the raw request body
      * @param hmacSignature the HMAC signature from header
-     * @return true if verification succeeds
+     * @return true if verification succeeds; false when the signature does not match, is missing,
+     *         or no secret is configured
      */
     public boolean verifyWebhookSignature(String rawBody, String hmacSignature) {
-        if (!context.hasWebhookSecret()) {
-            log.warn("Webhook secret not configured, skipping verification");
-            return true; // Allow if not configured
-        }
-        
         return shopifyOAuth.validateWebhook(rawBody, hmacSignature);
     }
     
@@ -132,11 +122,18 @@ public class WebhookProcessor {
     
     private WebhookEvent parseWebhookEvent(String rawBody, Map<String, String> headers) {
         try {
-            String topic = headers.get("X-Shopify-Topic");
-            String shop = headers.get("X-Shopify-Shop-Domain");
-            String hmacSignature = headers.get("X-Shopify-Hmac-Sha256");
-            String apiVersion = headers.get("X-Shopify-API-Version");
-            String webhookId = headers.get("X-Shopify-Webhook-Id");
+            // Header names are case-insensitive: Shopify writes X-Shopify-Hmac-SHA256, HTTP/2 sends lower case
+            Map<String, String> lookup = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            headers.forEach((name, value) -> {
+                if (name != null) {
+                    lookup.put(name, value);
+                }
+            });
+            String topic = lookup.get("X-Shopify-Topic");
+            String shop = lookup.get("X-Shopify-Shop-Domain");
+            String hmacSignature = lookup.get("X-Shopify-Hmac-Sha256");
+            String apiVersion = lookup.get("X-Shopify-API-Version");
+            String webhookId = lookup.get("X-Shopify-Webhook-Id");
             
             JsonNode payload = null;
             if (rawBody != null && !rawBody.trim().isEmpty()) {
@@ -169,12 +166,7 @@ public class WebhookProcessor {
     
     private Mono<WebhookEvent> verifyWebhook(WebhookEvent event) {
         return Mono.fromSupplier(() -> {
-            if (!context.hasWebhookSecret()) {
-                log.debug("Webhook secret not configured, skipping verification for event: {}", event.getId());
-                event.setVerified(true);
-                return event;
-            }
-            
+            // Never skipped: without a secret to verify with, the delivery is rejected
             boolean isValid = verifyWebhookSignature(event.getRawBody(), event.getHmacSignature());
             event.setVerified(isValid);
             

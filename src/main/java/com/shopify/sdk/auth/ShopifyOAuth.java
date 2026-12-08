@@ -3,6 +3,7 @@ package com.shopify.sdk.auth;
 import com.shopify.sdk.config.ShopifyAuthContext;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.HttpClientService;
 import com.shopify.sdk.client.ShopifyHttpRequest;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
@@ -30,6 +32,7 @@ public class ShopifyOAuth {
     
     private final ShopifyAuthContext context;
     private final HttpClientService httpClientService;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     /**
@@ -207,7 +210,7 @@ public class ShopifyOAuth {
             // Calculate HMAC
             String calculatedHmac = calculateHmac(queryString, context.getApiSecret());
             
-            return receivedHmac.equals(calculatedHmac);
+            return constantTimeEquals(receivedHmac, calculatedHmac);
         } catch (Exception e) {
             log.error("Error validating HMAC", e);
             return false;
@@ -215,30 +218,43 @@ public class ShopifyOAuth {
     }
     
     /**
-     * Validates a webhook request by verifying its HMAC signature.
+     * Validates a webhook request by verifying its HMAC signature. The key is the webhook secret
+     * when one is configured, otherwise the API secret key.
      *
      * @param rawBody the raw request body
      * @param receivedHmac the received HMAC signature from header
-     * @return true if valid, false otherwise
+     * @return true if valid, false otherwise; false too when no secret is configured
      */
     public boolean validateWebhook(String rawBody, String receivedHmac) {
         if (receivedHmac == null || rawBody == null) {
             return false;
         }
-        
+
+        String secret = context.getWebhookVerificationSecret();
+        if (secret == null) {
+            log.warn("No webhook secret and no API secret key configured: the webhook cannot be verified and is rejected");
+            return false;
+        }
+
         try {
             // Remove 'sha256=' prefix if present
-            String hmacToVerify = receivedHmac.startsWith("sha256=") 
-                ? receivedHmac.substring(7) 
+            String hmacToVerify = receivedHmac.startsWith("sha256=")
+                ? receivedHmac.substring(7)
                 : receivedHmac;
-                
-            String calculatedHmac = calculateHmacSha256(rawBody, context.getWebhookSecret());
-            
-            return hmacToVerify.equals(calculatedHmac);
+
+            String calculatedHmac = calculateHmacSha256(rawBody, secret);
+
+            return constantTimeEquals(hmacToVerify, calculatedHmac);
         } catch (Exception e) {
             log.error("Error validating webhook HMAC", e);
             return false;
         }
+    }
+
+    // A comparison whose duration does not depend on where the two signatures differ
+    private boolean constantTimeEquals(String received, String calculated) {
+        return MessageDigest.isEqual(
+            received.getBytes(StandardCharsets.UTF_8), calculated.getBytes(StandardCharsets.UTF_8));
     }
     
     private void validateShopDomain(String shop) {

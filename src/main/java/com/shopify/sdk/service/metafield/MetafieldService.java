@@ -4,8 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.ShopifyRestClient;
+import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.metafield.Metafield;
 import com.shopify.sdk.model.metafield.MetafieldType;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public class MetafieldService {
     
     private final ShopifyGraphQLClient graphQLClient;
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     private static final String METAFIELDS_QUERY = """
@@ -143,9 +146,13 @@ public class MetafieldService {
         return graphQLClient.query(shop, accessToken, CREATE_METAFIELD_MUTATION, variables)
             .map(response -> {
                 try {
-                    var data = response.getData().get("metafieldsSet").get("metafields");
+                    var payload = response.getData().get("metafieldsSet");
+                    checkUserErrors(payload);
+                    var data = payload.get("metafields");
                     return objectMapper.convertValue(data,
                         objectMapper.getTypeFactory().constructCollectionType(List.class, Metafield.class));
+                } catch (ShopifyApiException e) {
+                    throw e;
                 } catch (Exception e) {
                     log.error("Failed to parse create metafields response", e);
                     throw new RuntimeException("Failed to parse create metafields response", e);
@@ -165,13 +172,24 @@ public class MetafieldService {
         return graphQLClient.query(shop, accessToken, DELETE_METAFIELD_MUTATION, variables)
             .map(response -> {
                 try {
-                    var deleted = response.getData().get("metafieldsDelete").path("deletedMetafields");
+                    var payload = response.getData().get("metafieldsDelete");
+                    checkUserErrors(payload);
+                    var deleted = payload.path("deletedMetafields");
                     return deleted.isArray() && deleted.size() > 0 && !deleted.get(0).isNull();
+                } catch (ShopifyApiException e) {
+                    throw e;
                 } catch (Exception e) {
                     log.error("Failed to parse delete metafield response", e);
                     throw new RuntimeException("Failed to parse delete metafield response", e);
                 }
             });
+    }
+
+    private void checkUserErrors(JsonNode payload) {
+        JsonNode userErrors = payload.path("userErrors");
+        if (userErrors.isArray() && userErrors.size() > 0) {
+            throw new ShopifyApiException("Metafield mutation failed: " + userErrors);
+        }
     }
 
     /**

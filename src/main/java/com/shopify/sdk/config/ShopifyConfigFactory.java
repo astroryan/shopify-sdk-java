@@ -34,6 +34,7 @@ public class ShopifyConfigFactory {
         ShopifyAuthContext.ShopifyAuthContextBuilder builder = ShopifyAuthContext.builder()
             .apiKey(properties.getApiKey())
             .apiSecretKey(properties.getApiSecretKey())
+            .webhookSecret(properties.getWebhookSecret())
             .scopes(properties.getScopes())
             .hostName(cleanHostName(properties.getHostName()))
             .hostScheme(properties.getHostScheme())

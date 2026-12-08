@@ -1,0 +1,10 @@
+{
+  "data": {
+    "productCreate": {
+      "product": null,
+      "userErrors": [
+        { "field": ["title"], "message": "Title can't be blank" }
+      ]
+    }
+  }
+}

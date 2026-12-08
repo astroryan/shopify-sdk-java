@@ -1,0 +1,25 @@
+{
+  "data": {
+    "customerCreate": {
+      "customer": {
+        "id": "gid://shopify/Customer/1073340122",
+        "firstName": "Steve",
+        "lastName": "Lastname",
+        "email": "steve.lastname@example.com",
+        "phone": "+16465555555",
+        "defaultEmailAddress": { "emailAddress": "steve.lastname@example.com" },
+        "defaultPhoneNumber": { "phoneNumber": "+16465555555" },
+        "note": null,
+        "state": "DISABLED",
+        "taxExempt": false,
+        "tags": ["newsletter"],
+        "createdAt": "2026-12-08T09:00:00Z",
+        "updatedAt": "2026-12-08T09:00:00Z",
+        "verifiedEmail": true,
+        "locale": "en",
+        "displayName": "Steve Lastname"
+      },
+      "userErrors": []
+    }
+  }
+}

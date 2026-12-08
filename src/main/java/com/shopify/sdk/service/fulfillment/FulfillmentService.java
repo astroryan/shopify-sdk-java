@@ -1,6 +1,7 @@
 package com.shopify.sdk.service.fulfillment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyRestClient;
 import com.shopify.sdk.model.fulfillment.Fulfillment;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.Map;
 public class FulfillmentService {
     
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     public Mono<List<Fulfillment>> getFulfillments(String shop, String accessToken, String orderId) {

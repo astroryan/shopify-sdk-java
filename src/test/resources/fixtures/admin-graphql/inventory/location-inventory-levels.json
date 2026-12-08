@@ -1,0 +1,44 @@
+{
+  "data": {
+    "location": {
+      "inventoryLevels": {
+        "edges": [
+          {
+            "cursor": "eyJsYXN0X2lkIjo1MjM0NjMxNTR9",
+            "node": {
+              "id": "gid://shopify/InventoryLevel/523463154?inventory_item_id=30322695",
+              "quantities": [
+                { "name": "available", "quantity": 10 },
+                { "name": "committed", "quantity": 2 },
+                { "name": "incoming", "quantity": 0 },
+                { "name": "on_hand", "quantity": 12 }
+              ],
+              "item": { "id": "gid://shopify/InventoryItem/30322695" },
+              "updatedAt": "2026-11-30T14:20:00Z"
+            }
+          },
+          {
+            "cursor": "eyJsYXN0X2lkIjo1MjM0NjMxNTV9",
+            "node": {
+              "id": "gid://shopify/InventoryLevel/523463154?inventory_item_id=113711323",
+              "quantities": [
+                { "name": "available", "quantity": 0 },
+                { "name": "committed", "quantity": 0 },
+                { "name": "incoming", "quantity": 25 },
+                { "name": "on_hand", "quantity": 0 }
+              ],
+              "item": { "id": "gid://shopify/InventoryItem/113711323" },
+              "updatedAt": "2026-12-01T08:00:00Z"
+            }
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": true,
+          "hasPreviousPage": false,
+          "startCursor": "eyJsYXN0X2lkIjo1MjM0NjMxNTR9",
+          "endCursor": "eyJsYXN0X2lkIjo1MjM0NjMxNTV9"
+        }
+      }
+    }
+  }
+}

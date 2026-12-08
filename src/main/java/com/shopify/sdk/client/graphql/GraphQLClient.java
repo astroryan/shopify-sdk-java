@@ -2,6 +2,7 @@ package com.shopify.sdk.client.graphql;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.HttpClientConfig;
 import com.shopify.sdk.config.ShopifyAuthContext;
 import com.shopify.sdk.exception.ShopifyGraphQLException;
@@ -31,6 +32,7 @@ public class GraphQLClient {
     private static final Duration MAX_RETRY_DELAY = Duration.ofSeconds(30);
 
     private final HttpClientConfig httpClientConfig;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     /**
@@ -100,7 +102,7 @@ public class GraphQLClient {
 
             return exchange(webClient
                 .post()
-                .uri(isAdminApi ? "/graphql.json" : "/graphql")
+                .uri("/graphql.json")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(headerName, accessToken)
                 .bodyValue(requestBody));

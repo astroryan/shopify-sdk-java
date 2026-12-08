@@ -1,0 +1,15 @@
+{
+  "data": {
+    "webhookSubscriptionCreate": {
+      "webhookSubscription": {
+        "id": "gid://shopify/WebhookSubscription/1071887040",
+        "topic": "ORDERS_CREATE",
+        "format": "JSON",
+        "callbackUrl": "https://app.example.com/webhooks/orders",
+        "uri": "https://app.example.com/webhooks/orders",
+        "createdAt": "2026-12-08T09:00:00Z"
+      },
+      "userErrors": []
+    }
+  }
+}

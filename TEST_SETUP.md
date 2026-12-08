@@ -21,18 +21,72 @@ Unit tests use Mockito to mock external dependencies and test individual compone
 ./gradlew test
 ```
 
-This runs all unit tests excluding integration tests.
+This runs all unit tests excluding integration tests (the JUnit tags `integration` and
+`integration-disabled` are excluded).
 
 ## Integration Testing
 
-Integration tests use WireMock to simulate Shopify API responses without requiring a real Shopify store.
+Integration tests use OkHttp MockWebServer to simulate Shopify API responses. They need no network,
+no credentials and no Shopify store, and **they do not show that a real store accepts the requests**.
 
 ### Running Integration Tests
 ```bash
 ./gradlew integrationTest
+
+# One class
+./gradlew integrationTest --tests "*OrderIntegrationTest"
 ```
 
 Integration tests are tagged with `@Tag("integration")` and run separately from unit tests.
+
+### How they are built
+
+- `BaseIntegrationTest` starts the SDK the way a consumer does: Spring Boot auto-configuration,
+  no component scanning of `com.shopify.sdk`, and the SDK's real HTTP clients. It starts a
+  MockWebServer for each test and passes its address (`127.0.0.1:<port>`) as the `shop` argument.
+- The SDK builds `http://` URLs when one of the system properties `test.mode`,
+  `shopify.use-ssl=false` or `spring.profiles.active=test` is set. The `integrationTest` task sets
+  all three, and `BaseIntegrationTest` sets `test.mode`, so the tests also run from an IDE.
+- The configured API version is `2026-10` (`shopify.api-version` in `BaseIntegrationTest`).
+  A subclass can override it with `@TestPropertySource`, as `CollectionLegacyVersionIntegrationTest` does.
+- Tests call the SDK through `ShopifyApi`, then assert the recorded request (path with the API
+  version, headers, GraphQL document, variables) and the returned DTO.
+
+### Response fixtures
+
+Fixtures are in `src/test/resources/fixtures`:
+
+| Directory | Content |
+| - | - |
+| `admin-graphql/<domain>/` | Admin GraphQL responses in the shape of API version 2026-10 |
+| `admin-graphql/errors/` | Top-level `errors` responses (`THROTTLED`, `MAX_COST_EXCEEDED`, a validation error) |
+| `storefront/` | Storefront API responses |
+| `rest/` | REST Admin API resources |
+
+They are written by hand from the schema and reference pages on shopify.dev; they are not recorded
+responses. A fixture holds exactly the fields that the SDK's query selects. Load one with
+`enqueueFixture("admin-graphql/orders/order.json")`.
+
+### Known limitation that a test documents
+
+No test fails on purpose. One test asserts a known limitation instead of the wished behaviour:
+`ShopifyApiMockIntegrationTest` "Should successfully fetch orders via REST API" asserts that
+`RestOrderService` leaves order number, total price and financial status `null`, because the
+service (now deprecated) maps REST JSON to the GraphQL-shaped `Order`. If the service is ever
+changed to map REST orders completely, change those assertions; do not delete them.
+
+### The SDK's ObjectMapper in tests
+
+The SDK's services read with the bean `shopifyObjectMapper` (qualifier `@ShopifyObjectMapper`).
+An `@Autowired ObjectMapper` in a test is the application's mapper, which is Spring Boot's. To
+build a service by hand with the SDK's settings, use `new JacksonConfiguration().objectMapper()`.
+
+### Webhook deliveries in tests
+
+Every delivery is verified. A test must sign the raw body: Base64 of the HMAC-SHA256 with
+`shopify.api-secret-key` (or `shopify.webhook-secret` when the test sets it), in the header
+`X-Shopify-Hmac-SHA256`. `WebhookProcessorTest` and `WebhookIntegrationTest` have a `sign`/`hmac`
+helper.
 
 ## Testing with Real Shopify API
 
@@ -64,11 +118,13 @@ To test against the real Shopify API, you need access to a Shopify store. Here a
 
 ### Method 3: Mock Server (Development Only)
 
-Use the included WireMock integration tests to simulate Shopify API responses.
+Use the included MockWebServer integration tests to simulate Shopify API responses.
 
-## Environment Variables for Integration Tests
+## Environment Variables for Tests Against a Real Store
 
-Set these environment variables to run integration tests against a real Shopify store:
+No test in this repository reads these variables or calls a real store. They are the suggested
+names for tests you write yourself against a development store; keep such tests out of the
+`integration` tag, and never commit the values:
 
 ```bash
 export SHOPIFY_TEST_STORE_DOMAIN="your-store.myshopify.com"
@@ -79,23 +135,18 @@ export SHOPIFY_TEST_API_SECRET="your-api-secret"
 
 ## Test Configuration
 
-### application-test.yml
+### application-test.properties
 
-Create `src/test/resources/application-test.yml`:
+`src/test/resources/application-test.properties` is loaded with the `test` profile. The SDK binds
+these properties (prefix `shopify`); `api-key`, `api-secret-key` and `host-name` are required:
 
-```yaml
-shopify:
-  api:
-    key: ${SHOPIFY_TEST_API_KEY:test-api-key}
-    secret: ${SHOPIFY_TEST_API_SECRET:test-api-secret}
-    version: "2024-01"
-  scopes: "read_products,write_products,read_orders,write_orders"
-  host:
-    name: ${SHOPIFY_TEST_HOST:test-app.example.com}
-  session:
-    storage: memory
-  webhook:
-    path: /webhooks
+```properties
+shopify.api-key=test-api-key
+shopify.api-secret-key=test-api-secret
+shopify.scopes=read_products,write_products,read_orders,write_orders
+shopify.host-name=localhost:8080
+shopify.api-version=2026-10
+shopify.admin-api-access-token=test-access-token
 ```
 
 ### Test Data Setup
@@ -161,6 +212,9 @@ void cleanup() {
 
 # Run a specific test class
 ./gradlew test --tests "ProductServiceTest"
+
+# Run the integration tests of one domain
+./gradlew integrationTest --tests "*ProductIntegrationTest"
 
 # Run tests with coverage report
 ./gradlew test jacocoTestReport

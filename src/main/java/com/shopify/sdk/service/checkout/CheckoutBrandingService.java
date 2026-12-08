@@ -2,6 +2,7 @@ package com.shopify.sdk.service.checkout;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.checkout.CheckoutBranding;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class CheckoutBrandingService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String CHECKOUT_BRANDING_FIELDS = """
@@ -273,6 +275,10 @@ public class CheckoutBrandingService {
                     JsonNode data = response.getData();
                     if (data != null && data.has("checkoutBrandingUpsert")) {
                         JsonNode result = data.get("checkoutBrandingUpsert");
+                        JsonNode userErrors = result.path("userErrors");
+                        if (userErrors.isArray() && userErrors.size() > 0) {
+                            throw new ShopifyApiException("Checkout branding mutation failed: " + userErrors);
+                        }
                         if (result.has("checkoutBranding") && !result.get("checkoutBranding").isNull()) {
                             try {
                                 return objectMapper.treeToValue(result.get("checkoutBranding"), CheckoutBranding.class);

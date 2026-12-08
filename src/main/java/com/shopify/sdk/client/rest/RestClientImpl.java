@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopify.sdk.client.HttpClientConfig;
 import com.shopify.sdk.config.ShopifyAuthContext;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.common.ApiVersion;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +36,7 @@ public class RestClientImpl implements RestClient {
     private final ShopifyAuthContext context;
 
     @Autowired
-    public RestClientImpl(HttpClientConfig httpClientConfig, ObjectMapper objectMapper, ShopifyAuthContext context) {
+    public RestClientImpl(HttpClientConfig httpClientConfig, @ShopifyObjectMapper ObjectMapper objectMapper, ShopifyAuthContext context) {
         this.httpClientConfig = httpClientConfig;
         this.objectMapper = objectMapper;
         this.context = context;

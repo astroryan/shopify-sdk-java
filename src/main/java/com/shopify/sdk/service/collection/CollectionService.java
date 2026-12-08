@@ -2,6 +2,7 @@ package com.shopify.sdk.service.collection;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -25,6 +26,7 @@ import java.util.Map;
 public class CollectionService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<Collection> getCollection(String shop, String accessToken, String collectionId) {
@@ -231,6 +233,7 @@ public class CollectionService {
                     JsonNode data = response.getData();
                     if (data != null && data.has("collectionDelete")) {
                         JsonNode result = data.get("collectionDelete");
+                        checkUserErrors(result);
                         if (result.has("deletedCollectionId")) {
                             return result.get("deletedCollectionId").asText();
                         }
@@ -276,6 +279,12 @@ public class CollectionService {
         variables.put("productIds", productIds);
 
         return graphQLClient.query(shop, accessToken, mutation, variables)
+                .doOnNext(response -> {
+                    JsonNode data = response.getData();
+                    if (data != null && data.has("collectionRemoveProducts")) {
+                        checkUserErrors(data.get("collectionRemoveProducts"));
+                    }
+                })
                 .flatMap(response -> getCollection(shop, accessToken, collectionId));
     }
 
@@ -302,12 +311,15 @@ public class CollectionService {
                     try {
                         JsonNode data = response.getData();
                         if (data != null && data.has("publishablePublish")) {
+                            checkUserErrors(data.get("publishablePublish"));
                             JsonNode publishable = data.get("publishablePublish").get("publishable");
                             if (publishable != null && !publishable.isNull()) {
                                 return objectMapper.treeToValue(publishable, Collection.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
                         throw new ShopifyApiException("Failed to parse publish response", e);
                     }
@@ -345,14 +357,24 @@ public class CollectionService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                checkUserErrors(result);
                 if (result.has("collection") && !result.get("collection").isNull()) {
                     return objectMapper.treeToValue(result.get("collection"), Collection.class);
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting collection from mutation response", e);
             throw new ShopifyApiException("Failed to parse collection mutation response", e);
+        }
+    }
+
+    private void checkUserErrors(JsonNode result) {
+        JsonNode userErrors = result.path("userErrors");
+        if (userErrors.isArray() && userErrors.size() > 0) {
+            throw new ShopifyApiException("Collection mutation failed: " + userErrors);
         }
     }
 }

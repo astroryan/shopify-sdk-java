@@ -1,0 +1,15 @@
+{
+  "metafield": {
+    "id": 721389482,
+    "namespace": "affiliates",
+    "key": "app_key",
+    "value": "app_key_value",
+    "type": "single_line_text_field",
+    "description": null,
+    "owner_id": 548380009,
+    "owner_resource": "shop",
+    "created_at": "2026-10-01T12:00:00-04:00",
+    "updated_at": "2026-12-08T09:00:00-05:00",
+    "admin_graphql_api_id": "gid://shopify/Metafield/721389482"
+  }
+}

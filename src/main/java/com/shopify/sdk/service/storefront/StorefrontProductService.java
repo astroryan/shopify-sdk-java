@@ -2,6 +2,7 @@ package com.shopify.sdk.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.StorefrontGraphQLClient;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.storefront.product.*;
@@ -23,6 +24,7 @@ import java.util.Map;
 public class StorefrontProductService {
 
     private final StorefrontGraphQLClient storefrontClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String PRODUCT_FRAGMENT = """

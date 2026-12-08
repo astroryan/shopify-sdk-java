@@ -1,0 +1,91 @@
+{
+  "data": {
+    "customer": {
+      "id": "gid://shopify/Customer/544365967",
+      "firstName": "Bob",
+      "lastName": "Bobsen",
+      "email": "bob@example.com",
+      "phone": "+13125551212",
+      "note": "Prefers morning delivery",
+      "state": "ENABLED",
+      "emailMarketingConsent": {
+        "marketingState": "SUBSCRIBED",
+        "marketingOptInLevel": "CONFIRMED_OPT_IN",
+        "consentUpdatedAt": "2026-06-01T10:00:00Z"
+      },
+      "smsMarketingConsent": {
+        "marketingState": "NOT_SUBSCRIBED",
+        "marketingOptInLevel": "SINGLE_OPT_IN",
+        "consentUpdatedAt": null,
+        "consentCollectedFrom": "SHOPIFY"
+      },
+      "taxExempt": false,
+      "taxExemptions": [],
+      "tags": ["vip", "wholesale"],
+      "amountSpent": { "amount": "8305.60", "currencyCode": "USD" },
+      "numberOfOrders": "25",
+      "defaultEmailAddress": {
+        "emailAddress": "bob@example.com",
+        "marketingState": "SUBSCRIBED",
+        "marketingOptInLevel": "CONFIRMED_OPT_IN",
+        "marketingUpdatedAt": "2026-06-01T10:00:00Z",
+        "marketingUnsubscribeUrl": "https://snowdevil.myshopify.com/account/unsubscribe?token=example",
+        "validFormat": true
+      },
+      "defaultPhoneNumber": {
+        "phoneNumber": "+13125551212",
+        "marketingState": "NOT_SUBSCRIBED",
+        "marketingOptInLevel": "SINGLE_OPT_IN",
+        "marketingCollectedFrom": "SHOPIFY",
+        "marketingUpdatedAt": null
+      },
+      "defaultAddress": {
+        "id": "gid://shopify/MailingAddress/544365967?model_name=CustomerAddress",
+        "address1": "412 fake st",
+        "address2": null,
+        "city": "Ottawa",
+        "company": null,
+        "country": "Canada",
+        "countryCode": "CA",
+        "firstName": "Bob",
+        "lastName": "Bobsen",
+        "phone": "+13125551212",
+        "province": "Ontario",
+        "provinceCode": "ON",
+        "zip": "K1N 5T5"
+      },
+      "addresses": [
+        {
+          "id": "gid://shopify/MailingAddress/544365967?model_name=CustomerAddress",
+          "address1": "412 fake st",
+          "address2": null,
+          "city": "Ottawa",
+          "company": null,
+          "country": "Canada",
+          "countryCode": "CA",
+          "firstName": "Bob",
+          "lastName": "Bobsen",
+          "phone": "+13125551212",
+          "province": "Ontario",
+          "provinceCode": "ON",
+          "zip": "K1N 5T5"
+        }
+      ],
+      "canDelete": false,
+      "createdAt": "2025-03-12T09:00:00Z",
+      "updatedAt": "2026-11-22T09:30:00Z",
+      "verifiedEmail": true,
+      "locale": "en-CA",
+      "displayName": "Bob Bobsen",
+      "image": {
+        "url": "https://cdn.shopify.com/proxy/customer-avatar.png",
+        "altText": null
+      },
+      "lastOrder": {
+        "id": "gid://shopify/Order/148977776",
+        "name": "#1136",
+        "createdAt": "2026-11-20T15:04:05Z"
+      }
+    }
+  }
+}

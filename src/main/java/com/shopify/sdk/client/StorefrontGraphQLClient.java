@@ -52,6 +52,15 @@ public class StorefrontGraphQLClient {
 
     private String buildStorefrontApiUrl(String shop) {
         ApiVersion apiVersion = context.getApiVersion() != null ? context.getApiVersion() : ApiVersion.LATEST;
-        return String.format("https://%s/api/%s/graphql.json", shop, apiVersion.getVersion());
+        String protocol = isTestEnvironment() ? "http" : "https";
+        return String.format("%s://%s/api/%s/graphql.json", protocol, shop, apiVersion.getVersion());
+    }
+
+    // The same switch as HttpClientConfig and RestClientImpl, so that tests can point this client at a mock server
+    private boolean isTestEnvironment() {
+        String activeProfiles = System.getProperty("spring.profiles.active", "");
+        return activeProfiles.contains("test") ||
+               "false".equals(System.getProperty("shopify.use-ssl")) ||
+               System.getProperty("test.mode") != null;
     }
 }

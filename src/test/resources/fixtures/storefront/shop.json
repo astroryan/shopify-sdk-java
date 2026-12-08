@@ -1,0 +1,50 @@
+{
+  "data": {
+    "shop": {
+      "id": "gid://shopify/Shop/548380009",
+      "name": "Snowdevil",
+      "description": "Snowboards and winter gear",
+      "moneyFormat": "${{amount}}",
+      "shipsToCountries": ["CA", "US"],
+      "primaryDomain": {
+        "host": "www.snowdevil.example",
+        "url": "https://www.snowdevil.example",
+        "sslEnabled": true
+      },
+      "brand": {
+        "logo": {
+          "image": { "url": "https://cdn.shopify.com/s/files/1/0001/logo.png", "altText": "Snowdevil logo" }
+        },
+        "squareLogo": null,
+        "coverImage": {
+          "image": { "url": "https://cdn.shopify.com/s/files/1/0001/cover.jpg", "altText": null }
+        },
+        "shortDescription": "Ride the mountain",
+        "slogan": "Snow first",
+        "colors": {
+          "primary": [{ "background": "#0A0A0A", "foreground": "#FFFFFF" }],
+          "secondary": [{ "background": "#F5F5F5", "foreground": "#0A0A0A" }]
+        }
+      },
+      "paymentSettings": {
+        "acceptedCardBrands": ["VISA", "MASTERCARD"],
+        "cardVaultUrl": "https://elb.deposit.shopifycs.com/sessions",
+        "countryCode": "CA",
+        "currencyCode": "CAD",
+        "enabledPresentmentCurrencies": ["CAD", "USD"],
+        "supportedDigitalWallets": ["SHOPIFY_PAY", "APPLE_PAY"]
+      },
+      "privacyPolicy": {
+        "id": "gid://shopify/ShopPolicy/1",
+        "title": "Privacy policy",
+        "body": "<p>We keep your data private.</p>",
+        "handle": "privacy-policy",
+        "url": "https://www.snowdevil.example/policies/privacy-policy"
+      },
+      "refundPolicy": null,
+      "shippingPolicy": null,
+      "termsOfService": null,
+      "subscriptionPolicy": null
+    }
+  }
+}

@@ -2,6 +2,7 @@ package com.shopify.sdk.service.transaction;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.graphql.GraphQLResponse;
 import com.shopify.sdk.exception.ShopifyApiException;
@@ -24,6 +25,7 @@ import java.util.Map;
 public class TransactionService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<List<Transaction>> getOrderTransactions(String shop, String accessToken, String orderId) {
@@ -101,11 +103,17 @@ public class TransactionService {
             JsonNode data = response.getData();
             if (data != null && data.has(mutationName)) {
                 JsonNode result = data.get(mutationName);
+                JsonNode userErrors = result.path("userErrors");
+                if (userErrors.isArray() && userErrors.size() > 0) {
+                    throw new ShopifyApiException("Transaction mutation failed: " + userErrors);
+                }
                 if (result.has("transaction") && !result.get("transaction").isNull()) {
                     return objectMapper.treeToValue(result.get("transaction"), Transaction.class);
                 }
             }
             return null;
+        } catch (ShopifyApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error extracting transaction from mutation response", e);
             throw new ShopifyApiException("Failed to parse transaction mutation response", e);

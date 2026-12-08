@@ -1,6 +1,7 @@
 package com.shopify.sdk.service.discount;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyRestClient;
 import com.shopify.sdk.model.discount.DiscountCode;
 import com.shopify.sdk.model.discount.PriceRule;
@@ -20,6 +21,7 @@ import java.util.Map;
 public class DiscountService {
     
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     // Price Rules

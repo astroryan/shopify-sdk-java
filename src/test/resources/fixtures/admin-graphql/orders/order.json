@@ -1,0 +1,139 @@
+{
+  "data": {
+    "order": {
+      "id": "gid://shopify/Order/148977776",
+      "cancelReason": null,
+      "cancelledAt": null,
+      "confirmed": true,
+      "createdAt": "2026-11-20T15:04:05Z",
+      "currencyCode": "USD",
+      "currentSubtotalPriceSet": {
+        "shopMoney": { "amount": "30.00", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "41.10", "currencyCode": "CAD" }
+      },
+      "currentTotalTaxSet": {
+        "shopMoney": { "amount": "2.40", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "3.29", "currencyCode": "CAD" }
+      },
+      "currentTotalPriceSet": {
+        "shopMoney": { "amount": "37.40", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "51.24", "currencyCode": "CAD" }
+      },
+      "email": "bob@example.com",
+      "displayFinancialStatus": "PARTIALLY_REFUNDED",
+      "displayFulfillmentStatus": "IN_PROGRESS",
+      "name": "#1136",
+      "number": 136,
+      "phone": "+16135550135",
+      "processedAt": "2026-11-20T15:04:05Z",
+      "billingAddress": {
+        "id": "gid://shopify/MailingAddress/148977776?model_name=Address",
+        "address1": "123 Amoebobacterieae St",
+        "address2": null,
+        "city": "Ottawa",
+        "company": null,
+        "country": "Canada",
+        "countryCode": "CA",
+        "firstName": "Bob",
+        "lastName": "Bobsen",
+        "phone": "+16135550135",
+        "province": "Ontario",
+        "provinceCode": "ON",
+        "zip": "K2P 0V6"
+      },
+      "shippingAddress": {
+        "id": "gid://shopify/MailingAddress/148977777?model_name=Address",
+        "address1": "123 Amoebobacterieae St",
+        "address2": "Unit 4",
+        "city": "Ottawa",
+        "company": null,
+        "country": "Canada",
+        "countryCode": "CA",
+        "firstName": "Bob",
+        "lastName": "Bobsen",
+        "phone": "+16135550135",
+        "province": "Ontario",
+        "provinceCode": "ON",
+        "zip": "K2P 0V6"
+      },
+      "updatedAt": "2026-11-22T09:30:00Z",
+      "test": false,
+      "lineItems": {
+        "edges": [
+          {
+            "node": {
+              "id": "gid://shopify/LineItem/510711879",
+              "quantity": 2,
+              "title": "Element",
+              "variantTitle": "151cm",
+              "name": "Element - 151cm",
+              "sku": "element-151",
+              "vendor": "Arbor",
+              "requiresShipping": true,
+              "taxable": true,
+              "isGiftCard": false,
+              "fulfillmentStatus": "partial",
+              "fulfillableQuantity": 1,
+              "refundableQuantity": 2,
+              "originalUnitPrice": "15.00",
+              "discountedUnitPrice": "15.00",
+              "totalDiscount": "0.00",
+              "customAttributes": [{ "key": "engraving", "value": "BOB" }]
+            },
+            "cursor": "eyJsYXN0X2lkIjo1MTA3MTE4Nzl9"
+          },
+          {
+            "node": {
+              "id": "gid://shopify/LineItem/510711880",
+              "quantity": 1,
+              "title": "Gift card",
+              "variantTitle": null,
+              "name": "Gift card",
+              "sku": null,
+              "vendor": null,
+              "requiresShipping": false,
+              "taxable": false,
+              "isGiftCard": true,
+              "fulfillmentStatus": "fulfilled",
+              "fulfillableQuantity": 0,
+              "refundableQuantity": 1,
+              "originalUnitPrice": "5.00",
+              "discountedUnitPrice": "5.00",
+              "totalDiscount": "0.00",
+              "customAttributes": []
+            },
+            "cursor": "eyJsYXN0X2lkIjo1MTA3MTE4ODB9"
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "eyJsYXN0X2lkIjo1MTA3MTE4Nzl9",
+          "endCursor": "eyJsYXN0X2lkIjo1MTA3MTE4ODB9"
+        }
+      },
+      "canMarkAsPaid": false,
+      "canNotifyCustomer": true,
+      "totalPrice": "37.40",
+      "subtotalPrice": "30.00",
+      "totalShippingPrice": "5.00",
+      "totalTax": "2.40",
+      "totalPriceSet": {
+        "shopMoney": { "amount": "37.40", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "51.24", "currencyCode": "CAD" }
+      },
+      "subtotalPriceSet": {
+        "shopMoney": { "amount": "30.00", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "41.10", "currencyCode": "CAD" }
+      },
+      "totalShippingPriceSet": {
+        "shopMoney": { "amount": "5.00", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "6.85", "currencyCode": "CAD" }
+      },
+      "totalTaxSet": {
+        "shopMoney": { "amount": "2.40", "currencyCode": "USD" },
+        "presentmentMoney": { "amount": "3.29", "currencyCode": "CAD" }
+      }
+    }
+  }
+}

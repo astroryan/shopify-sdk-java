@@ -1,0 +1,64 @@
+{
+  "data": {
+    "fulfillmentOrder": {
+      "id": "gid://shopify/FulfillmentOrder/1046000778",
+      "status": "IN_PROGRESS",
+      "requestStatus": "ACCEPTED",
+      "assignedLocation": {
+        "name": "Ottawa warehouse",
+        "address1": "150 Elgin St",
+        "address2": null,
+        "city": "Ottawa",
+        "province": "Ontario",
+        "zip": "K2P 1L4",
+        "countryCode": "CA",
+        "phone": "+16135550100",
+        "location": { "id": "gid://shopify/Location/124656943" }
+      },
+      "destination": {
+        "id": "gid://shopify/FulfillmentOrderDestination/1046000778",
+        "firstName": "Bob",
+        "lastName": "Bobsen",
+        "company": null,
+        "address1": "123 Amoebobacterieae St",
+        "address2": "Unit 4",
+        "city": "Ottawa",
+        "province": "Ontario",
+        "zip": "K2P 0V6",
+        "countryCode": "CA",
+        "phone": "+16135550135",
+        "email": "bob@example.com"
+      },
+      "lineItems": {
+        "edges": [
+          {
+            "node": {
+              "id": "gid://shopify/FulfillmentOrderLineItem/1058737493",
+              "totalQuantity": 2,
+              "remainingQuantity": 1,
+              "sku": "element-151",
+              "productTitle": "Element",
+              "variantTitle": "151cm",
+              "lineItem": { "id": "gid://shopify/LineItem/510711879" }
+            }
+          }
+        ]
+      },
+      "fulfillments": {
+        "edges": [
+          {
+            "node": {
+              "id": "gid://shopify/Fulfillment/237894043",
+              "status": "SUCCESS",
+              "trackingInfo": [
+                { "number": "1Z001985YW99744790", "url": "https://www.ups.com/track?tracknum=1Z001985YW99744790", "company": "UPS" }
+              ]
+            }
+          }
+        ]
+      },
+      "createdAt": "2026-11-20T15:04:06Z",
+      "updatedAt": "2026-11-21T08:00:00Z"
+    }
+  }
+}

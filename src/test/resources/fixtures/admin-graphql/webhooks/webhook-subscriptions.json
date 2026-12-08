@@ -1,0 +1,38 @@
+{
+  "data": {
+    "webhookSubscriptions": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/WebhookSubscription/892403750",
+            "topic": "ORDERS_CREATE",
+            "format": "JSON",
+            "callbackUrl": "https://app.example.com/webhooks/orders",
+            "uri": "https://app.example.com/webhooks/orders",
+            "createdAt": "2026-11-01T10:00:00Z",
+            "updatedAt": "2026-11-02T10:00:00Z"
+          },
+          "cursor": "eyJsYXN0X2lkIjo4OTI0MDM3NTB9"
+        },
+        {
+          "node": {
+            "id": "gid://shopify/WebhookSubscription/1014196360",
+            "topic": "RETURNS_APPROVE",
+            "format": "JSON",
+            "callbackUrl": "https://app.example.com/webhooks/returns",
+            "uri": "pubsub://example-project:returns-topic",
+            "createdAt": "2026-11-05T10:00:00Z",
+            "updatedAt": "2026-11-05T10:00:00Z"
+          },
+          "cursor": "eyJsYXN0X2lkIjoxMDE0MTk2MzYwfQ=="
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": true,
+        "hasPreviousPage": false,
+        "startCursor": "eyJsYXN0X2lkIjo4OTI0MDM3NTB9",
+        "endCursor": "eyJsYXN0X2lkIjoxMDE0MTk2MzYwfQ=="
+      }
+    }
+  }
+}

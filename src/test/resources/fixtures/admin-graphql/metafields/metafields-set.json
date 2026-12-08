@@ -1,0 +1,29 @@
+{
+  "data": {
+    "metafieldsSet": {
+      "metafields": [
+        {
+          "id": "gid://shopify/Metafield/1069228964",
+          "namespace": "custom",
+          "key": "care_guide",
+          "value": "Wax before first use",
+          "type": "single_line_text_field",
+          "description": null,
+          "createdAt": "2026-12-08T09:00:00Z",
+          "updatedAt": "2026-12-08T09:00:00Z"
+        },
+        {
+          "id": "gid://shopify/Metafield/1069228965",
+          "namespace": "custom",
+          "key": "weight_limit",
+          "value": "{\"value\":90.0,\"unit\":\"KILOGRAMS\"}",
+          "type": "weight",
+          "description": null,
+          "createdAt": "2026-12-08T09:00:00Z",
+          "updatedAt": "2026-12-08T09:00:00Z"
+        }
+      ],
+      "userErrors": []
+    }
+  }
+}

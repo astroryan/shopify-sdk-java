@@ -1,0 +1,13 @@
+{
+  "data": {
+    "appUsageRecordCreate": {
+      "appUsageRecord": {
+        "id": "gid://shopify/AppUsageRecord/1071380254",
+        "description": "Super Mega Plan 1000 emails",
+        "price": { "amount": "1.0", "currencyCode": "USD" },
+        "createdAt": "2026-12-08T09:00:00Z"
+      },
+      "userErrors": []
+    }
+  }
+}

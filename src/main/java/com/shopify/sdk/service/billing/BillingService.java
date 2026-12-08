@@ -2,9 +2,11 @@ package com.shopify.sdk.service.billing;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.client.ShopifyRestClient;
+import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.billing.*;
 import com.shopify.sdk.model.billing.input.*;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ public class BillingService {
     
     private final ShopifyGraphQLClient graphQLClient;
     private final ShopifyRestClient restClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
     
     private static final String APP_SUBSCRIPTION_QUERY = """
@@ -189,10 +192,13 @@ public class BillingService {
             .map(response -> {
                 try {
                     var payload = response.getData().get("appSubscriptionCreate");
+                    checkUserErrors(payload);
                     ObjectNode data = flattenSubscription(payload.get("appSubscription"));
                     // The merchant approves the charge at this URL
                     data.set("confirmation_url", payload.get("confirmationUrl"));
                     return objectMapper.convertValue(data, AppSubscription.class);
+                } catch (ShopifyApiException e) {
+                    throw e;
                 } catch (Exception e) {
                     log.error("Failed to parse create app subscription response", e);
                     throw new RuntimeException("Failed to parse create app subscription response", e);
@@ -206,8 +212,12 @@ public class BillingService {
         return graphQLClient.query(shop, accessToken, CANCEL_APP_SUBSCRIPTION_MUTATION, variables)
             .map(response -> {
                 try {
-                    var data = response.getData().get("appSubscriptionCancel").get("appSubscription");
+                    var payload = response.getData().get("appSubscriptionCancel");
+                    checkUserErrors(payload);
+                    var data = payload.get("appSubscription");
                     return objectMapper.convertValue(data, AppSubscription.class);
+                } catch (ShopifyApiException e) {
+                    throw e;
                 } catch (Exception e) {
                     log.error("Failed to parse cancel app subscription response", e);
                     throw new RuntimeException("Failed to parse cancel app subscription response", e);
@@ -232,7 +242,9 @@ public class BillingService {
         return graphQLClient.query(shop, accessToken, CREATE_USAGE_RECORD_MUTATION, variables)
             .map(response -> {
                 try {
-                    var record = response.getData().get("appUsageRecordCreate").get("appUsageRecord");
+                    var payload = response.getData().get("appUsageRecordCreate");
+                    checkUserErrors(payload);
+                    var record = payload.get("appUsageRecord");
                     // The DTO holds the price as an amount with a separate currency code
                     ObjectNode data = objectMapper.createObjectNode();
                     data.set("id", record.get("id"));
@@ -241,6 +253,8 @@ public class BillingService {
                     data.set("currency_code", record.path("price").get("currencyCode"));
                     data.set("created_at", record.get("createdAt"));
                     return objectMapper.convertValue(data, UsageRecord.class);
+                } catch (ShopifyApiException e) {
+                    throw e;
                 } catch (Exception e) {
                     log.error("Failed to parse create usage record response", e);
                     throw new RuntimeException("Failed to parse create usage record response", e);
@@ -248,6 +262,13 @@ public class BillingService {
             });
     }
     
+    private void checkUserErrors(JsonNode payload) {
+        JsonNode userErrors = payload.path("userErrors");
+        if (userErrors.isArray() && userErrors.size() > 0) {
+            throw new ShopifyApiException("Billing mutation failed: " + userErrors);
+        }
+    }
+
     // Builds an AppSubscriptionLineItemInput: the plan holds either recurring or usage pricing
     private Map<String, Object> toLineItemInput(AppSubscriptionInput.AppSubscriptionLineItemInput lineItem) {
         AppSubscriptionInput.PricingDetailsInput pricing = lineItem.getPricingDetails();

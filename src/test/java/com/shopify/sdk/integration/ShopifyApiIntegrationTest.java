@@ -1,325 +1,153 @@
 package com.shopify.sdk.integration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopify.sdk.config.ShopifyAuthContext;
-import com.shopify.sdk.client.ShopifyGraphQLClient;
-import com.shopify.sdk.client.ShopifyRestClient;
-import com.shopify.sdk.model.common.ApiVersion;
-import com.shopify.sdk.model.product.Product;
-import com.shopify.sdk.model.product.ProductConnection;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.shopify.sdk.exception.ShopifyApiException;
+import com.shopify.sdk.exception.ShopifyGraphQLException;
 import com.shopify.sdk.model.order.Order;
-import com.shopify.sdk.service.product.ProductService;
-import com.shopify.sdk.service.rest.RestOrderService;
+import com.shopify.sdk.model.product.Product;
 import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.TestMethodOrder;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.TestPropertySource;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import reactor.test.StepVerifier;
 
-import java.io.IOException;
-import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Integration tests for Shopify SDK using MockWebServer.
- * Tests real HTTP interactions with mocked responses.
+ * Tests real HTTP interactions with mocked responses, through {@code ShopifyApi} and the real HTTP clients.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Import(com.shopify.sdk.config.MockWebServerTestConfiguration.class)
-@TestPropertySource(properties = {
-    "shopify.api-key=test-api-key",
-    "shopify.api-secret-key=test-api-secret",
-    "shopify.scopes=read_products,write_products,read_orders,write_orders",
-    "shopify.api-version=JANUARY_24",
-    "shopify.admin-api-access-token=test-access-token",
-    "spring.profiles.active=test",
-    "shopify.use-ssl=false"
-})
-@Tag("integration-disabled")
 @DisplayName("Shopify API Integration Tests")
 @Timeout(value = 30, unit = TimeUnit.SECONDS)  // Class-level timeout
-public class ShopifyApiIntegrationTest {
+public class ShopifyApiIntegrationTest extends BaseIntegrationTest {
 
-    private static MockWebServer mockWebServer;
-    private static String TEST_SHOP;
-    private static final String TEST_ACCESS_TOKEN = "test-access-token";
-    
-    @Autowired
-    private ShopifyGraphQLClient graphQLClient;
-    
-    @Autowired
-    private ShopifyRestClient restClient;
-    
-    @Autowired
-    private ProductService productService;
-    
-    @Autowired
-    private RestOrderService orderService;
-    
-    @Autowired
-    private ObjectMapper objectMapper;
-    
-    @BeforeAll
-    static void setUp() throws IOException {
-        // MockWebServer is already started in @DynamicPropertySource
-        if (mockWebServer != null) {
-            System.out.println("MockWebServer already started on: " + TEST_SHOP);
-        }
-    }
-    
-    @AfterAll
-    static void tearDown() throws IOException {
-        if (mockWebServer != null) {
-            mockWebServer.shutdown();
-        }
-    }
-    
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        // This method is called before @BeforeAll, so we need to start the server here
-        if (mockWebServer == null) {
-            mockWebServer = new MockWebServer();
-            try {
-                mockWebServer.start();
-                TEST_SHOP = mockWebServer.getHostName() + ":" + mockWebServer.getPort();
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to start MockWebServer", e);
-            }
-        }
-        
-        String mockServerUrl = "http://" + mockWebServer.getHostName() + ":" + mockWebServer.getPort();
-        registry.add("shopify.host-name", () -> 
-            mockWebServer.getHostName() + ":" + mockWebServer.getPort());
-        registry.add("shopify.base-url", () -> mockServerUrl);
-        registry.add("shopify.use-ssl", () -> "false");
-    }
-    
-    @BeforeEach
-    void init() {
-        // Ensure MockWebServer is ready
-        assertThat(mockWebServer).isNotNull();
-        System.out.println("MockWebServer address for test: " + TEST_SHOP);
-    }
-    
-    @AfterEach
-    void cleanup() {
-        // No cleanup needed - let MockWebServer handle its own cleanup
-    }
-    
     @Test
-    @org.junit.jupiter.api.Order(1)
     @DisplayName("Should successfully fetch products via GraphQL")
     void testGraphQLProductQuery() throws Exception {
         // Given
-        String mockResponse = """
-            {
-                "data": {
-                    "products": {
-                        "edges": [
-                            {
-                                "node": {
-                                    "id": "gid://shopify/Product/123",
-                                    "title": "Test Product",
-                                    "handle": "test-product",
-                                    "descriptionHtml": "<p>Test description</p>",
-                                    "vendor": "Test Vendor",
-                                    "productType": "Test Type",
-                                    "tags": ["tag1", "tag2"],
-                                    "status": "ACTIVE",
-                                    "createdAt": "2024-01-01T00:00:00Z",
-                                    "updatedAt": "2024-01-01T00:00:00Z"
-                                }
-                            }
-                        ],
-                        "pageInfo": {
-                            "hasNextPage": false,
-                            "hasPreviousPage": false
-                        }
-                    }
-                }
-            }
-            """;
-        
-        mockWebServer.enqueue(new MockResponse()
-            .setBody(mockResponse)
-            .addHeader("Content-Type", "application/json")
-            .setResponseCode(200));
-        
+        enqueueFixture("admin-graphql/products/products-page-1.json");
+
         // When
-        StepVerifier.create(productService.getProducts(TEST_SHOP, TEST_ACCESS_TOKEN, 10, null, null))
+        StepVerifier.create(shopifyApi.getProducts().getProducts(shop, ACCESS_TOKEN, 10, null, null))
             .assertNext(productConnection -> {
-                assertThat(productConnection).isNotNull();
-                assertThat(productConnection.getEdges()).hasSize(1);
-                
+                assertThat(productConnection.getEdges()).hasSize(2);
+
                 Product product = productConnection.getEdges().get(0).getNode();
-                assertThat(product.getId()).isEqualTo("gid://shopify/Product/123");
-                assertThat(product.getTitle()).isEqualTo("Test Product");
-                assertThat(product.getHandle()).isEqualTo("test-product");
-                assertThat(product.getVendor()).isEqualTo("Test Vendor");
-                assertThat(product.getTags()).containsExactly("tag1", "tag2");
+                assertThat(product.getId().getValue()).isEqualTo("gid://shopify/Product/20995642");
+                assertThat(product.getTitle()).isEqualTo("Element");
+                assertThat(product.getHandle()).isEqualTo("element");
+                assertThat(product.getVendor()).isEqualTo("Arbor");
+                assertThat(product.getTags()).containsExactly("winter");
             })
             .expectComplete()
-            .verify(Duration.ofSeconds(5));
-        
-        // Verify that the request was made
-        assertThat(mockWebServer.getRequestCount()).isGreaterThan(0);
+            .verify(TIMEOUT);
+
+        // Then: one POST to the Admin GraphQL endpoint of the configured API version
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(1);
+        RecordedRequest request = takeRequest();
+        assertThat(request.getMethod()).isEqualTo("POST");
+        assertThat(request.getPath()).isEqualTo("/admin/api/2026-10/graphql.json");
+        assertThat(request.getHeader("X-Shopify-Access-Token")).isEqualTo(ACCESS_TOKEN);
+        assertThat(request.getHeader("Content-Type")).startsWith("application/json");
+        assertThat(request.getHeader("User-Agent")).isNotBlank();
+
+        JsonNode body = json(request);
+        assertThat(query(body)).startsWith("query getProducts(");
+        assertThat(body.path("variables").path("first").asInt()).isEqualTo(10);
+        assertThat(body.path("variables").has("after")).isFalse();
     }
-    
+
     @Test
-    @org.junit.jupiter.api.Order(2)
-    @DisplayName("Should successfully fetch orders via REST API")
+    @DisplayName("Should send REST requests to the configured API version")
     void testRestOrderQuery() throws Exception {
         // Given
-        String mockResponse = """
-            {
-                "orders": [
-                    {
-                        "id": 12345,
-                        "order_number": 1001,
-                        "email": "test@example.com",
-                        "total_price": "100.00",
-                        "currency": "USD",
-                        "financial_status": "paid",
-                        "fulfillment_status": "fulfilled",
-                        "created_at": "2024-01-01T00:00:00Z",
-                        "updated_at": "2024-01-01T00:00:00Z",
-                        "line_items": [
-                            {
-                                "id": 1,
-                                "product_id": 123,
-                                "title": "Test Product",
-                                "quantity": 2,
-                                "price": "50.00"
-                            }
-                        ]
-                    }
-                ]
-            }
-            """;
-        
-        mockWebServer.enqueue(new MockResponse()
-            .setBody(mockResponse)
-            .addHeader("Content-Type", "application/json")
-            .setResponseCode(200));
-        
+        enqueueFixture("rest/orders.json");
+
         // When
-        StepVerifier.create(orderService.getOrders(TEST_SHOP, TEST_ACCESS_TOKEN, null, null, null))
+        StepVerifier.create(shopifyApi.getRestOrders().getOrders(shop, ACCESS_TOKEN, 25, "any", null))
             .assertNext(orders -> {
                 assertThat(orders).hasSize(1);
-                
+
+                // RestOrderService maps REST JSON to the GraphQL-shaped Order: fields whose REST and
+                // GraphQL names are equal are filled. The others are a known defect, asserted in
+                // ShopifyApiMockIntegrationTest "Should successfully fetch orders via REST API".
                 Order order = orders.get(0);
-                assertThat(order.getId()).isEqualTo(12345L);
-                assertThat(order.getOrderNumber()).isEqualTo(1001);
-                assertThat(order.getEmail()).isEqualTo("test@example.com");
-                assertThat(order.getTotalPrice()).isEqualTo(new BigDecimal("100.00"));
-                assertThat(order.getFinancialStatus()).isEqualTo("paid");
-                // Note: line_items in REST API returns a different structure than GraphQL
+                assertThat(order.getId().getValue()).isEqualTo("450789469");
+                assertThat(order.getName()).isEqualTo("#1001");
+                assertThat(order.getEmail()).isEqualTo("bob.norman@mail.example.com");
+                assertThat(order.getConfirmed()).isTrue();
             })
             .expectComplete()
-            .verify(Duration.ofSeconds(5));
-        
-        // Verify that the request was made
-        assertThat(mockWebServer.getRequestCount()).isGreaterThan(0);
+            .verify(TIMEOUT);
+
+        // Then: one version prefix, the access token header, and the filters as query parameters
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(1);
+        RecordedRequest request = takeRequest();
+        assertThat(request.getMethod()).isEqualTo("GET");
+        assertThat(request.getRequestUrl().encodedPath()).isEqualTo("/admin/api/2026-10/orders.json");
+        assertThat(request.getRequestUrl().queryParameter("limit")).isEqualTo("25");
+        assertThat(request.getRequestUrl().queryParameter("status")).isEqualTo("any");
+        assertThat(request.getHeader("X-Shopify-Access-Token")).isEqualTo(ACCESS_TOKEN);
     }
-    
+
     @Test
-    @org.junit.jupiter.api.Order(3)
     @DisplayName("Should handle rate limiting correctly")
-    void testRateLimiting() throws Exception {
-        // Given - First response with rate limit headers
+    void testRateLimiting() {
+        // Given - first response is a 429 that asks to wait 0.3 seconds
         mockWebServer.enqueue(new MockResponse()
-            .setBody("{\"errors\":\"Throttled\"}")
+            .setBody("{\"errors\":\"Exceeded 2 calls per second for api client. Reduce request rates to resume uninterrupted service.\"}")
             .addHeader("Content-Type", "application/json")
-            .addHeader("Retry-After", "1")  // Reduced retry time
+            .addHeader("Retry-After", "0.3")
             .setResponseCode(429));
-        
-        // Second response succeeds
-        String successResponse = """
-            {
-                "data": {
-                    "products": {
-                        "edges": [],
-                        "pageInfo": {
-                            "hasNextPage": false,
-                            "hasPreviousPage": false
-                        }
-                    }
-                }
-            }
-            """;
-        
-        mockWebServer.enqueue(new MockResponse()
-            .setBody(successResponse)
-            .addHeader("Content-Type", "application/json")
-            .setResponseCode(200));
-        
-        // When - with timeout
-        StepVerifier.create(productService.getProducts(TEST_SHOP, TEST_ACCESS_TOKEN, 10, null, null))
-            .assertNext(productConnection -> {
-                assertThat(productConnection).isNotNull();
-                assertThat(productConnection.getEdges()).isEmpty();
-            })
+        enqueueFixture("admin-graphql/products/products-page-2.json");
+
+        // When
+        Duration elapsed = StepVerifier.create(shopifyApi.getProducts().getProducts(shop, ACCESS_TOKEN, 10, null, null))
+            .assertNext(productConnection -> assertThat(productConnection.getEdges()).hasSize(1))
             .expectComplete()
-            .verify(Duration.ofSeconds(5));
-        
-        // Then verify retry happened
-        assertThat(mockWebServer.getRequestCount()).isGreaterThanOrEqualTo(2);
+            .verify(TIMEOUT);
+
+        // Then - one retry, after the time Retry-After asks for (without the header the wait would be 1 second)
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
+        assertThat(elapsed).isBetween(Duration.ofMillis(250), Duration.ofMillis(950));
     }
-    
+
     @Test
-    @org.junit.jupiter.api.Order(4)
     @DisplayName("Should handle API errors gracefully")
-    void testApiErrorHandling() throws Exception {
-        // Given
-        String errorResponse = """
-            {
-                "errors": [
-                    {
-                        "message": "Field 'invalidField' doesn't exist on type 'Product'",
-                        "extensions": {
-                            "code": "GRAPHQL_VALIDATION_FAILED"
-                        }
-                    }
-                ]
-            }
-            """;
-        
-        mockWebServer.enqueue(new MockResponse()
-            .setBody(errorResponse)
-            .addHeader("Content-Type", "application/json")
-            .setResponseCode(400));
-        
+    void testApiErrorHandling() {
+        // Given - Shopify answers a document that fails validation with 200 and top-level errors
+        enqueueFixture("admin-graphql/errors/validation-error.json");
+
         // When & Then
-        StepVerifier.create(productService.getProducts(TEST_SHOP, TEST_ACCESS_TOKEN, 10, null, null))
-            .expectErrorMatches(throwable -> 
-                throwable.getMessage().contains("GRAPHQL_VALIDATION_FAILED"))
-            .verify(Duration.ofSeconds(5));
+        StepVerifier.create(shopifyApi.getProducts().getProducts(shop, ACCESS_TOKEN, 10, null, null))
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(ShopifyGraphQLException.class)
+                    .isInstanceOf(ShopifyApiException.class)
+                    .hasMessageContaining("Field 'invalidField' doesn't exist on type 'Product'");
+                ShopifyGraphQLException.GraphQLError graphQLError = ((ShopifyGraphQLException) error).getErrors().get(0);
+                assertThat(graphQLError.getExtensions()).contains("undefinedField");
+                assertThat(graphQLError.getLocations().get(0).getLine()).isEqualTo(5);
+            })
+            .verify(TIMEOUT);
+
+        // A validation error is final: no retry
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(1);
     }
-    
+
     @Test
-    @org.junit.jupiter.api.Order(5)
     @DisplayName("Should handle network timeouts")
     void testNetworkTimeout() {
         // Given - Delayed response to trigger timeout
         mockWebServer.enqueue(new MockResponse()
             .setBody("{}")
             .setBodyDelay(6, TimeUnit.SECONDS));  // Delay longer than client timeout
-        
+
         // When & Then
-        StepVerifier.create(productService.getProducts(TEST_SHOP, TEST_ACCESS_TOKEN, 10, null, null))
+        StepVerifier.create(shopifyApi.getProducts().getProducts(shop, ACCESS_TOKEN, 10, null, null))
             .expectErrorMatches(throwable -> {
                 // Check various timeout-related errors
                 String message = throwable.getMessage();

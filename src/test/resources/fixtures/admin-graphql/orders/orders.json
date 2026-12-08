@@ -1,0 +1,62 @@
+{
+  "data": {
+    "orders": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Order/148977776",
+            "cancelReason": null,
+            "cancelledAt": null,
+            "confirmed": true,
+            "createdAt": "2026-11-20T15:04:05Z",
+            "currencyCode": "USD",
+            "email": "bob@example.com",
+            "displayFinancialStatus": "PAID",
+            "displayFulfillmentStatus": "UNFULFILLED",
+            "name": "#1136",
+            "number": 136,
+            "phone": null,
+            "processedAt": "2026-11-20T15:04:05Z",
+            "updatedAt": "2026-11-22T09:30:00Z",
+            "test": false,
+            "totalPrice": "37.40",
+            "subtotalPrice": "30.00",
+            "totalShippingPrice": "5.00",
+            "totalTax": "2.40"
+          },
+          "cursor": "eyJsYXN0X2lkIjoxNDg5Nzc3NzZ9"
+        },
+        {
+          "node": {
+            "id": "gid://shopify/Order/116757651",
+            "cancelReason": "DECLINED",
+            "cancelledAt": "2026-11-19T10:00:00Z",
+            "confirmed": true,
+            "createdAt": "2026-11-18T12:00:00Z",
+            "currencyCode": "USD",
+            "email": null,
+            "displayFinancialStatus": "VOIDED",
+            "displayFulfillmentStatus": "REQUEST_DECLINED",
+            "name": "#1135",
+            "number": 135,
+            "phone": "+16135550111",
+            "processedAt": "2026-11-18T12:00:00Z",
+            "updatedAt": "2026-11-19T10:00:00Z",
+            "test": true,
+            "totalPrice": "9.99",
+            "subtotalPrice": "9.99",
+            "totalShippingPrice": "0.00",
+            "totalTax": "0.00"
+          },
+          "cursor": "eyJsYXN0X2lkIjoxMTY3NTc2NTF9"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "hasPreviousPage": false,
+        "startCursor": "eyJsYXN0X2lkIjoxNDg5Nzc3NzZ9",
+        "endCursor": "eyJsYXN0X2lkIjoxMTY3NTc2NTF9"
+      }
+    }
+  }
+}

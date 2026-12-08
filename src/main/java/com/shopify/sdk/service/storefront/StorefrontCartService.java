@@ -2,6 +2,7 @@ package com.shopify.sdk.service.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.StorefrontGraphQLClient;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.storefront.cart.*;
@@ -23,6 +24,7 @@ import java.util.Map;
 public class StorefrontCartService {
 
     private final StorefrontGraphQLClient storefrontClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     private static final String CART_FRAGMENT = """
@@ -92,15 +94,25 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartCreate")) {
                             JsonNode result = data.get("cartCreate");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart create response", e);
+                        throw new ShopifyApiException("Failed to parse cartcreate response", e);
                     }
                 });
+    }
+
+    private void checkUserErrors(JsonNode result) {
+        JsonNode userErrors = result.path("userErrors");
+        if (userErrors.isArray() && userErrors.size() > 0) {
+            throw new ShopifyApiException("Cart mutation failed: " + userErrors);
+        }
     }
 
     public Mono<Cart> getCart(String shop, String storefrontAccessToken, String cartId) {
@@ -121,8 +133,10 @@ public class StorefrontCartService {
                             return objectMapper.treeToValue(data.get("cart"), Cart.class);
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart response", e);
+                        throw new ShopifyApiException("Failed to parse cartresponse", e);
                     }
                 });
     }
@@ -148,13 +162,16 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartLinesAdd")) {
                             JsonNode result = data.get("cartLinesAdd");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart lines add response", e);
+                        throw new ShopifyApiException("Failed to parse cartlines add response", e);
                     }
                 });
     }
@@ -180,13 +197,16 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartLinesUpdate")) {
                             JsonNode result = data.get("cartLinesUpdate");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart lines update response", e);
+                        throw new ShopifyApiException("Failed to parse cartlines update response", e);
                     }
                 });
     }
@@ -211,13 +231,16 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartLinesRemove")) {
                             JsonNode result = data.get("cartLinesRemove");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart lines remove response", e);
+                        throw new ShopifyApiException("Failed to parse cartlines remove response", e);
                     }
                 });
     }
@@ -243,13 +266,16 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartDiscountCodesUpdate")) {
                             JsonNode result = data.get("cartDiscountCodesUpdate");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart discount codes update response", e);
+                        throw new ShopifyApiException("Failed to parse cartdiscount codes update response", e);
                     }
                 });
     }
@@ -274,13 +300,16 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartBuyerIdentityUpdate")) {
                             JsonNode result = data.get("cartBuyerIdentityUpdate");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart buyer identity update response", e);
+                        throw new ShopifyApiException("Failed to parse cartbuyer identity update response", e);
                     }
                 });
     }
@@ -306,13 +335,16 @@ public class StorefrontCartService {
                         JsonNode data = response.getData();
                         if (data != null && data.has("cartNoteUpdate")) {
                             JsonNode result = data.get("cartNoteUpdate");
+                            checkUserErrors(result);
                             if (result.has("cart") && !result.get("cart").isNull()) {
                                 return objectMapper.treeToValue(result.get("cart"), Cart.class);
                             }
                         }
                         return null;
+                    } catch (ShopifyApiException e) {
+                        throw e;
                     } catch (Exception e) {
-                        throw new ShopifyApiException("Failed to parse cart note update response", e);
+                        throw new ShopifyApiException("Failed to parse cartnote update response", e);
                     }
                 });
     }

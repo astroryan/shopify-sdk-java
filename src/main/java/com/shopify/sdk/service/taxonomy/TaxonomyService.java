@@ -2,6 +2,7 @@ package com.shopify.sdk.service.taxonomy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopify.sdk.config.ShopifyObjectMapper;
 import com.shopify.sdk.client.ShopifyGraphQLClient;
 import com.shopify.sdk.exception.ShopifyApiException;
 import com.shopify.sdk.model.taxonomy.TaxonomyCategory;
@@ -18,6 +19,7 @@ import java.util.Map;
 public class TaxonomyService {
 
     private final ShopifyGraphQLClient graphQLClient;
+    @ShopifyObjectMapper
     private final ObjectMapper objectMapper;
 
     public Mono<JsonNode> getTaxonomy(String shop, String accessToken) {
