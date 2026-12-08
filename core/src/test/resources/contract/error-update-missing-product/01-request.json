@@ -1,0 +1,10 @@
+{
+  "method": "PUT",
+  "path": "/api/products/missing",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": {
+    "name": "sdk-contract-missing"
+  }
+}

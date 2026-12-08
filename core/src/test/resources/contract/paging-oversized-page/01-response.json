@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "products": [
+      {"id": "p1", "name": "Seeded product 1", "price": "1000"},
+      {"id": "p2", "name": "Seeded product 2", "price": "2000"},
+      {"id": "p3", "name": "Seeded product 3", "price": "3000"}
+    ]
+  }
+}

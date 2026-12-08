@@ -1,0 +1,8 @@
+{
+  "method": "GET",
+  "path": "/api/store",
+  "headers": {
+    "Authorization": "Bearer sample-token",
+    "Accept": "application/json"
+  }
+}

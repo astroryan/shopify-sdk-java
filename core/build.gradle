@@ -16,6 +16,8 @@ dependencies {
 
     testFixturesApi 'org.junit.jupiter:junit-jupiter'
     testFixturesApi 'org.assertj:assertj-core'
+    // MockContractBackend, the fixture player every platform module runs its contract tests on
+    testFixturesApi "com.squareup.okhttp3:mockwebserver:${okhttpVersion}"
 }
 
 // The contract kit is used by the platform modules of this build and is not published: published
