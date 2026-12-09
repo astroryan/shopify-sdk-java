@@ -12,7 +12,8 @@ import java.util.Objects;
  *                    {@code read_product}, {@code write_order}
  * @param redirectUri the callback URL registered for the app; null when the application never runs
  *                    the authorization flow itself
- * @param webhookKey  the webhook verification key; null when the application receives no webhooks
+ * @param webhookKey  the webhook verification key; null when the application receives no webhooks.
+ *                    A blank key is refused
  * @param frontApiKey the Front API key; null to call the Front API with the client ID alone, which
  *                    Cafe24 counts as unauthenticated and limits more strictly
  * @param ordersSince a moment before which no mall of this app has an order, such as the day the
@@ -28,6 +29,11 @@ public record Cafe24App(String clientId, String clientSecret, List<String> scope
         Objects.requireNonNull(clientId, "clientId");
         Objects.requireNonNull(clientSecret, "clientSecret");
         scopes = scopes != null ? List.copyOf(scopes) : List.of();
+        // An empty key would be "matched" by a delivery with an empty X-API-Key header
+        if (webhookKey != null && webhookKey.isBlank()) {
+            throw new IllegalArgumentException("The Cafe24 webhook key is blank. Give the app's webhook verification "
+                + "key, or none (null) when the application receives no webhooks");
+        }
     }
 
     public static Builder builder() {

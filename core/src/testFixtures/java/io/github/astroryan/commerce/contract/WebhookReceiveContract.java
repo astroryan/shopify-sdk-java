@@ -3,10 +3,14 @@ package io.github.astroryan.commerce.contract;
 import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +35,35 @@ public abstract class WebhookReceiveContract {
 
     /** A delivery whose signature or key is wrong. */
     protected abstract WebhookRequest forgedDelivery();
+
+    /**
+     * What the platform's check of a genuine delivery proves: a signature over the body, or only the
+     * possession of a shared key.
+     */
+    protected abstract WebhookAssurance assurance();
+
+    @Test
+    void aGenuineDeliverySaysHowItWasAuthenticated() {
+        assertThat(verifier().verify(orderCreatedDelivery()).assurance()).isEqualTo(assurance());
+        assertThat(verifier().verify(unmappedTopicDelivery()).assurance()).isEqualTo(assurance());
+        // A delivery a platform verifier lets pass without a signature must say so itself
+        assertThat(assurance()).isNotEqualTo(WebhookAssurance.UNSIGNED);
+    }
+
+    @Test
+    void aVerifiedDeliveryIsASnapshotThatAHandlerCannotChange() {
+        WebhookRequest request = orderCreatedDelivery();
+        byte[] arrived = request.body();
+        VerifiedWebhook webhook = verifier().verify(request);
+        JsonNode parsed = webhook.json();
+
+        // What a careless handler does to the bytes it was given, and to the request's
+        Arrays.fill(webhook.body(), (byte) '0');
+        Arrays.fill(request.body(), (byte) '0');
+
+        assertThat(webhook.body()).isEqualTo(arrived);
+        assertThat(webhook.json()).isEqualTo(parsed);
+    }
 
     @Test
     void aGenuineDeliveryIsVerifiedAndNamesItsStoreAndTopic() {

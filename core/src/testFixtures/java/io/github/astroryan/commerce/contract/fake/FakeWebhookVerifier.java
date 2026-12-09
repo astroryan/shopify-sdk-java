@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
@@ -59,6 +60,11 @@ public final class FakeWebhookVerifier implements WebhookVerifier {
             }
 
             @Override
+            public WebhookAssurance assurance() {
+                return WebhookAssurance.SHARED_KEY;
+            }
+
+            @Override
             public StoreRef store() {
                 return store;
             }
@@ -80,7 +86,7 @@ public final class FakeWebhookVerifier implements WebhookVerifier {
 
             @Override
             public byte[] body() {
-                return body;
+                return body.clone();
             }
 
             @Override

@@ -11,6 +11,7 @@ import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.shoplineglobal.ShoplineGlobalApp;
 import io.github.astroryan.commerce.shoplineglobal.auth.ShoplineGlobalSigner;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
@@ -42,8 +43,10 @@ public final class ShoplineGlobalWebhookVerifier implements WebhookVerifier {
 
     @Override
     public VerifiedWebhook verify(WebhookRequest request) {
+        // One copy of the bytes that arrived: it is verified, kept, and never handed out itself
+        byte[] body = request.body();
         String signature = request.header(SIGNATURE_HEADER);
-        if (signature == null || !signatureMatches(signature.trim(), signer.hmacSha256(request.body()))) {
+        if (signature == null || !signatureMatches(signature.trim(), signer.hmacSha256(body))) {
             throw refused("the signature is missing or does not match the body");
         }
         String topic = request.header(TOPIC_HEADER);
@@ -55,7 +58,7 @@ public final class ShoplineGlobalWebhookVerifier implements WebhookVerifier {
             throw refused("the header " + SHOP_DOMAIN_HEADER + " does not name a myshopline.com store: " + domain);
         }
         StoreRef store = StoreRef.of(Platform.SHOPLINE_GLOBAL, domain.substring(0, domain.length() - DOMAIN_SUFFIX.length()));
-        return new Verified(mapper, store, topic, request.header(WEBHOOK_ID_HEADER), request.body());
+        return new Verified(mapper, store, topic, request.header(WEBHOOK_ID_HEADER), body);
     }
 
     /**
@@ -73,12 +76,51 @@ public final class ShoplineGlobalWebhookVerifier implements WebhookVerifier {
         return new WebhookVerificationException(Platform.SHOPLINE_GLOBAL, "The webhook is refused: " + reason);
     }
 
-    private record Verified(ObjectMapper mapper, StoreRef store, String topic, String deliveryId, byte[] body)
-        implements VerifiedWebhook {
+    private static final class Verified implements VerifiedWebhook {
+
+        private final ObjectMapper mapper;
+        private final StoreRef store;
+        private final String topic;
+        private final String deliveryId;
+        private final byte[] body;
+
+        private Verified(ObjectMapper mapper, StoreRef store, String topic, String deliveryId, byte[] body) {
+            this.mapper = mapper;
+            this.store = store;
+            this.topic = topic;
+            this.deliveryId = deliveryId;
+            this.body = body;
+        }
 
         @Override
         public Platform platform() {
             return Platform.SHOPLINE_GLOBAL;
+        }
+
+        /** The HMAC covers the body; the store and the topic are headers outside it. */
+        @Override
+        public WebhookAssurance assurance() {
+            return WebhookAssurance.SIGNED_BODY;
+        }
+
+        @Override
+        public StoreRef store() {
+            return store;
+        }
+
+        @Override
+        public String topic() {
+            return topic;
+        }
+
+        @Override
+        public String deliveryId() {
+            return deliveryId;
+        }
+
+        @Override
+        public byte[] body() {
+            return body.clone();
         }
 
         @Override

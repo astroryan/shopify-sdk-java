@@ -8,6 +8,7 @@ import io.github.astroryan.commerce.cafe24.Cafe24App;
 import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
@@ -23,6 +24,9 @@ import java.util.Optional;
  *
  * <p><b>The key is a static shared secret and nothing signs the body.</b> A delivery that passes
  * comes from someone who knows the key; that the body is unchanged is not checked and cannot be.
+ * Every delivery therefore has the assurance {@link WebhookAssurance#SHARED_KEY}, which a handler
+ * for several platforms must tell from a signed body. A blank key is no key: it is refused in
+ * {@code Cafe24App}, and a delivery with a blank header is refused whatever is configured.
  * Cafe24 also says deliveries can be missed: reconcile through the API (the webhook log of the
  * Admin client) where that matters.
  *
@@ -60,18 +64,20 @@ public final class Cafe24WebhookVerifier implements WebhookVerifier {
 
     @Override
     public VerifiedWebhook verify(WebhookRequest request) {
-        if (app.webhookKey() == null) {
+        if (app.webhookKey() == null || app.webhookKey().isBlank()) {
             throw refused("The app has no webhook key configured");
         }
         String sent = request.header(KEY_HEADER);
-        if (sent == null || !MessageDigest.isEqual(sent.getBytes(StandardCharsets.UTF_8),
+        // A blank header is never a key, whatever is configured
+        if (sent == null || sent.isBlank() || !MessageDigest.isEqual(sent.getBytes(StandardCharsets.UTF_8),
                 app.webhookKey().getBytes(StandardCharsets.UTF_8))) {
             throw refused("The key of the delivery is not the app's webhook key");
         }
-        // Only now is the body parsed
+        // Only now is the body parsed, from one copy of the bytes that arrived
+        byte[] body = request.body();
         JsonNode json;
         try {
-            json = mapper.readTree(request.body());
+            json = mapper.readTree(body);
         } catch (IOException e) {
             throw refused("The body of the delivery is not JSON");
         }
@@ -80,7 +86,7 @@ public final class Cafe24WebhookVerifier implements WebhookVerifier {
             throw refused("The delivery names no event number or no mall");
         }
         return new Delivery(StoreRef.of(Platform.CAFE24, mallId), json.get("event_no").asInt(),
-            request.header(DELIVERY_HEADER), request.body(), json);
+            request.header(DELIVERY_HEADER), body, json);
     }
 
     private static WebhookVerificationException refused(String message) {
@@ -108,6 +114,12 @@ public final class Cafe24WebhookVerifier implements WebhookVerifier {
             return Platform.CAFE24;
         }
 
+        /** The sender knew the app's key. Nothing signs the body, the mall or the event number. */
+        @Override
+        public WebhookAssurance assurance() {
+            return WebhookAssurance.SHARED_KEY;
+        }
+
         @Override
         public StoreRef store() {
             return store;
@@ -130,12 +142,12 @@ public final class Cafe24WebhookVerifier implements WebhookVerifier {
 
         @Override
         public byte[] body() {
-            return body;
+            return body.clone();
         }
 
         @Override
         public JsonNode json() {
-            return json;
+            return json.deepCopy();
         }
 
         @Override

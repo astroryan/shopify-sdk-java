@@ -57,6 +57,11 @@ class FakeAdapterContractTest {
         }
 
         @Override
+        protected io.github.astroryan.commerce.webhook.WebhookAssurance assurance() {
+            return io.github.astroryan.commerce.webhook.WebhookAssurance.SHARED_KEY;
+        }
+
+        @Override
         protected WebhookRequest orderCreatedDelivery() {
             return FakeWebhookVerifier.delivery(KEY, "fake-store", "orders/create", "delivery-1", "{\"id\":\"order-1\"}");
         }

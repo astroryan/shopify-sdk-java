@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
@@ -59,8 +60,10 @@ public final class ShopifyWebhookVerifier implements WebhookVerifier {
 
     @Override
     public VerifiedWebhook verify(WebhookRequest request) {
+        // One copy of the bytes that arrived: it is verified, kept, and never handed out itself
+        byte[] body = request.body();
         String received = request.header(HMAC);
-        if (received == null || !MessageDigest.isEqual(digest(request.body()), decode(received))) {
+        if (received == null || !MessageDigest.isEqual(digest(body), decode(received))) {
             throw new WebhookVerificationException(Platform.SHOPIFY, "The " + HMAC + " header is missing or does not match the body");
         }
         String shop = request.header(SHOP_DOMAIN);
@@ -68,7 +71,7 @@ public final class ShopifyWebhookVerifier implements WebhookVerifier {
         if (shop == null || shop.isBlank() || topic == null || topic.isBlank()) {
             throw new WebhookVerificationException(Platform.SHOPIFY, "The delivery has no " + SHOP_DOMAIN + " or no " + TOPIC + " header");
         }
-        return new Verified(StoreRef.of(Platform.SHOPIFY, shop), topic, request.header(WEBHOOK_ID), request.body(), mapper);
+        return new Verified(StoreRef.of(Platform.SHOPIFY, shop), topic, request.header(WEBHOOK_ID), body, mapper);
     }
 
     private byte[] digest(byte[] body) {
@@ -89,11 +92,51 @@ public final class ShopifyWebhookVerifier implements WebhookVerifier {
         }
     }
 
-    private record Verified(StoreRef store, String topic, String deliveryId, byte[] body, ObjectMapper mapper) implements VerifiedWebhook {
+    private static final class Verified implements VerifiedWebhook {
+
+        private final StoreRef store;
+        private final String topic;
+        private final String deliveryId;
+        private final byte[] body;
+        private final ObjectMapper mapper;
+
+        private Verified(StoreRef store, String topic, String deliveryId, byte[] body, ObjectMapper mapper) {
+            this.store = store;
+            this.topic = topic;
+            this.deliveryId = deliveryId;
+            this.body = body;
+            this.mapper = mapper;
+        }
 
         @Override
         public Platform platform() {
             return Platform.SHOPIFY;
+        }
+
+        /** The HMAC covers the body; the shop and the topic are headers outside it. */
+        @Override
+        public WebhookAssurance assurance() {
+            return WebhookAssurance.SIGNED_BODY;
+        }
+
+        @Override
+        public StoreRef store() {
+            return store;
+        }
+
+        @Override
+        public String topic() {
+            return topic;
+        }
+
+        @Override
+        public String deliveryId() {
+            return deliveryId;
+        }
+
+        @Override
+        public byte[] body() {
+            return body.clone();
         }
 
         @Override

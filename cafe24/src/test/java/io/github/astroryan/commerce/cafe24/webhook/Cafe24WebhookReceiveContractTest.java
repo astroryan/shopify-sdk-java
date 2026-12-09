@@ -8,6 +8,7 @@ import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.json.CommerceJson;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,12 @@ class Cafe24WebhookReceiveContractTest extends WebhookReceiveContract {
     @Override
     protected StoreRef store() {
         return MALL;
+    }
+
+    /** Cafe24 authenticates the sender by a shared key and signs nothing. */
+    @Override
+    protected WebhookAssurance assurance() {
+        return WebhookAssurance.SHARED_KEY;
     }
 
     @Override
@@ -104,5 +111,38 @@ class Cafe24WebhookReceiveContractTest extends WebhookReceiveContract {
             Cafe24App.builder().clientId("app-id").clientSecret("app-secret").build(), CommerceJson.mapper());
 
         assertThatThrownBy(() -> keyless.verify(delivery("", 90023))).isInstanceOf(WebhookVerificationException.class);
+    }
+
+    @Test
+    void aBlankKeyIsRefusedWhenTheAppIsConfiguredSoThatAnEmptyHeaderCanMatchNothing() {
+        // An empty configured key used to be "matched" by a delivery with an empty X-API-Key header
+        for (String blank : List.of("", " ", "\t")) {
+            assertThatThrownBy(() -> Cafe24App.builder().clientId("app-id").clientSecret("app-secret").webhookKey(blank).build())
+                .as("webhook key '%s'", blank)
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("webhook key");
+        }
+    }
+
+    @Test
+    void aBlankHeaderIsRefusedWhateverIsConfigured() {
+        // Blank keys the verifier is handed past the app's own check: a record made by a mapper, a subclass of a test
+        Cafe24App blankKeyApp = org.mockito.Mockito.mock(Cafe24App.class);
+        for (String blank : List.of("", " ")) {
+            org.mockito.Mockito.when(blankKeyApp.webhookKey()).thenReturn(blank);
+            Cafe24WebhookVerifier misconfigured = new Cafe24WebhookVerifier(blankKeyApp, CommerceJson.mapper());
+            assertThatThrownBy(() -> misconfigured.verify(delivery(blank, 90023))).isInstanceOf(WebhookVerificationException.class);
+        }
+        for (String blank : List.of("", " ", "\t")) {
+            assertThatThrownBy(() -> verifier.verify(delivery(blank, 90023))).isInstanceOf(WebhookVerificationException.class);
+        }
+    }
+
+    @Test
+    void theParsedBodyCannotBeChangedForTheNextHandler() {
+        VerifiedWebhook webhook = verifier.verify(delivery(KEY, 90023));
+
+        ((com.fasterxml.jackson.databind.node.ObjectNode) webhook.json().path("resource")).put("order_id", "changed");
+
+        assertThat(webhook.json().path("resource").path("order_id").asText()).isEqualTo("20261209-0000013");
     }
 }

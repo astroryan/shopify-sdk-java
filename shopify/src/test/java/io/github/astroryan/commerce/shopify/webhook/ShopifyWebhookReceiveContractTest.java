@@ -39,6 +39,11 @@ class ShopifyWebhookReceiveContractTest extends WebhookReceiveContract {
     }
 
     @Override
+    protected io.github.astroryan.commerce.webhook.WebhookAssurance assurance() {
+        return io.github.astroryan.commerce.webhook.WebhookAssurance.SIGNED_BODY;
+    }
+
+    @Override
     protected StoreRef store() {
         return MockShopify.STORE;
     }
