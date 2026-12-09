@@ -33,6 +33,11 @@ import java.util.List;
  * an HTTP 5xx and Shopify applies them once. The key is new for every call unless the request has
  * {@code ShopifyInventory.idempotencyKey(..)}: a caller that calls again after a failure passes the
  * key of the first call.
+ *
+ * <p>Both writes carry {@code changeFromQuantity}, which Shopify requires on the wire: the quantity of
+ * {@code ShopifyInventory.changeFromQuantity(..)} when the caller gives one, and Shopify then refuses
+ * the write if the location holds another quantity; otherwise an explicit {@code null}, which asks
+ * for no comparison.
  */
 final class ShopifyInventoryOperations implements InventoryOperations {
 
@@ -40,6 +45,12 @@ final class ShopifyInventoryOperations implements InventoryOperations {
     static final String AVAILABLE = "available";
     /** One of the reasons Shopify accepts for a change of a quantity. */
     static final String REASON = "correction";
+    /**
+     * The field of both quantity inputs that holds the quantity expected before the change. The schema of
+     * 2026-10 says of it: "This field is mandatory - you must explicitly pass in a value (even if it's null), or
+     * else you will get an error." It is therefore always sent: the caller's expected quantity, or an explicit null.
+     */
+    static final String CHANGE_FROM_QUANTITY = "changeFromQuantity";
 
     private final ShopifyCommerceClient client;
 
@@ -69,11 +80,14 @@ final class ShopifyInventoryOperations implements InventoryOperations {
             if (request.quantity() == null) {
                 throw client.invalid("quantity", "is required");
             }
+            Integer expected = changeFromQuantity(request.extensions());
             return variant(productId, variantId, false).flatMap(variant -> {
                 InventoryItem item = variant.inventoryItem();
+                InventoryQuantityInput.Builder quantity = InventoryQuantityInput.builder().inventoryItemId(item.id())
+                    .locationId(request.locationId()).quantity(request.quantity());
                 InventorySetQuantitiesInput input = InventorySetQuantitiesInput.builder().name(AVAILABLE).reason(REASON)
-                    .quantities(List.of(InventoryQuantityInput.builder().inventoryItemId(item.id())
-                        .locationId(request.locationId()).quantity(request.quantity()).build()))
+                    .quantities(List.of((expected != null ? quantity.changeFromQuantity(expected)
+                        : quantity.sentAsNull(CHANGE_FROM_QUANTITY)).build()))
                     .build();
                 return client.execute(AdminMutations.inventorySetQuantities(input).idempotent(key)
                         .select(payload -> payload.inventoryAdjustmentGroup(ShopifyInventoryOperations::changes)))
@@ -93,11 +107,14 @@ final class ShopifyInventoryOperations implements InventoryOperations {
             if (request.delta() == null) {
                 throw client.invalid("delta", "is required");
             }
+            Integer expected = changeFromQuantity(request.extensions());
             return variant(productId, variantId, false).flatMap(variant -> {
                 InventoryItem item = variant.inventoryItem();
+                InventoryChangeInput.Builder change = InventoryChangeInput.builder().delta(request.delta())
+                    .inventoryItemId(item.id()).locationId(request.locationId());
                 InventoryAdjustQuantitiesInput input = InventoryAdjustQuantitiesInput.builder().name(AVAILABLE).reason(REASON)
-                    .changes(List.of(InventoryChangeInput.builder().delta(request.delta()).inventoryItemId(item.id())
-                        .locationId(request.locationId()).build()))
+                    .changes(List.of((expected != null ? change.changeFromQuantity(expected)
+                        : change.sentAsNull(CHANGE_FROM_QUANTITY)).build()))
                     .build();
                 return client.execute(AdminMutations.inventoryAdjustQuantities(input).idempotent(key)
                         .select(payload -> payload.inventoryAdjustmentGroup(ShopifyInventoryOperations::changes)))
@@ -142,6 +159,13 @@ final class ShopifyInventoryOperations implements InventoryOperations {
             .findFirst().orElse(null);
     }
 
+    // The quantity the caller expects before the change, or null for no comparison. The extension was already
+    // selected for the key, so a foreign one is not reported a second time
+    private static Integer changeFromQuantity(Extensions<InventoryExtension> extensions) {
+        return extensions.select(Platform.SHOPIFY, ShopifyInventory.class, (platform, type) -> { })
+            .map(ShopifyInventory::changeFromQuantity).orElse(null);
+    }
+
     private String key(Extensions<InventoryExtension> extensions) {
         String key = extensions.select(Platform.SHOPIFY, ShopifyInventory.class, client.ignored)
             .map(ShopifyInventory::idempotencyKey).orElse(null);
@@ -155,6 +179,6 @@ final class ShopifyInventoryOperations implements InventoryOperations {
     }
 
     private static Extensions<InventoryExtension> extension(InventoryItem item) {
-        return Extensions.of(List.of(new ShopifyInventory(null, item.id())));
+        return Extensions.of(List.of(new ShopifyInventory(null, item.id(), null)));
     }
 }

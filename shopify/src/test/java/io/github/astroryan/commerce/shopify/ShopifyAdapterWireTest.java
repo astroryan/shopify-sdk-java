@@ -12,6 +12,7 @@ import io.github.astroryan.commerce.model.CreateCustomer;
 import io.github.astroryan.commerce.model.CreateFulfillment;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
+import io.github.astroryan.commerce.model.FulfillmentLine;
 import io.github.astroryan.commerce.model.FulfillmentStatus;
 import io.github.astroryan.commerce.model.InventoryLevel;
 import io.github.astroryan.commerce.model.Money;
@@ -20,6 +21,7 @@ import io.github.astroryan.commerce.model.OrderQuery;
 import io.github.astroryan.commerce.model.OrderStatus;
 import io.github.astroryan.commerce.model.PaymentStatus;
 import io.github.astroryan.commerce.model.ProductQuery;
+import io.github.astroryan.commerce.model.SetInventory;
 import io.github.astroryan.commerce.model.UpdateTracking;
 import io.github.astroryan.commerce.model.UpdateVariant;
 import io.github.astroryan.commerce.model.WebhookTopic;
@@ -32,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -180,13 +183,51 @@ class ShopifyAdapterWireTest {
             .startsWith("mutation inventoryAdjustQuantities($input: InventoryAdjustQuantitiesInput!, $idempotencyKey: String!)")
             .contains("inventoryAdjustQuantities(input: $input) @idempotent(key: $idempotencyKey)")
             .contains("userErrors { code field message }");
+        // Corrected by the review of 2026-12-09: this assertion held the variables without changeFromQuantity.
+        // The stored schema requires the key, also for "no check": it is on the wire as an explicit null
         assertThat(first.path("variables").toString()).isEqualTo("{\"input\":{\"reason\":\"correction\",\"name\":\"available\","
-            + "\"changes\":[{\"delta\":3,\"inventoryItemId\":\"gid://shopify/InventoryItem/3101\",\"locationId\":\"gid://shopify/Location/7001\"}]},"
+            + "\"changes\":[{\"delta\":3,\"inventoryItemId\":\"gid://shopify/InventoryItem/3101\",\"locationId\":\"gid://shopify/Location/7001\","
+            + "\"changeFromQuantity\":null}]},"
             + "\"idempotencyKey\":\"key-1\"}");
         mock.takeRequest();
         JsonNode second = mock.takeJson();
         assertThat(second.path("variables").path("idempotencyKey").asText()).isEqualTo("key-of-the-caller");
         assertThat(second.path("variables").path("input").path("changes").get(0).path("delta").asInt()).isEqualTo(-1);
+        assertThat(second.path("variables").path("input").path("changes").get(0).has("changeFromQuantity")).isTrue();
+    }
+
+    @Test
+    void inventoryWritesAlwaysCarryChangeFromQuantityAsNullOrAsTheQuantityTheCallerExpects() {
+        String location = "gid://shopify/Location/7001";
+        String setAnswer = "{\"data\": {\"inventorySetQuantities\": {\"inventoryAdjustmentGroup\": {\"id\": \"gid://shopify/InventoryAdjustmentGroup/9001\", "
+            + "\"changes\": [{\"name\": \"available\", \"delta\": 7, \"quantityAfterChange\": 7}]}, \"userErrors\": []}}}";
+        String adjustAnswer = "{\"data\": {\"inventoryAdjustQuantities\": {\"inventoryAdjustmentGroup\": {\"id\": \"gid://shopify/InventoryAdjustmentGroup/9002\", "
+            + "\"changes\": [{\"name\": \"available\", \"delta\": 2, \"quantityAfterChange\": 9}]}, \"userErrors\": []}}}";
+        for (String answer : new String[] {setAnswer, setAnswer, adjustAnswer}) {
+            mock.enqueueJson(VARIANT);
+            mock.enqueueJson(answer);
+        }
+
+        // No expected quantity: Shopify is told so with an explicit null, not by leaving the key out
+        client.inventory().set("gid://shopify/Product/1101", VARIANT_ID,
+            SetInventory.builder().locationId(location).quantity(7).build()).block();
+        // The caller expects 0 at the location: Shopify refuses the write when it finds another quantity
+        client.inventory().set("gid://shopify/Product/1101", VARIANT_ID,
+            SetInventory.builder().locationId(location).quantity(7).extension(ShopifyInventory.changeFromQuantity(0)).build()).block();
+        client.inventory().adjust("gid://shopify/Product/1101", VARIANT_ID,
+            AdjustInventory.builder().locationId(location).delta(2).extension(ShopifyInventory.changeFromQuantity(7)).build()).block();
+
+        mock.takeRequest();
+        JsonNode set = mock.takeJson().path("variables").path("input").path("quantities").get(0);
+        assertThat(set.toString()).isEqualTo("{\"inventoryItemId\":\"gid://shopify/InventoryItem/3101\",\"locationId\":\"" + location
+            + "\",\"quantity\":7,\"changeFromQuantity\":null}");
+        mock.takeRequest();
+        JsonNode setExpecting = mock.takeJson().path("variables").path("input").path("quantities").get(0);
+        assertThat(setExpecting.path("changeFromQuantity").isInt()).isTrue();
+        assertThat(setExpecting.path("changeFromQuantity").asInt()).isZero();
+        mock.takeRequest();
+        JsonNode adjustExpecting = mock.takeJson().path("variables").path("input").path("changes").get(0);
+        assertThat(adjustExpecting.path("changeFromQuantity").asInt()).isEqualTo(7);
     }
 
     @Test
@@ -340,6 +381,7 @@ class ShopifyAdapterWireTest {
         enqueueContract("fulfillment-create-update-tracking", "01");
         enqueueContract("fulfillment-create-update-tracking", "02");
         enqueueContract("fulfillment-create-update-tracking", "04");
+        enqueueContract("fulfillment-create-update-tracking", "05");
 
         client.fulfillments().create("gid://shopify/Order/5003", samples.sample(CreateFulfillment.class)).block();
         client.fulfillments().updateTracking("gid://shopify/Order/5003", "gid://shopify/Fulfillment/6202",
@@ -354,13 +396,86 @@ class ShopifyAdapterWireTest {
             "{\"trackingInfo\":{\"number\":\"sdk-contract-track-1\",\"url\":\"https://sdk-contract.example/track/1\",\"company\":\"Other\"},"
                 + "\"notifyCustomer\":false,"
                 + "\"lineItemsByFulfillmentOrder\":[{\"fulfillmentOrderId\":\"gid://shopify/FulfillmentOrder/6001\"}]}");
+        // Corrected by the review of 2026-12-09: this test held three requests, the tracking update without a read
+        // before it. The fulfillment is now read first, also for a complete update, so that its order is checked
+        JsonNode read = mock.takeJson();
+        assertThat(read.path("query").asText()).startsWith("query fulfillment($id: ID!").contains("order { id }");
+        assertThat(read.path("variables").path("id").asText()).isEqualTo("gid://shopify/Fulfillment/6202");
         JsonNode update = mock.takeJson();
         assertThat(update.path("query").asText())
             .contains("fulfillmentTrackingInfoUpdate(fulfillmentId: $fulfillmentId, trackingInfoInput: $trackingInfoInput, "
                 + "notifyCustomer: $notifyCustomer)")
             .doesNotContain("fulfillmentTrackingInfoUpdateV2");
         assertThat(update.path("variables").path("notifyCustomer").asBoolean(true)).isFalse();
-        assertThat(mock.server.getRequestCount()).isEqualTo(3);
+        assertThat(mock.server.getRequestCount()).isEqualTo(4);
+    }
+
+    @Test
+    void aTrackingUpdateForAFulfillmentOfAnotherOrderWritesNothingWhetherItIsCompleteOrPartial() {
+        // Fulfillment 6202 belongs to order 5003; the caller names order 5002
+        UpdateTracking complete = UpdateTracking.builder().trackingNumber("other-1").trackingCompany("Other")
+            .trackingUrl("https://sdk-contract.example/track/other").notifyCustomer(true).build();
+        UpdateTracking partial = UpdateTracking.builder().trackingNumber("other-2").build();
+
+        for (UpdateTracking request : new UpdateTracking[] {complete, partial}) {
+            enqueueContract("fulfillment-create-update-tracking", "04");
+
+            CommerceException failure = catchThrowableOfType(CommerceException.class, () -> client.fulfillments()
+                .updateTracking("gid://shopify/Order/5002", "gid://shopify/Fulfillment/6202", request).block());
+
+            assertThat(failure).as("the tracking of another order's fulfillment was changed").isNotNull();
+            assertThat(failure.kind()).isEqualTo(ErrorKind.NOT_FOUND);
+            assertThat(failure).hasMessageContaining("gid://shopify/Fulfillment/6202").hasMessageContaining("gid://shopify/Order/5002");
+        }
+
+        // Two reads, and no mutation: nothing was written and no customer was told
+        assertThat(mock.server.getRequestCount()).isEqualTo(2);
+        assertThat(mock.takeJson().path("query").asText()).startsWith("query fulfillment(");
+        assertThat(mock.takeJson().path("query").asText()).startsWith("query fulfillment(");
+    }
+
+    @Test
+    void aFulfillmentOfSeveralLinesIsNotCreatedWhenOneOfThemCannotBeFulfilledAsRequested() {
+        String order = "gid://shopify/Order/5003";
+        // The order has one open line, 5301, of which 2 are left
+        List<List<FulfillmentLine>> requests = List.of(
+            // all that is left of two lines, one of which is not on the order (or is already shipped)
+            List.of(new FulfillmentLine("gid://shopify/LineItem/5301", null), new FulfillmentLine("gid://shopify/LineItem/5399", null)),
+            List.of(new FulfillmentLine("gid://shopify/LineItem/5399", null), new FulfillmentLine("gid://shopify/LineItem/5301", null)),
+            // a quantity of a line that is not there, beside a line that is
+            List.of(new FulfillmentLine("gid://shopify/LineItem/5301", 1), new FulfillmentLine("gid://shopify/LineItem/5399", 1)),
+            // more than is left
+            List.of(new FulfillmentLine("gid://shopify/LineItem/5301", 3)));
+
+        for (List<FulfillmentLine> lines : requests) {
+            enqueueContract("fulfillment-create-update-tracking", "01");
+
+            ValidationException failure = catchThrowableOfType(ValidationException.class, () -> client.fulfillments()
+                .create(order, CreateFulfillment.builder().lines(lines).notifyCustomer(true).build()).block());
+
+            assertThat(failure).as("a subset of %s was fulfilled", lines).isNotNull();
+            assertThat(failure.fieldErrors()).extracting(FieldError::field).containsExactly("lines");
+        }
+
+        // One read of the fulfillment orders per attempt, and no fulfillmentCreate
+        assertThat(mock.server.getRequestCount()).isEqualTo(requests.size());
+        for (int i = 0; i < requests.size(); i++) {
+            assertThat(mock.takeJson().path("query").asText()).startsWith("query order(");
+        }
+    }
+
+    @Test
+    void aFulfillmentOfTheLinesThatCanAllBeFulfilledIsCreated() {
+        enqueueContract("fulfillment-create-update-tracking", "01");
+        enqueueContract("fulfillment-create-update-tracking", "02");
+
+        client.fulfillments().create("gid://shopify/Order/5003", CreateFulfillment.builder()
+            .lines(List.of(new FulfillmentLine("gid://shopify/LineItem/5301", null))).build()).block();
+
+        mock.takeRequest();
+        assertThat(mock.takeJson().path("variables").path("fulfillment").path("lineItemsByFulfillmentOrder").toString()).isEqualTo(
+            "[{\"fulfillmentOrderId\":\"gid://shopify/FulfillmentOrder/6001\","
+                + "\"fulfillmentOrderLineItems\":[{\"id\":\"gid://shopify/FulfillmentOrderLineItem/6101\",\"quantity\":2}]}]");
     }
 
     @Test

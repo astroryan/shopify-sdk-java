@@ -33,8 +33,15 @@ import java.util.Set;
  * for the ones that hold the requested lines. Nothing is written when the read fails. What is
  * fulfilled must be at one location.
  *
- * <p>{@code updateTracking} replaces the tracking information as a whole on Shopify, so when a field
- * of the request is not set, the fulfillment is read first and the missing fields are taken from it.
+ * <p>{@code create} fulfils what was asked for or nothing: when a requested line is not on an open
+ * fulfillment order, or less of it is left than the request names, it fails before the mutation.
+ * It never ships the lines that happen to be possible and leaves the others out.
+ *
+ * <p>{@code updateTracking} is two requests: the fulfillment is read, then updated. Shopify's
+ * mutation takes the fulfillment's ID alone, so the read is where the order named by the caller is
+ * checked: a fulfillment of another order fails with {@code NOT_FOUND} and nothing is written. The
+ * mutation replaces the tracking information as a whole, so a field the request does not set is
+ * taken from what was read.
  *
  * <p>Neither write carries an idempotency key, so neither is sent again after an HTTP 5xx;
  * {@code list} shows whether the fulfillment was created.
@@ -106,7 +113,9 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
         }
         Map<String, List<FulfillmentOrderLineItemInput>> chosen = new LinkedHashMap<>();
         Set<String> locations = new LinkedHashSet<>();
+        // Per requested order line: how much is still wanted (MAX_VALUE for "all that is left"), and how much was found
         Map<String, Integer> wanted = new LinkedHashMap<>();
+        Map<String, Integer> found = new LinkedHashMap<>();
         lines.forEach(line -> wanted.merge(line.orderLineId(), line.quantity() == null ? Integer.MAX_VALUE : line.quantity(),
             (a, b) -> a == Integer.MAX_VALUE || b == Integer.MAX_VALUE ? Integer.MAX_VALUE : a + b));
         for (FulfillmentOrder fulfillmentOrder : fulfillmentOrders) {
@@ -128,6 +137,7 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
                     int quantity = Math.min(want, remaining);
                     items.add(FulfillmentOrderLineItemInput.builder().id(line.id()).quantity(quantity).build());
                     wanted.put(orderLine, want == Integer.MAX_VALUE ? want : want - quantity);
+                    found.merge(orderLine, quantity, Integer::sum);
                 }
             }
             if (lines.isEmpty() ? open : !items.isEmpty()) {
@@ -137,9 +147,13 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
                 locations.add(location != null ? location.id() : null);
             }
         }
+        // Each requested line by itself: one line that can be fulfilled does not carry another that cannot.
+        // "All that is left" needs at least one unit of that line; a quantity needs all of it
         wanted.forEach((orderLine, left) -> {
-            if (left > 0 && (left != Integer.MAX_VALUE || chosen.isEmpty())) {
-                throw client.invalid("lines", "name order line " + orderLine + ", of which not that much is left to fulfil");
+            boolean satisfied = left == Integer.MAX_VALUE ? found.getOrDefault(orderLine, 0) > 0 : left == 0;
+            if (!satisfied) {
+                throw client.invalid("lines", "name order line " + orderLine + ", of which "
+                    + (found.containsKey(orderLine) ? "not that much" : "nothing") + " is left to fulfil; nothing was fulfilled");
             }
         });
         if (chosen.isEmpty()) {
@@ -158,16 +172,18 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
         return client.call(Capability.FULFILLMENT_UPDATE_TRACKING, () -> {
             client.ignoreForeign(request.extensions());
             client.ignoreForeign(request.scope());
-            boolean complete = request.trackingNumber() != null && request.trackingCompany() != null && request.trackingUrl() != null;
-            Mono<FulfillmentTrackingInput> tracking = complete
-                ? Mono.just(tracking(request.trackingNumber(), request.trackingCompany(), request.trackingUrl()))
-                : client.required(client.execute(AdminQueries.fulfillment(fulfillmentId).select(ShopifyMapping::fulfillment)),
-                        "fulfillment " + fulfillmentId)
-                    .map(current -> ShopifyMapping.fulfillment(client.store(), current))
-                    .map(current -> tracking(
-                        request.trackingNumber() != null ? request.trackingNumber() : current.trackingNumber(),
-                        request.trackingCompany() != null ? request.trackingCompany() : current.trackingCompany(),
-                        request.trackingUrl() != null ? request.trackingUrl() : current.trackingUrl()));
+            // Always read first, also when the request is complete: the mutation takes the fulfillment's ID alone,
+            // so the order named by the caller is checked here, before anything is written or a customer is told
+            String what = "fulfillment " + fulfillmentId + " of order " + orderId;
+            Mono<FulfillmentTrackingInput> tracking = client
+                .required(client.execute(AdminQueries.fulfillment(fulfillmentId).select(ShopifyMapping::fulfillment)), what)
+                .map(current -> ShopifyMapping.fulfillment(client.store(), current))
+                .flatMap(current -> orderId != null && orderId.equals(current.orderId())
+                    ? Mono.just(current) : Mono.<Fulfillment>error(client.notFound(what)))
+                .map(current -> tracking(
+                    request.trackingNumber() != null ? request.trackingNumber() : current.trackingNumber(),
+                    request.trackingCompany() != null ? request.trackingCompany() : current.trackingCompany(),
+                    request.trackingUrl() != null ? request.trackingUrl() : current.trackingUrl()));
             return tracking.flatMap(input -> {
                 AdminMutations.FulfillmentTrackingInfoUpdateMutation update = AdminMutations
                     .fulfillmentTrackingInfoUpdate(fulfillmentId, input)
