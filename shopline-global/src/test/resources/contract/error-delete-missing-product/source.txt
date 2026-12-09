@@ -1,0 +1,4 @@
+01 written by hand 2026-12-09: the specification (shopline-global/spec/openapi-v20260901.json) has no example of a
+   missing product. HTTP 404 is the status of the page "HTTP status code"
+   (docs https://developer.shopline.com/docs/apps/api-instructions-for-use/http-status-code 2026-12-09);
+   {"errors": text} is the error body every operation declares

@@ -1,0 +1,10 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example "Create a customer using email" of create-a-customer, for the customer of the scenario's request
+   (no address, no phone)
+02 SPEC, example "Get all information about a customer" of get-a-customer, for the customer of 01
+03 SPEC, example "Update a customer" of update-a-customer, for the customer of 01 with the new phone and first name
+04 SPEC, example "Delete client" of delete-customer-information, for the customer of 03
+05 written by hand 2026-12-09: the specification has no example of a missing customer for get-a-customer. HTTP 404 is
+   the status of the page "HTTP status code"; {"errors": text} is the error body every operation declares

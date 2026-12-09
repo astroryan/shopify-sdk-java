@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/webhooks.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"webhook": {"topic": "orders/create", "address": "https://sdk-contract.example/webhooks/shopline-global", "api_version": "v20260901"}}}

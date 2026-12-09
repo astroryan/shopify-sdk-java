@@ -1,0 +1,2 @@
+{"status": 200, "headers": {"traceId": "contract-trace-03"},
+ "body": {"variant": {"barcode": "B000000001", "compare_at_price": "11.20", "id": "18074999775283936348752925", "inventory_item_id": "7499977528863367103", "inventory_policy": "deny", "inventory_quantity": 12, "inventory_tracker": true, "option1": "Red", "option2": "L", "price": "10.11", "product_id": "16074999775283433032262925", "required_shipping": true, "sku": "T0000000001", "taxable": true, "title": "Red · L", "weight": "1.20", "weight_unit": "kg"}}}

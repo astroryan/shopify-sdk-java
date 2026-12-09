@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.auth.AccessTokenProvider;
 import io.github.astroryan.commerce.http.ApiCallExecutor;
 import io.github.astroryan.commerce.http.GraphQlInvoker;
 import io.github.astroryan.commerce.http.RestInvoker;
+import io.github.astroryan.commerce.shoplineglobal.adapter.ShoplineGlobalAdapter;
 import io.github.astroryan.commerce.shoplineglobal.admin.v20260901.ShoplineGlobalAdminApi;
 import io.github.astroryan.commerce.shoplineglobal.auth.ShoplineGlobalAuth;
 import io.github.astroryan.commerce.shoplineglobal.graphql.ShoplineGlobalAdminGraphQl;
@@ -15,6 +16,7 @@ import io.github.astroryan.commerce.shoplineglobal.http.ShoplineGlobalAuthorizer
 import io.github.astroryan.commerce.shoplineglobal.http.ShoplineGlobalErrorDecoder;
 import io.github.astroryan.commerce.shoplineglobal.http.ShoplineGlobalThrottle;
 import io.github.astroryan.commerce.shoplineglobal.webhook.ShoplineGlobalWebhookVerifier;
+import io.github.astroryan.commerce.spi.CommerceAdapter;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
 import java.net.URI;
@@ -42,6 +44,7 @@ public final class ShoplineGlobal {
     private final GraphQlInvoker adminGraphQl;
     private final ShoplineGlobalAuth auth;
     private final WebhookVerifier webhookVerifier;
+    private final CommerceAdapter adapter;
 
     private ShoplineGlobal(ShoplineGlobalApp app, CommerceRuntime runtime, String baseUrl) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
@@ -67,6 +70,8 @@ public final class ShoplineGlobal {
         this.adminGraphQl = new GraphQlInvoker(graphQl, runtime.mapper(),
             store -> URI.create(baseUrl(store) + "/admin/graph/" + API_VERSION + "/graphql.json"));
         this.webhookVerifier = new ShoplineGlobalWebhookVerifier(app, runtime.mapper());
+        // One per entry: it keeps the currency of each store
+        this.adapter = new ShoplineGlobalAdapter(this, runtime);
     }
 
     public static ShoplineGlobal create(ShoplineGlobalApp app, CommerceRuntime runtime) {
@@ -112,6 +117,11 @@ public final class ShoplineGlobal {
             .build();
         return new ShoplineGlobalStorefront(new GraphQlInvoker(storefront, runtime.mapper(),
             target -> URI.create(baseUrl(target) + "/storefront/graph/" + API_VERSION + "/graphql.json")), runtime.mapper(), store);
+    }
+
+    /** The adapter of this platform for {@code Commerce.of(..)}: the unified API on the Admin REST client. */
+    public CommerceAdapter adapter() {
+        return adapter;
     }
 
     /** App authorization: the install request, the authorization URL, the callback and the token calls. */

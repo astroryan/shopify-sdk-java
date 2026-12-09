@@ -1,0 +1,6 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed
+02 SPEC, example "Get products by product IDs" of get-products, one product shortened to one without options and media.
+   The request asks for 50, the largest "limit" of get-products ("Value range: 1-50")

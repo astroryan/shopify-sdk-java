@@ -1,0 +1,19 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed
+02 SPEC, example "Create a product" of create-a-product, with the title, option and variant of the scenario's request
+03 SPEC, example "Get all information about a product variant" of get-a-product-variant, for the variant of 02. Every
+   inventory operation reads the variant first, for its inventory_item_id
+04 SPEC, example "Get inventory quantities at multiple locations" of get-inventory-quantities: one level, of the
+   variant of 02, with nothing in stock
+05 as 03
+06 SPEC, example "Set the inventory quantity" of set-the-inventory-quantity, with the IDs of 04 and the quantity 5
+07 as 03, with the quantity 5
+08 SPEC, example "Adjust the inventory quantity" of adjust-the-inventory-quantity (its time field is "update_at"), with
+   the IDs of 04: 5 + 3
+09 as 03, with the quantity 8
+10 as 08: 8 - 2
+11 as 03, with the quantity 6
+12 as 04, with the quantity 6
+13 SPEC: delete-a-product declares no response body

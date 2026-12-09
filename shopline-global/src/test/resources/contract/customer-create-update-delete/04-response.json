@@ -1,0 +1,2 @@
+{"status": 200, "headers": {"traceId": "contract-trace-04"},
+ "body": {"customer": {"email": "sdk-contract-customer@example.com", "first_name": "Updated", "last_name": "Contract", "phone": "0012025550123"}}}

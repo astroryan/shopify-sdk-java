@@ -1,0 +1,4 @@
+01 written by hand 2026-12-09: SHOPLINE global has no operation that reads one order, so a missing order is the list
+   filtered by its ID with nothing in it. The specification (shopline-global/spec/openapi-v20260901.json) has no such
+   example of get-orders; the shape is the one of get-customers' example "The queried customer does not exist"
+   ({"customers": []})

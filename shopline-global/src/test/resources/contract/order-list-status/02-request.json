@@ -1,0 +1,1 @@
+{"method": "GET", "path": "/admin/openapi/v20260901/orders.json", "query": {"status": "open"}, "headers": {"Authorization": "Bearer contract-token"}}
