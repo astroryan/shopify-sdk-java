@@ -763,55 +763,68 @@ Status enums: `ProductStatus { ACTIVE, DRAFT, ARCHIVED, UNKNOWN }`, `OrderStatus
 UNKNOWN }`, `PaymentStatus { PENDING, AUTHORIZED, PARTIALLY_PAID, PAID, PARTIALLY_REFUNDED, REFUNDED, VOIDED,
 UNKNOWN }`, `FulfillmentStatus { UNFULFILLED, PARTIALLY_FULFILLED, FULFILLED, UNKNOWN }`.
 
-**About the mapping tables below.** The Cafe24 and SHOPLINE Asia columns come from the research reports. The
-Shopify column is from the 2026-10 names in `02-service-logic.md` and from memory; the SHOPLINE global column
-assumes Shopify REST names where report 11 says the shape is the same. Each adapter Task checks its column
-against the committed schema first: the adapter binds to generated types, so a wrong name does not compile.
-"?" marks a cell that no report established. "—" means the platform has no such value and the common field is
-`null`.
+**About the mapping tables below (revised on 2026-12-09 by Task `X1`).** The tables of 5.4 to 5.10 are what
+the four merged adapters do. The "?" cells of the first version are settled from the adapter reports (`40`
+section 4, `42` section 9, `43` section 4, `44` section 5) and from the code; no "?" is left. **No cell has
+been checked against a store.**
+
+- A cell without a mark is a field or operation name of the committed schema or specification, which the
+  adapter compiles against: a wrong name would not compile. The specifications are themselves assembled from
+  documentation.
+- **°** marks a cell that rests on documentation only in a way the compiler cannot check: a list of values, a
+  default, a meaning, the shape of something the specification leaves open, or a behaviour of a write. Each of
+  them has an item in `52-live-checklist.md`.
+- "—" means the platform has no such value and the common field is `null`. "refused" means a value in a
+  request fails with a `ValidationException` before anything is sent.
 
 ### 5.4 Product and variant
 
 | Common field | Type | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - | - |
 | `id` | String | `id` | `id` | `id` | `product_no` |
-| `title` | String | `title` | `title` | `title_translations[default locale]` | `product_name` |
-| `descriptionHtml` | String | `descriptionHtml` | `body_html` ? | `description_translations[default locale]` | `description` |
-| `handle` | String | `handle` | `handle` | — | — |
-| `status` | ProductStatus | `status` | `status` ? | `active`→ACTIVE, `draft` and `hidden`→DRAFT, `removed`→ARCHIVED | `display=T` and `selling=T`→ACTIVE, otherwise DRAFT; ARCHIVED is never returned and is rejected on write |
-| `vendor` | String | `vendor` | `vendor` | — | — (brand is a code that needs a second request; `brandCode` is in the extension) |
-| `tags` | List<String> | `tags` | `tags` (string on read, array on write) | `tags` (array on read, string on write) | `product_tag` ? |
-| `options` | List<ProductOption(name, values)> | `options` | `options[]` (up to 5) | `variant_options[]` grouped by type, names from `field_titles` (up to 3) | `options` (same request, `embed=options`) |
-| `variants` | List<Variant> | `variants` | `variants[]` | `variations[]`; one synthetic variant when the product has none | `embed=variants` |
-| `images` | List<Image(url, altText)> | `media` | `media[]` | `medias[]` | `detail_image`, `additional_image[]` |
+| `title` | String | `title` | `title` | `title_translations[default language]` | `product_name` |
+| `descriptionHtml` | String | `descriptionHtml` | `body_html` | `description_translations[default language]` | `description` |
+| `handle` | String | `handle` | `handle` | — (refused) | — (refused) |
+| `status` | ProductStatus | `status`: `ACTIVE`, `DRAFT`, `ARCHIVED` one to one; `UNLISTED`→UNKNOWN | `status`: `active`→ACTIVE, `draft`→DRAFT, `archived`→ARCHIVED ° | `active`→ACTIVE, `draft` and `hidden`→DRAFT, `removed`→ARCHIVED °; written as `active` or `draft`, ARCHIVED is refused | `display=T` and `selling=T`→ACTIVE, otherwise DRAFT; ARCHIVED is never returned and is refused on write |
+| `vendor` | String | `vendor` | `vendor` | `brand` ° | — (refused; brand is a code, `brandCode` is in the extension) |
+| `tags` | List<String> | `tags` | `tags` (one text on read, split at commas °; an array on write) | `tags` (an array on read; one comma-joined string on write, `""` for none °) | `product_tag` (an array) |
+| `options` | List<ProductOption(name, values)> | `options` | `options[]` (up to 5): names with `values` on read; names only on write, the values come from the variants | `variant_options[]` with the same `index` are one option, named by `field_titles` at that index (up to 3) ° | the names and values the variants use (`embed=variants`); `embed=options` is not requested |
+| `variants` | List<Variant> | `variants` (the first 250 on `get`, 10 per product on `list`) | `variants[]` | `variations[]`; one synthetic variant when the product has none | `embed=variants` ° |
+| `images` | List<Image(url, altText)> | `media` of kind `MediaImage` (the first 20 on `get`, 3 on `list`) | `media[]` with `content_type = IMAGE` (`src`, `alt`); written with `original_source` | `medias[].images.original.url` °; written as URLs only | `detail_image` only; a value on a write is refused |
 | `createdAt`, `updatedAt` | Instant | `createdAt`, `updatedAt` | `created_at`, `updated_at` | `created_at`, `updated_at` | `created_date`, `updated_date` |
 
 | Common field (Variant) | Type | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - | - |
 | `id` | String | `id` | `id` | variation `id`; the product ID for the synthetic variant | `variant_code` |
 | `productId` | String | `product.id` | `product_id` | parent | parent `product_no` |
-| `sku` | String | `sku` | `sku` | `sku` | `custom_variant_code` |
-| `barcode` | String | `barcode` | `barcode` | `barcode` | — |
-| `price` | Money | `price` | `price` | `price_sale` when set, else `price` (the product's when `same_price`) ? | product `price` + `additional_amount` |
-| `compareAtPrice` | Money | `compareAtPrice` | `compare_at_price` | `price` when `price_sale` is set ? | — |
-| `optionValues` | List<OptionValue(name, value)> | `selectedOptions` | `option1`…`option5` with the product's option names | `variant_option_ids` resolved in the same response | `options[{name, value}]` |
-| `inventoryQuantity` | Integer | `inventoryQuantity` | `inventory_quantity` ? | `quantity` | `quantity` (`embed=inventories`) |
+| `sku` | String | `sku` (written as `inventoryItem.sku`) | `sku` | `sku` | `custom_variant_code` |
+| `barcode` | String | `barcode` (deprecated in 2026-10) | `barcode` | `barcode` on read; refused on a write (`gtin` is in the extension) | — (refused) |
+| `price` | Money | `price`, with the currency of `product.priceRangeV2.minVariantPrice` °; the currency is not sent and not checked on a write | `price`: a text without a currency; the currency is the store's (`GET /merchants/shop.json`, once per store) | `price_sale` when its `dollars` is above zero, else `price` (the product's with `same_price`) ° | product `price` + `additional_amount`; written as the difference |
+| `compareAtPrice` | Money | `compareAtPrice` | `compare_at_price` | `price` when `price_sale` is above zero, else `null`; written the same way ° | — (refused) |
+| `optionValues` | List<OptionValue(name, value)> | `selectedOptions` | `option1`…`option5` with the product's option names; a variant is therefore read from its product | `variant_option_ids` resolved in the same response; refused on an update | `options[{name, value}]`; refused on a write |
+| `inventoryQuantity` | Integer | `inventoryQuantity` | `inventory_quantity` (read only) | `quantity` | `quantity` of the variant in `embed=variants` |
 
 Extension fields (read and write unless marked):
 
 | Extension class | Fields |
 | - | - |
-| `ShopifyProduct` | `productType`, `templateSuffix`, `seoTitle`, `seoDescription`, `category`; read only: `legacyResourceId`, `onlineStoreUrl` |
-| `ShoplineGlobalProduct` | `subtitle`, `spu`, `productCategory`, `standardCategoryId`; read only: `path` |
-| `ShoplineAsiaProduct` | `titleTranslations`, `descriptionTranslations`, `summaryTranslations`, `categoryIds`, `retailStatus`, `samePrice`, `unlimitedQuantity`; read only: `rawStatus`, `syntheticVariant` |
-| `ShoplineAsiaVariant` | `memberPrice`, `retailPrice`, `cost`, `priceSale`, `gtin`, `mpn`, `preorderLimit` |
-| `Cafe24Product` | **`supplyPrice` (required on create)**, `display`, `selling`, `retailPrice`, `taxType`, `taxRate`, `customProductCode`, `brandCode`, `manufacturerCode`, `supplierCode`, `categoryNos`, `hscode`, `productCondition`, `engProductName`; read only: `productCode`, `shopNo`, `soldOut`, `approveStatus` |
-| `Cafe24Variant` | `additionalAmount`, `useInventory`, `display`, `selling` |
+| `ShopifyProduct` | `productType`, `templateSuffix`, `seoTitle`, `seoDescription`, `category`; read only: `legacyResourceId`, `onlineStoreUrl`, `moreVariants` |
+| `ShopifyVariant` | `tracked`; read only: `inventoryItemId`, `title` |
+| `ShoplineGlobalProduct` | `subtitle`, `spu`, `productCategory`, `standardCategoryId` (update only; refused on create); read only: `path`, `rawStatus` |
+| `ShoplineGlobalVariant` | `inventoryTracker`, `inventoryPolicy`; read only: `inventoryItemId` |
+| `ShoplineAsiaProduct` | `titleTranslations`, `descriptionTranslations`, `summaryTranslations`, `categoryIds`, `samePrice`, `unlimitedQuantity`; read only: `retailStatus`, `rawStatus`, `syntheticVariant` |
+| `ShoplineAsiaVariant` | `memberPrice`, `retailPrice`, `cost`, `priceSale`, `gtin`, `preorderLimit`; `mpn` only for a product without variations |
+| `Cafe24Product` | **`supplyPrice` (required on create)**, `display`, `selling`, `retailPrice`, `taxType`, `taxRate`, `customProductCode`, `brandCode`, `manufacturerCode`, `supplierCode`, `categoryNos` (create only), `hscode`, `productCondition`, `engProductName`; read only: `productCode`, `shopNo`, `soldOut`, `approveStatus` |
+| `Cafe24Variant` | `additionalAmount` (written only when no unified price is set), `useInventory`, `display`, `selling` |
 
-Adapter notes: Cafe24 writes a variant price as `additional_amount` = price − product price; SHOPLINE Asia
-requires a price on product creation, taken from the first variant of the request; a product created without
-variants gets the platform's default (Shopify, SHOPLINE global) or none (SHOPLINE Asia, Cafe24), and reading it
-back always shows at least one variant.
+Adapter notes: Shopify creates a product with its options and variants in one `productSet` mutation.
+SHOPLINE global sends the option names and derives the values from the variants. SHOPLINE Asia creates a
+product with exactly one variant without option values, whose price is required; variations are added with
+`variants().create`. Cafe24 takes at most one variant, which gives the price, and makes the variants from the
+product's options; a SKU or a `Cafe24Variant` on that variant is a second write after the product exists.
+Cafe24 writes a variant price as `additional_amount` = price − product price. A product without variants gets
+the platform's default variant (Shopify, SHOPLINE global, Cafe24 °); reading a product always shows at least
+one variant.
 
 ### 5.5 Inventory
 
@@ -819,62 +832,73 @@ back always shows at least one variant.
 
 | Common field | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
-| level source | `inventoryItem.inventoryLevels`, quantity named `available` | `inventory_levels` by `inventory_item_id` | variation or product `quantity`; per warehouse through `/products/{id}/stocks` | `/products/{no}/variants/{code}/inventories` |
-| `locationId` | location ID, **required on write** | location ID, **required on write** | warehouse ID, optional | always `null`; a value is rejected |
-| `tracked` | `inventoryItem.tracked` | `inventory_tracker` | not `unlimited_quantity` | `use_inventory = T` |
-| `set` | `inventorySetQuantities` with an idempotency key | `inventory_levels/set` ? | quantity endpoint ? | `quantity` |
-| `adjust` | `inventoryAdjustQuantities` with `@idempotent` and a key, as today | `inventory_levels/adjust` ? | ? (replace or adjust is not documented in what was read) | `quantity_delta` |
-| `locations` | `locations` | locations | warehouses | unsupported |
+| level source | `inventoryItem.inventoryLevels` (the first 50 locations), quantity named `available` | `GET inventory_levels.json` by the `inventory_item_id` of the variant (two requests) | variation or product `quantity`: one level, the total of all warehouses ° | `/products/{no}/variants/{code}/inventories` |
+| `locationId` | location ID, **required on write** | location ID, **required on write** | always `null`; a value is refused (per warehouse: the native stock operations) | always `null`; a value is refused |
+| `tracked` | `inventoryItem.tracked` | `inventory_tracker` of the variant | not `unlimited_quantity`; `null` on the answer to `set` and `adjust` | `use_inventory = T` |
+| `set` | `inventorySetQuantities` (name `available`, reason `correction`) with an idempotency key ° | `POST inventory_levels/set.json` (`inventory_item_id`, `location_id`, `available`) ° | `PUT /products/{id}/update_quantity` or `…/variations/{id}/update_quantity` with `replace: true` ° | `quantity` |
+| `adjust` | `inventoryAdjustQuantities` with `@idempotent` and a key ° | `POST inventory_levels/adjust.json` (`available_adjustment`) ° | the same with `replace: false` ° | `quantity_delta` ° |
+| `locations` | `locations` | `GET locations/list.json` | `GET /warehouses` by `previous_id` ° | unsupported |
 
-Extensions: `Cafe24Inventory` (`safetyInventory`, `inventoryControlType`, `displaySoldout`),
-`ShoplineAsiaInventory` (`lockedInventoryCount`, `outOfStockOrderable`).
+Extensions: `ShopifyInventory` (`idempotencyKey`; read only: `inventoryItemId`), `Cafe24Inventory`
+(`safetyInventory`, `inventoryControlType`, `displaySoldout`), `ShoplineAsiaInventory` (read only:
+`lockedInventoryCount`, `outOfStockOrderable`).
 
 ### 5.6 Order and order line
 
 | Common field | Type | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - | - |
 | `id` | String | `id` | `id` | `id` | `order_id` |
-| `number` | String | `name` | `name` ? | `order_number` | `order_id` |
-| `status` | OrderStatus | `cancelledAt` set→CANCELLED, `closed`→CLOSED, else OPEN | `status` (`open`, `canceled`) | `cancelled`, `removed`→CANCELLED; `completed`→CLOSED; else OPEN | `canceled=T`→CANCELLED, else OPEN |
-| `paymentStatus` | PaymentStatus | `displayFinancialStatus` | `financial_status` | `order_payment.status`: `pending`→PENDING, `completed`→PAID, `refunding`→PAID, `refunded`→REFUNDED, `failed`, `expired`→VOIDED | `paid`: `T`→PAID, `M`→PARTIALLY_PAID, `F`→PENDING |
-| `fulfillmentStatus` | FulfillmentStatus | `displayFulfillmentStatus` | `fulfillment_status`: `fulfilled`, `partial`, null | `order_delivery.status`: `pending`→UNFULFILLED, the others→FULFILLED | derived from the items' `order_status` codes (N10–N22 not shipped, N30 and later shipped); mixed→PARTIALLY_FULFILLED |
+| `number` | String | `name` | `name` | `order_number` | `order_id` |
+| `status` | OrderStatus | `cancelledAt` set→CANCELLED, `closed`→CLOSED, else OPEN | `status`: `open`→OPEN, `cancelled` or `canceled`→CANCELLED °; without a `status`, `cancelled_at` set→CANCELLED; any other value→UNKNOWN; CLOSED is never returned | `temp`, `pending`, `confirmed`→OPEN; `completed`→CLOSED; `cancelled`, `removed`→CANCELLED; any other value→UNKNOWN ° | `canceled`: `T`→CANCELLED; `F`, `M` (partly)→OPEN; any other value→UNKNOWN °; CLOSED is never returned |
+| `paymentStatus` | PaymentStatus | `displayFinancialStatus`: the seven equal names one to one; `EXPIRED`→VOIDED; unknown→UNKNOWN | `financial_status`: `unpaid`, `pending`→PENDING; `authorized`; `partially_paid`; `paid`; `partially_refunded`; `refunded`; unknown→UNKNOWN; VOIDED is never returned ° | `order_payment.status`: `pending`→PENDING; `completed`, `refunding`→PAID; `partially_refunded`; `refunded`; `failed`, `expired`→VOIDED; unknown→UNKNOWN ° | `paid`: `T`→PAID, `M`→PARTIALLY_PAID, `F`→PENDING, any other value→UNKNOWN ° |
+| `fulfillmentStatus` | FulfillmentStatus | `displayFulfillmentStatus`: `FULFILLED`, `PARTIALLY_FULFILLED` one to one; `UNFULFILLED`, `OPEN`, `PENDING_FULFILLMENT`, `IN_PROGRESS`, `ON_HOLD`, `SCHEDULED`, `REQUEST_DECLINED`→UNFULFILLED; `RESTOCKED`, `FULFILLMENT_NOT_REQUIRED` and unknown→UNKNOWN ° | `fulfillment_status`: `fulfilled`; `partial`; null, empty or the text `null`→UNFULFILLED; unknown→UNKNOWN ° | `order_delivery.status`: `pending`→UNFULFILLED; `shipping`, `shipped`, `arrived`, `collected`, `returning`, `returned`→FULFILLED; unknown→UNKNOWN ° | from the items' `order_status` codes (the 52 codes of report `44`, section 2): none shipped→UNFULFILLED, all that count shipped→FULFILLED, both→PARTIALLY_FULFILLED; an unknown code or no items→UNKNOWN ° |
 | `currency` | String | `currencyCode` | `currency` | `currency_iso` | `currency` |
-| `subtotal` | Money | `subtotalPriceSet.shopMoney` | `subtotal_price` ? | `subtotal` | `actual_order_amount.order_price_amount` |
-| `shippingTotal` | Money | `totalShippingPriceSet.shopMoney` | `total_shipping_price` ? | `order_delivery.total` | `actual_order_amount.shipping_fee` |
-| `taxTotal` | Money | `totalTaxSet.shopMoney` | `total_tax` ? | `total_tax_fee` | `actual_order_amount.tax` |
-| `total` | Money | `totalPriceSet.shopMoney` | `total_price` ? | `total` | `actual_order_amount.payment_amount` ? |
-| `customerId` | String | `customer.id` | `customer.id` ? | `customer_id` | `member_id` (— for guests) |
-| `email` | String | `email` | `email` ? | `customer_email` | `member_email`, or the buyer's from `embed=buyer` |
-| `lines` | List<OrderLine> | `lineItems` | `line_items` | `subtotal_items` | `embed=items` |
-| `shippingAddress` | Address | `shippingAddress` | `shipping_address` ? | `delivery_address` | first of `embed=receivers` |
+| `subtotal` | Money | `subtotalPriceSet.shopMoney` | `subtotal_price` ° | `subtotal` | `actual_order_amount.order_price_amount` |
+| `shippingTotal` | Money | `totalShippingPriceSet.shopMoney` | `total_shipping_price_set.shop_money` (there is no `total_shipping_price`) | `order_delivery.total` (typed as an amount by `spec/overrides.json` °) | `actual_order_amount.shipping_fee` |
+| `taxTotal` | Money | `totalTaxSet.shopMoney` | `total_tax` | `total_tax_fee` | `actual_order_amount.tax` |
+| `total` | Money | `totalPriceSet.shopMoney` ° | `current_total_price` (there is no `total_price`) ° | `total` ° | `actual_order_amount.payment_amount` ° (`initial_order_amount.payment_amount` is in the extension) |
+| `customerId` | String | `customer.id` | `customer.id` | `customer_id` | `member_id` (`null` for guests °) |
+| `email` | String | `email` | `email` | `customer_email` | the buyer's `email` from `embed=buyer`, else `member_email` |
+| `lines` | List<OrderLine> | `lineItems` (the first 100 on `get`, 5 per order on `list`) | `line_items` | `subtotal_items` | `embed=items` ° |
+| `shippingAddress` | Address | `shippingAddress` | `shipping_address` | `delivery_address` | first of `embed=receivers` ° |
 | `createdAt` | Instant | `createdAt` | `created_at` | `created_at` | `order_date` |
 | `updatedAt` | Instant | `updatedAt` | `updated_at` | `updated_at` | — |
-| `cancelledAt` | Instant | `cancelledAt` | `cancelled_at` ? | — | `cancel_date` |
+| `cancelledAt` | Instant | `cancelledAt` | `cancelled_at` | — | `cancel_date` |
 
 | Common field (OrderLine) | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
 | `id` | `id` | `id` | `id` | `order_item_code` |
-| `productId`, `variantId` | `product.id`, `variant.id` | `product_id`, `variant_id` | `item_id`, `item_variation_key` | `product_no`, `variant_code` |
-| `sku` | `sku` | `sku` | `sku` | — |
-| `title` | `title` | `title` | `title_translations[default locale]` | `product_name` |
+| `productId`, `variantId` | `product.id`, `variant.id` | `product_id`, `variant_id` | `item_id`, `item_variation_key` (the `item_id` for a product without variations) | `product_no`, `variant_code` |
+| `sku` | `sku` | `sku` | `sku` | `custom_variant_code` |
+| `title` | `title` | `title` | `title_translations[default language]` | `product_name` |
 | `quantity` | `quantity` | `quantity` | `quantity` | `quantity` |
 | `unitPrice` | `originalUnitPriceSet.shopMoney` | `price` | `item_price` | `product_price` + `option_price` |
-| `total` | `discountedTotalSet.shopMoney` | ? | `total` | `payment_amount` |
+| `total` | `discountedTotalSet.shopMoney` ° | computed: `price` × `quantity` − `discount_allocations[].amount` ° | `total` ° | `payment_amount` ° |
 
 `Address(name, company, address1, address2, city, province, postalCode, countryCode, phone)`; SHOPLINE Asia's
 `district`, `layer1`–`layer3` and `logistic_codes` and Cafe24's multiple receivers are in the extensions.
 
-Extensions: `ShopifyOrder` (`displayFinancialStatus`, `displayFulfillmentStatus`, `sourceName`, `tags`, `note`,
-`presentmentCurrency`), `ShoplineGlobalOrder` (`orderNote`, `buyerNote`, `marketRegionCountryCode`, `poNumber`,
-`companyLocationId`, raw statuses), `ShoplineAsiaOrder` (`rawStatus`, `paymentStatus`, `deliveryStatus`,
-`carrierDeliveryStatus`, `createdBy`, `orderSource`, `refOrderId`, `invoice`, `parentOrderId`),
-`ShoplineAsiaOrderLine` (`itemType`), `Cafe24Order` (`orderPlaceId`, `marketId`, `paymentMethods`,
-`paymentGatewayNames`, `shippingStatus`, `paid`, `canceled`, `memberType`, `initialOrderAmount`, `shopNo`),
-`Cafe24OrderLine` (`orderStatus`, `statusCode`, `claimCode`, `shippingCode`, `trackingNo`).
+Extensions (all read only): `ShopifyOrder` (`displayFinancialStatus`, `displayFulfillmentStatus`, `sourceName`,
+`tags`, `note`, `presentmentCurrency`, `moreLines`), `ShoplineGlobalOrder` (`note`, `buyerNote`, `poNumber`,
+`companyId`, `companyLocationId`, `rawStatus`, `financialStatus`, `fulfillmentStatus`), `ShoplineAsiaOrder`
+(`rawStatus`, `paymentStatus`, `deliveryStatus`, `carrierDeliveryStatus`, `createdBy`, `orderSource`,
+`refOrderId`, `invoiceNumber`, `parentOrderId`, `district`, `layer1`, `layer2`, `layer3`, `logisticCodes`),
+`ShoplineAsiaOrderLine` (`itemType`, `titleTranslations`), `Cafe24Order` (`orderPlaceId`, `marketId`,
+`paymentMethods`, `paymentGatewayNames`, `shippingStatus`, `paid`, `canceled`, `initialOrderAmount`, `shopNo`,
+`receivers`), `Cafe24OrderLine` (`orderStatus`, `statusCode`, `claimCode`, `shippingCode`, `trackingNo`).
 
 `OrderQuery` filters: `createdAfter`, `createdBefore`, `updatedAfter`, `updatedBefore`, `status`,
-`pageSize`, `cursor`. `cancel(orderId, CancelOrder(reason, restock, notifyCustomer))`; Cafe24's cancel does not
-refund at the payment gateway, which the Javadoc and `Capabilities.describe` state.
+`pageSize`, `cursor`. `cancel(orderId, CancelOrder(reason, restock, notifyCustomer))`. How each platform reads,
+lists and cancels:
+
+| | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
+| - | - | - | - | - |
+| `createdAfter`, `createdBefore` | search terms `created_at:>='…'`, `created_at:<='…'` ° | `created_at_min`, `created_at_max` (UTC) ° | `created_after`, `created_before` (UTC) ° | `start_date`, `end_date` in Seoul time, in windows of three months less a day, each counted first ° |
+| `updatedAfter`, `updatedBefore` | `updated_at:` terms ° | `updated_at_min`, `updated_at_max` ° | `updated_after`, `updated_before` ° | unsupported: an order has no time of change |
+| `status` | `status:open`, `closed`, `cancelled` | `status`: OPEN→`open`, CANCELLED→`cancelled`; CLOSED is unsupported | Search Orders with `statuses[]`: OPEN→`pending`, `confirmed`; CLOSED→`completed`; CANCELLED→`cancelled`, `removed` ° | unsupported: the search filters by item codes |
+| no filter | no search term: the stored schema gives `status` no default ° | `status=any`, asked once for each of the six combinations of `fulfillment_status` (`unshipped`, `partial`, `shipped`) and `hidden_order` (`false`, `true`), whose documented defaults would leave orders out ° | Get Orders, newest first | every window back to 2003 |
+| `get` | `order(id)` | `GET orders.json?ids=&status=any`, one combination after the other until the order is found (there is no operation for one order) ° | `GET /orders/{id}` | `GET /orders/{id}` with `embed=items,receivers,buyer` |
+| `cancel` | `orderCancel` with `restock` and `reason` (one of Shopify's six names, else `OTHER` with the text as `staffNote`); no refund; the order of `jobResult`, else one read ° | `POST orders/{id}/cancel.json` (`cancel_reason`, `restock`, `email`); the refund follows the payment channel's default ° | `cancelOrder`, then `getOrder`; the platform refunds and restocks by default, `restock = false` is refused ° | `POST /orders/{id}/cancellation` (`status=canceled`, `payment_gateway_cancel=F`, `recover_inventory`), then a read; no refund at the payment gateway ° |
 
 ### 5.7 Fulfillment
 
@@ -884,11 +908,19 @@ notifyCustomer)`.
 
 | | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
-| Object | `Fulfillment` | `orders/{id}/fulfillments` | none; the order's one delivery | shipment (`shipping_code`) |
-| `create` | the adapter reads the order's fulfillment orders, then `fulfillmentCreate` | `POST …/fulfillments` | delivery status update to `shipped`; whole order only ? | `POST /orders/{id}/shipments`; **requires `Cafe24Fulfillment.shippingCompanyCode`** |
+| Object | `Fulfillment` (the first 10 of an order) | `orders/{id}/fulfillments` | none; the order's one delivery once it has left `pending` | shipment (`shipping_code`) |
+| `create` | the adapter reads the order's fulfillment orders, then one `fulfillmentCreate`; what is fulfilled must be at one location ° | `POST orders/{id}/fulfillments.json`; without lines no `line_items` are sent, which ships what is left ° | `PATCH /orders/{id}/order_delivery_status` with `shipped`; whole order only. With tracking data first `PATCH /orders/{id}`: two writes, the one sequence of writes of the unified API ° | `POST /orders/{id}/shipments` with `status=shipping`; **requires `Cafe24Fulfillment.shippingCompanyCode` and a tracking number** ° |
 | `id` | `id` | `id` | the order ID | `shipping_code` |
-| tracking | `trackingInfo` | `tracking_number`, `tracking_company`, `tracking_url` ? | ? | `tracking_no`; the company is a code, in the extension |
-| line selection | yes | yes | no: a `lines` value is rejected | `order_item_code[]` |
+| tracking | `trackingInfo[0]` (`number`, `company`, `url`) | read from `tracking_info_list[0]`, else the single fields; written as `tracking_info_list` with one entry ° | written as `tracking_number`, `tracking_url`, `delivery_provider_name`; read from `delivery_data` ° | `tracking_no`; the carrier is the code of the extension; `trackingCompany` and `trackingUrl` are `null` on read, and `trackingUrl` is refused on a write |
+| `updateTracking` | `fulfillmentTrackingInfoUpdate`, which replaces the whole tracking info: the fulfillment is read first when a field is unset ° | `POST …/update_tracking.json`; a tracking number is required; `notifyCustomer = true` is refused | `PATCH /orders/{id}`; `notifyCustomer = true` is refused | `PUT /orders/{id}/shipments/{code}`; **requires the extension's code and a tracking number**; `notifyCustomer = true` is refused |
+| line selection | yes; a quantity is optional | yes; a quantity is required and the line ID is a whole number ° | no: `lines` is refused (unsupported) | whole order items (`order_item_code[]`): a quantity is refused |
+| status | `SUCCESS`→FULFILLED, any other→UNKNOWN | `success`→FULFILLED, any other→UNKNOWN ° | `pending`→UNFULFILLED; `shipping`, `shipped`, `arrived`, `collected`→FULFILLED; any other→UNKNOWN ° | `standby`→UNFULFILLED; `shipping`, `shipped`→FULFILLED; mixed→PARTIALLY_FULFILLED ° |
+
+Extensions: `ShopifyFulfillment` (read only: `status`, `displayStatus`), `ShoplineGlobalFulfillment` (read only:
+`name`, `rawStatus`, `shipmentStatus`), `ShoplineAsiaFulfillment` (read only: `deliveryStatus`,
+`carrierDeliveryStatus`, `deliveryOptionId`, `deliveryPlatform`), `Cafe24Fulfillment`
+(**`shippingCompanyCode`**, `carrierId`; read only: `status`). A cancelled shipment has no unified status: it
+reads as UNKNOWN on every platform, with the raw value in the extension.
 
 ### 5.8 Customer
 
@@ -898,39 +930,46 @@ notifyCustomer)`.
 | Common field | Shopify | SHOPLINE global (`v20260901`) | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
 | `id` | `id` | `id` | `id` | `member_id` |
-| `email` | `defaultEmailAddress.emailAddress` | `email` | `email` ? | `customersprivacy.email` |
-| `phone` | `defaultPhoneNumber.phoneNumber` | `phone` | ? | `customersprivacy.cellphone` |
-| `fullName` | `displayName` | first and last name joined | `name` ? | `customersprivacy.name` |
+| `email` | `defaultEmailAddress.emailAddress` on read; `email` on a write | `email` | `email` | `customersprivacy.email` |
+| `phone` | `defaultPhoneNumber.phoneNumber` on read; `phone` on a write | `phone` | `mobile_phone` when the customer has one, else `phone`, else the last of `phones` °; written as `phone` with the extension's `phoneCountryCode` | `customersprivacy.cellphone` |
+| `fullName` | `displayName`; cannot be set (Shopify derives it) | first and last name joined on read; alone it is refused on a write | `name`; on a write `fullName`, or the two names joined | `customersprivacy.name` |
 | `firstName`, `lastName` | `firstName`, `lastName` | `first_name`, `last_name` | — | — |
-| `createdAt` | `createdAt` | `created_at` | `created_at` ? | `created_date` |
+| `defaultAddress` | `defaultAddress`; on create through the deprecated `addresses` °; refused on update | `default_address`; on create one entry of `addresses[]` marked `default`; refused on update ° | the first of `delivery_addresses` °; refused on update | the member's address fields |
+| `createdAt`, `updatedAt` | `createdAt`, `updatedAt` | `created_at`, `updated_at` | `created_at`, `updated_at` | `created_date`, — |
 
-Cafe24: `get` makes two requests (account facts and personal data) and needs the scope `read_privacy`; `list`
-is backed by `customersprivacy`; `create` is unsupported. SHOPLINE Asia's customer model was not read in the
-research (report 13, "Not verified" 15): `SA-AD` reads it from the assembled spec before mapping.
+Cafe24: `get` is one request, `GET /customersprivacy/{member_id}`, which carries the personal data and the
+fields of `Cafe24Customer`, and needs the scope `mall.read_privacy`; `list` is `GET /customersprivacy` by
+`since_member_id` and returns general members only (the default of `member_authority` °); `create` and `update`
+are unsupported. SHOPLINE Asia sends its welcome message for a created customer °.
 
-Extensions: `ShopifyCustomer` (`tags`, `note`, `numberOfOrders`, `amountSpent`), `ShoplineGlobalCustomer`,
-`ShoplineAsiaCustomer` (membership tier, credits, points if the same response has them),
-`Cafe24Customer` (`groupNo`, `totalPoints`, `availablePoints`, `availableCredits`, `memberAuthentication`).
+Extensions: `ShopifyCustomer` (`tags`, `note`; read only: `numberOfOrders`, `amountSpent`),
+`ShoplineGlobalCustomer` (`note`, `tags`, `acceptsMarketing`; read only: `state`, `ordersCount`, `totalSpent`,
+`currency`), `ShoplineAsiaCustomer` (**`phoneCountryCode`, required on an update that sets `phone`**, `tags`,
+`memo`, `member`; read only: `mobilePhoneVerified`, `membershipTierId`, `creditBalance`, `memberPointBalance`,
+`blacklisted`, `localeCode`, `refUserId`), `Cafe24Customer` (read only: `groupNo`, `totalPoints`,
+`availablePoints`, `availableCredits`, `memberAuthentication`).
 
 ### 5.9 Webhook topics
 
 | Unified topic | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 event |
 | - | - | - | - | - |
 | `ORDER_CREATED` | `orders/create` | `orders/create` | `order/create` | 90023 |
-| `ORDER_UPDATED` | `orders/updated` | `orders/update` | `order/update`, `order_delivery/status_update` | 90024, 90025, 90064 |
-| `ORDER_PAID` | `orders/paid` | `orders/paid` | `order_payment/complete` | — |
-| `ORDER_CANCELLED` | `orders/cancelled` | `orders/cancelled` | `order/cancel` | 90026 |
-| `ORDER_FULFILLED` | `orders/fulfilled` | `orders/fulfilled` | — | — |
-| `PRODUCT_CREATED` / `_UPDATED` / `_DELETED` | `products/create`, `/update`, `/delete` | `products/create`, `/update`, `/delete` ? | `product/create`, `/update`, `/remove` | 90001, 90002, 90003 |
-| `CUSTOMER_CREATED` / `_UPDATED` / `_DELETED` | `customers/create`, `/update`, `/delete` | `customers/create`, `/update`, `/delete` ? | `user/…` on merchant webhooks, `customer/…` on app webhooks: `create`, `update`, `remove` | 90032, 90080, 90147 |
-| `INVENTORY_UPDATED` | `inventory_levels/update` | `inventory_levels/update` ? | `product/inventory_update` ? | 90075 |
-| `APP_UNINSTALLED` | `app/uninstalled` | app install-status topic ? | `application/uninstall` | 90077 |
+| `ORDER_UPDATED` | `orders/updated` | `orders/updated` (`orders/update` is also read) ° | `order/update`, `order_delivery/status_update` | 90024, 90025, 90064 |
+| `ORDER_PAID` | `orders/paid` | `orders/paid` ° | `order_payment/complete` | — |
+| `ORDER_CANCELLED` | `orders/cancelled` | `orders/cancelled` ° | `order/cancel` | 90026 |
+| `ORDER_FULFILLED` | `orders/fulfilled` | `orders/fulfilled` ° | — (cannot be subscribed to) | — |
+| `PRODUCT_CREATED` / `_UPDATED` / `_DELETED` | `products/create`, `/update`, `/delete` | `products/create`, `/update`, `/delete` ° | `product/create`, `/update`, `/remove` | 90001, 90002, 90003 |
+| `CUSTOMER_CREATED` / `_UPDATED` / `_DELETED` | `customers/create`, `/update`, `/delete` | `customers/create`, `/update`, `/delete` ° | `user/…` on merchant webhooks (what `subscribe` uses), `customer/…` on app webhooks: `create`, `update`, `remove` ° | 90032, 90080, 90147 |
+| `INVENTORY_UPDATED` | `inventory_levels/update` | `inventory_levels/update` ° | `product/inventory_update`: mapped on a delivery; it cannot be subscribed to with Create Webhook ° | 90075 |
+| `APP_UNINSTALLED` | `app/uninstalled` | `apps/installed_uninstalled` with `operate = UNINSTALL`; an install arrives as UNKNOWN ° | `application/uninstall`: mapped on a delivery; it cannot be subscribed to ° | 90077 |
 
 Every other topic arrives with `unifiedTopic() == UNKNOWN` and its raw `topic()`. Subscription: Shopify by
-`webhookSubscriptionCreate`; SHOPLINE global by `POST webhooks.json` with the pinned `api_version`; SHOPLINE Asia
-by `POST /webhooks` (the address must already answer the verification handshake); Cafe24 is configured in the
-Developer Center only, so `subscribe`, `unsubscribe` and `list` are unsupported there and the native client
-offers the reception switch and the delivery log.
+`webhookSubscriptionCreate` (`WebhookSubscription.platformTopic` is the enum name, `ORDERS_CREATE`; a delivery
+names `orders/create`); SHOPLINE global by `POST webhooks.json` with the pinned `api_version`; SHOPLINE Asia
+by `POST /webhooks` with one topic (the address must already answer the verification handshake; a webhook made
+natively with several topics lists as one subscription per topic; the list shows at most 49 webhooks); Cafe24
+is configured in the Developer Center only, so `subscribe`, `unsubscribe` and `list` are unsupported there and
+the native client offers the reception switch and the delivery log.
 
 ### 5.10 Capabilities and partial support
 
@@ -947,28 +986,39 @@ request. Calling an unsupported operation returns a `Mono` or `Flux` that fails 
 OAuth scope is not a capability question: it surfaces as `PERMISSION` at call time.
 
 Y = supported; N = unsupported; Y¹ = supported with a required extension field; Y² = supported with a limit named
-in `describe`; "?" = the adapter Task decides after reading the spec and records the result here.
+in `describe`. The table is the four capability tables of the code at the end of Task `X1`
+(`ShopifyCommerceClient.CAPABILITIES`, `ShoplineGlobalCapabilities.TABLE`,
+`ShoplineAsiaCommerceClient.CAPABILITIES`, `Cafe24Capabilities.TABLE`); `50-cross-platform-review.md` has every
+note in full.
 
 | Capability | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
-| `PRODUCT_GET`, `_LIST`, `_UPDATE`, `_DELETE` | Y | Y | Y | Y |
-| `PRODUCT_CREATE` | Y | Y | Y | Y¹ `Cafe24Product.supplyPrice` |
-| `VARIANT_LIST`, `VARIANT_GET` | Y | Y | Y² (read from the product) | Y |
-| `VARIANT_CREATE`, `VARIANT_DELETE` | Y | Y | Y | N (variants come from the product's options) ? |
-| `VARIANT_UPDATE` | Y | Y | Y | Y |
-| `INVENTORY_GET`, `INVENTORY_SET` | Y | Y | Y | Y² (no location) |
-| `INVENTORY_ADJUST` | Y | Y | ? | Y |
+| `PRODUCT_GET` | Y² (first 250 variants, 20 images) | Y | Y | Y |
+| `PRODUCT_LIST` | Y² (20 a page; 10 variants, 3 images each) | Y | Y | Y |
+| `PRODUCT_CREATE` | Y² (the price's currency is not checked) | Y² (store currency; 5 options) | Y² (one variant, no options) | Y¹ `Cafe24Product.supplyPrice` (at most one variant) |
+| `PRODUCT_UPDATE`, `_DELETE` | Y | Y | Y | Y |
+| `VARIANT_LIST`, `VARIANT_GET` | Y | Y² (read from the product) | Y² (read from the product) | Y |
+| `VARIANT_CREATE` | Y | Y | Y² (one to three option values) | N (variants come from the product's options) |
+| `VARIANT_UPDATE` | Y | Y | Y² (no barcode, no option values) | Y |
+| `VARIANT_DELETE` | Y | Y | Y | Y |
+| `INVENTORY_GET` | Y² (first 50 locations) | Y | Y² (one level, the total) | Y² (one level, no locations) |
+| `INVENTORY_SET`, `INVENTORY_ADJUST` | Y² (`locationId` required) | Y² (`locationId` required) | Y² (a `locationId` is rejected) | Y² (a `locationId` is rejected) |
 | `LOCATION_LIST` | Y | Y | Y | N |
-| `ORDER_GET`, `ORDER_LIST` | Y | Y | Y | Y² (`updatedAfter` unsupported; a date range is always sent) |
-| `ORDER_CANCEL` | Y | Y ? | Y | Y² (no refund at the payment gateway) |
-| `FULFILLMENT_LIST` | Y | Y | Y² (one per order) | Y ? |
-| `FULFILLMENT_CREATE` | Y | Y | Y² (whole order only) ? | Y¹ `Cafe24Fulfillment.shippingCompanyCode` |
-| `FULFILLMENT_UPDATE_TRACKING` | Y | Y ? | ? | Y ? |
-| `CUSTOMER_GET`, `CUSTOMER_LIST` | Y | Y | Y ? | Y² (scope `read_privacy`) |
-| `CUSTOMER_CREATE`, `CUSTOMER_UPDATE` | Y | Y | Y ? | N |
-| `CUSTOMER_DELETE` | Y | Y | Y ? | Y |
-| `WEBHOOK_LIST`, `_SUBSCRIBE`, `_UNSUBSCRIBE` | Y | Y | Y² (handshake) | N |
-| `STORE_GET` | Y | Y | Y | Y |
+| `ORDER_GET` | Y² (first 100 lines) | Y² (one to six requests) | Y | Y |
+| `ORDER_LIST` | Y² (20 a page; 5 lines each) | Y² (`CLOSED` cannot be filtered; six parts) | Y | Y² (`updatedAfter`, `updatedBefore`, `status` unsupported; date windows back to 2003) |
+| `ORDER_CANCEL` | Y² (no refund) | Y² (refund by the channel's default) | Y² (refunds and restocks) | Y² (no refund at the payment gateway) |
+| `FULFILLMENT_LIST` | Y² (first 10) | Y | Y² (one per order) | Y |
+| `FULFILLMENT_CREATE` | Y² (one location) | Y² (a line needs a quantity) | Y² (whole order only; two requests with tracking data) | Y¹ `Cafe24Fulfillment.shippingCompanyCode` |
+| `FULFILLMENT_UPDATE_TRACKING` | Y | Y² (number required; no notification) | Y² (no notification) | Y¹ `Cafe24Fulfillment.shippingCompanyCode` |
+| `CUSTOMER_GET` | Y | Y | Y | Y² (scope `mall.read_privacy`) |
+| `CUSTOMER_LIST` | Y² (199 a page) | Y | Y | Y² (scope `mall.read_privacy`) |
+| `CUSTOMER_CREATE` | Y² (`fullName` cannot be set) | Y² (`fullName` not alone) | Y² (one name field; welcome message) | N |
+| `CUSTOMER_UPDATE` | Y² (no `fullName`, no `defaultAddress`) | Y² (no `fullName` alone, no `defaultAddress`) | Y² (a phone needs its country code; no `defaultAddress`) | N |
+| `CUSTOMER_DELETE` | Y | Y | Y | Y |
+| `WEBHOOK_LIST` | Y | Y | Y² (at most 49 webhooks) | N |
+| `WEBHOOK_SUBSCRIBE` | Y | Y | Y² (handshake; three topics cannot be subscribed to) | N |
+| `WEBHOOK_UNSUBSCRIBE` | Y | Y | Y | N |
+| `STORE_GET` | Y | Y | Y² (the time zone is the country's) | Y |
 
 A filter that a platform cannot apply on its server fails with `UnsupportedCapabilityException` naming the
 filter. The adapter never filters on the client and never ignores a filter silently: both would return wrong
@@ -1378,10 +1428,11 @@ signatures, token refresh, throttle headers): their live checks L1, L2, L3, L7 a
   on the research reports or on documentation.
 - OpenAPI Generator: the template directory, selective generation and the custom-normaliser option were read in
   its documentation on 2026-12-09. Its behaviour on Gradle 9.9.3 and on the three specs is not known.
-- The Shopify and SHOPLINE global columns of the mapping tables are partly from memory or by analogy with
-  Shopify REST (section 5.3). The Shopify mutation names `inventorySetQuantities`, `appPurchaseOneTimeCreate`
-  and `productPublish` are from memory.
-- The capability table contains cells marked "?" that depend on operations the research did not read.
+- The Shopify and SHOPLINE global columns of the mapping tables were partly from memory or by analogy with
+  Shopify REST. Since Task `X1` (2026-12-09) the tables of section 5 are what the four adapters do, bound to the
+  committed schemas; the cells marked ° still rest on documentation only (`52-live-checklist.md`).
+- The capability table contained cells marked "?"; the adapter Tasks settled them and section 5.10 is now the
+  four tables of the code.
 - That an auto-configuration class without beans is harmless in the starter, and that Gradle's test fixtures
   serve the contract kit across modules, are standard practice but were not tried in this repository.
 - The cost of removing `WebClient` was not measured.
