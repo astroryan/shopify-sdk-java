@@ -307,9 +307,13 @@ class ShoplineAsiaTest {
     void throttlesPerStore() {
         StoreRef other = StoreRef.of(Platform.SHOPLINE_ASIA, "58e4736a9a76f0174c000278");
         runtime.tokenStore().save(other, StoreToken.nonExpiring("other-token")).block();
-        for (int i = 0; i < 21; i++) {
+        for (int i = 0; i < 22; i++) {
             server.enqueue(json(200, "{\"items\":[]}"));
         }
+        // Outside the measurement: the first call of a JVM loads the classes and opens the connection, which
+        // alone took longer than the bound below when this was the first test of a busy build. It goes to the
+        // other store, so the first store still has its 20 calls and the other one 19 more
+        shoplineAsia.openApi(other).orders().getOrders(GetOrdersRequest.builder().build()).block(TIMEOUT);
         long start = System.nanoTime();
         for (int i = 0; i < 20; i++) {
             api.orders().getOrders(GetOrdersRequest.builder().build()).block(TIMEOUT);
