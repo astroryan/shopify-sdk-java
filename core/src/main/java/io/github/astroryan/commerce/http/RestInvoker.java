@@ -24,8 +24,10 @@ public interface RestInvoker {
      * body, percent-encoded path and query values, the response read with the same mapper.
      *
      * @param executor shared by all stores of the API; it holds the throttle of each store
-     * @param baseUrl  the URL every path of this store is appended to, without a trailing slash,
-     *                 for example {@code https://acme.myshopline.com/admin/openapi/v20260901}
+     * @param baseUrl  the URL every path of this store is appended to, without a trailing slash.
+     *                 Where the paths of the specification start after the host it is the host,
+     *                 for example {@code https://acme.myshopline.com}; where they start after a
+     *                 prefix all operations share, it includes that prefix
      */
     static RestInvoker create(ApiCallExecutor executor, ObjectMapper mapper, StoreRef store, String baseUrl) {
         return new PipelineRestInvoker(executor, mapper, store, baseUrl);

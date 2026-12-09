@@ -12,6 +12,10 @@ public interface VerifiedWebhook {
 
     Platform platform();
 
+    /**
+     * The store the delivery belongs to. Null only for a delivery that names no store, which is a
+     * subscription handshake: it has a {@link #replyBody()} and is not an event.
+     */
     StoreRef store();
 
     /** The topic as the platform sent it: {@code orders/create}, {@code order/create}, {@code 90023}. */
@@ -32,6 +36,10 @@ public interface VerifiedWebhook {
     /** The body read into a class of the platform's native client. */
     <T> T payloadAs(Class<T> nativeType);
 
-    /** What the endpoint must answer with, when the platform expects a reply body (a subscription handshake). */
+    /**
+     * What the endpoint must answer with, when the platform expects a reply body (a subscription
+     * handshake). When it is present the endpoint answers with these bytes as {@code text/plain}
+     * and does not hand the delivery to event handlers; otherwise it answers with an empty 200.
+     */
     Optional<byte[]> replyBody();
 }

@@ -83,7 +83,7 @@ public class CommerceException extends RuntimeException {
     public static final class Builder {
 
         private final ErrorKind kind;
-        private final String message;
+        private String message;
         private Throwable cause;
         private Platform platform;
         private StoreRef store;
@@ -97,6 +97,12 @@ public class CommerceException extends RuntimeException {
         private Builder(ErrorKind kind, String message) {
             this.kind = Objects.requireNonNull(kind, "kind");
             this.message = message;
+        }
+
+        /** Replaces the message, for a decoder that starts from {@code ErrorDecoder.fromStatus} and adds the platform's text. */
+        public Builder message(String message) {
+            this.message = message;
+            return this;
         }
 
         public Builder cause(Throwable cause) {

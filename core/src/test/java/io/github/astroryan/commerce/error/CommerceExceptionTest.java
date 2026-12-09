@@ -56,6 +56,20 @@ class CommerceExceptionTest {
     }
 
     @Test
+    @DisplayName("Should let a decoder replace the message after the builder was made from the status")
+    void messageCanBeReplaced() {
+        CommerceException.Builder fromStatus = CommerceException.builder(ErrorKind.NOT_FOUND, "HTTP 404")
+            .store(STORE).httpStatus(404);
+
+        CommerceException error = fromStatus.message("HTTP 404: No such product").platformCode("404").build();
+
+        assertThat(error).hasMessage("HTTP 404: No such product");
+        assertThat(error.kind()).isEqualTo(ErrorKind.NOT_FOUND);
+        assertThat(error.httpStatus()).isEqualTo(404);
+        assertThat(error.store()).isEqualTo(STORE);
+    }
+
+    @Test
     @DisplayName("Should name the capability and the platform of an unsupported operation")
     void unsupportedCapability() {
         UnsupportedCapabilityException error = new UnsupportedCapabilityException(Platform.CAFE24, "WEBHOOK_SUBSCRIBE",

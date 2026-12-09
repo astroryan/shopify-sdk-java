@@ -23,7 +23,7 @@ public interface ErrorDecoder {
     /**
      * What the status and the standard headers of a failed response say: the kind, the status,
      * the body, and the {@code Retry-After} wait. A platform decoder starts here and adds what
-     * the platform's error body holds.
+     * the platform's error body holds; {@code message(..)} replaces the message {@code HTTP <status>}.
      */
     static CommerceException.Builder fromStatus(StoreRef store, HttpResult result) {
         return CommerceException.builder(ErrorKind.ofHttpStatus(result.status()), "HTTP " + result.status())
