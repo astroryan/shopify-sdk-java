@@ -26,4 +26,14 @@ public record GraphQlCall(StoreRef store, String operation, String document, Map
     public static GraphQlCall raw(StoreRef store, String document, Map<String, Object> variables) {
         return new GraphQlCall(store, "graphql", document, variables, null, null);
     }
+
+    /**
+     * For logs: the store, the operation and the names of the variables. Never the document or a
+     * variable's value: an input can hold a password, and a document literal values.
+     */
+    @Override
+    public String toString() {
+        return "GraphQlCall[" + store + " " + operation + ", variables="
+            + (variables == null ? "[]" : variables.keySet()) + ", replaySafety=" + replaySafety + "]";
+    }
 }

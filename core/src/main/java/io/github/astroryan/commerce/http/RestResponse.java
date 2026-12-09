@@ -15,4 +15,11 @@ public record RestResponse<T>(int status, Map<String, List<String>> headers, T b
     public String header(String name) {
         return new HttpResult(status, headers, null).header(name);
     }
+
+    /** For logs: the status, the names of the headers and the type of the body, never their content. */
+    @Override
+    public String toString() {
+        return "RestResponse[" + status + ", headers=" + (headers == null ? "[]" : headers.keySet())
+            + ", body=" + (body == null ? "none" : body.getClass().getSimpleName()) + "]";
+    }
 }

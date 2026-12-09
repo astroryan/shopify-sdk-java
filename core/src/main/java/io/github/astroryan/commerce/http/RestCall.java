@@ -41,6 +41,17 @@ public record RestCall(String operation, String method, String pathTemplate, Map
         return new Builder(method, pathTemplate);
     }
 
+    /**
+     * For logs: the operation, the method, the path template and the names of the parameters and
+     * headers. Never a value: a query parameter, a header or the body can hold a secret.
+     */
+    @Override
+    public String toString() {
+        return "RestCall[" + operation + ": " + method + " " + pathTemplate + ", query=" + queryParams.keySet()
+            + ", headers=" + headers.keySet() + ", body=" + (body == null ? "none" : body.getClass().getSimpleName())
+            + ", replaySafety=" + replaySafety + "]";
+    }
+
     public static final class Builder {
 
         private final String method;

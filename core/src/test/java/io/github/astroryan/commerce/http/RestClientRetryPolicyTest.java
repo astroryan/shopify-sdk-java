@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The retry policy of the call pipeline in virtual time, as a REST client meets it. For a write
  * only an HTTP 429 is sent again, after exactly the delay that Retry-After gives; a read is also
- * sent again after an HTTP 5xx. No wall-clock time is measured.
+ * sent again after an HTTP 5xx and after a dropped connection. No wall-clock time is measured.
  */
 class RestClientRetryPolicyTest {
 
@@ -134,10 +134,16 @@ class RestClientRetryPolicyTest {
     }
 
     @Test
-    @DisplayName("A connection failure or timeout of a GET is not sent again, and neither is a 4xx")
+    @DisplayName("A dropped connection: a GET is sent again after one second, because the transport has no retry of its own")
+    void droppedConnectionIsRetriedForRead() {
+        assertRetriedAfter("GET", new java.io.IOException("Connection reset by peer"), Duration.ofSeconds(1));
+    }
+
+    @Test
+    @DisplayName("A timeout or a refused connection of a GET is not sent again, and neither is a 4xx")
     void readIsNotRetriedWithoutServerError() {
         for (Object failure : new Object[] {
-                new java.io.IOException("Connection reset by peer"),
+                new java.net.ConnectException("Connection refused"),
                 new java.util.concurrent.TimeoutException("read timeout"),
                 response(404, null), response(400, null)}) {
             StepVerifier.withVirtualTime(request("GET", 1, failure))

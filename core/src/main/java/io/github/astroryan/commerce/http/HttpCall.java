@@ -33,4 +33,36 @@ public record HttpCall(String method, URI uri, Map<String, List<String>> headers
         copy.put(name, List.of(value));
         return new HttpCall(method, uri, copy, body);
     }
+
+    /**
+     * For logs: the method, the address without its query, the names of the headers and the length
+     * of the body. Never a header value, a query string or the body: they hold tokens, and a token
+     * endpoint takes the client secret in its query.
+     */
+    @Override
+    public String toString() {
+        return "HttpCall[" + method + " " + redact(uri) + ", headers=" + headers.keySet()
+            + ", body=" + (body == null ? "none" : body.length + " bytes") + "]";
+    }
+
+    /** The address without user information, query and fragment; a query is shown as {@code ?…}. */
+    static String redact(URI uri) {
+        StringBuilder text = new StringBuilder();
+        if (uri.getScheme() != null) {
+            text.append(uri.getScheme()).append("://");
+        }
+        if (uri.getHost() != null) {
+            text.append(uri.getHost());
+        }
+        if (uri.getPort() >= 0) {
+            text.append(':').append(uri.getPort());
+        }
+        if (uri.getRawPath() != null) {
+            text.append(uri.getRawPath());
+        }
+        if (uri.getRawQuery() != null) {
+            text.append("?…");
+        }
+        return text.toString();
+    }
 }

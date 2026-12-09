@@ -4,6 +4,8 @@ import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.observe.CommerceListener;
+import io.github.astroryan.commerce.observe.RetryEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,12 +32,11 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 /**
  * Who sends a request a second time when a pooled connection is no longer good.
  *
- * Reactor Netty sends a request again by itself, once, when the connection it took from the pool turns
- * out to be closed ({@code HttpClient.disableRetry(false)}, its default). These tests hold that it does so
- * only while nothing of the request was written: a request the platform may have received is sent
- * again by the {@link RetryPolicy} alone, and that policy never sends a call again after a connection
- * failure. The server is a plain socket, so that it can count every request it reads and drop a
- * connection with or without a TCP reset.
+ * Reactor Netty's own "retry once" is switched off in the transport ({@code HttpClient.disableRetry(true)}),
+ * so the {@link RetryPolicy} is the only place that sends a request again. These tests hold both sides:
+ * a write whose connection fails is sent once and fails, and a safe read on a stale pooled connection
+ * still succeeds for the caller, because the policy sends it again. The server is a plain socket, so
+ * that it can count every request it reads and drop a connection with or without a TCP reset.
  */
 class TransportResendTest {
 
@@ -46,11 +47,19 @@ class TransportResendTest {
     private ReactorNettyHttpTransport transport;
     private ApiCallExecutor executor;
     private ScriptedServer server;
+    private final List<RetryEvent> retries = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() {
         transport = new ReactorNettyHttpTransport(Duration.ofSeconds(5), Duration.ofSeconds(5));
-        executor = ApiCallExecutor.builder().transport(transport).authorizer((call, token) -> call).build();
+        executor = ApiCallExecutor.builder().transport(transport).authorizer((call, token) -> call)
+            .listeners(List.of(new CommerceListener() {
+                @Override
+                public void onRetry(RetryEvent event) {
+                    retries.add(event);
+                }
+            }))
+            .build();
     }
 
     @AfterEach
@@ -94,18 +103,50 @@ class TransportResendTest {
     }
 
     @Test
-    @DisplayName("A safe GET whose pooled connection is reset after the request was read is not sent again either")
-    void aSafeGetOnAPooledConnectionThatIsResetIsSentOnceToo() {
-        // The retry policy sends no call again after a connection failure, whatever its replay safety
+    @DisplayName("A safe GET whose pooled connection is reset is sent again by the retry policy and succeeds")
+    void aSafeGetOnAPooledConnectionThatIsResetIsSentAgainByThePolicy() {
+        // The pooled connection is stale: its second request gets a reset. The policy sends the safe
+        // read again, on a new connection, where it is the first request and is answered
         server = new ScriptedServer((method, numberOnConnection) ->
             numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
         get("/warm-up", ReplaySafety.SAFE);
 
-        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> get("/orders", ReplaySafety.SAFE));
+        HttpResult result = get("/orders", ReplaySafety.SAFE);
+
+        assertThat(result.status()).isEqualTo(200);
+        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
+            "GET /orders (request 1 of connection 0)", "GET /orders (request 0 of connection 1)");
+        assertThat(retries).extracting(RetryEvent::reason).containsExactly(ErrorKind.TRANSPORT);
+    }
+
+    @Test
+    @DisplayName("A safe GET whose pooled connection is closed without an answer is sent again by the retry policy and succeeds")
+    void aSafeGetOnAPooledConnectionThatIsClosedIsSentAgainByThePolicy() {
+        server = new ScriptedServer((method, numberOnConnection) ->
+            numberOnConnection > 0 ? Action.CLOSE : Action.ANSWER);
+        get("/warm-up", ReplaySafety.SAFE);
+
+        HttpResult result = get("/orders", ReplaySafety.SAFE);
+
+        assertThat(result.status()).isEqualTo(200);
+        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
+            "GET /orders (request 1 of connection 0)", "GET /orders (request 0 of connection 1)");
+        assertThat(retries).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("A GET that is not marked safe is not sent again after a reset")
+    void anUnsafeGetOnAPooledConnectionThatIsResetIsSentOnce() {
+        server = new ScriptedServer((method, numberOnConnection) ->
+            numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
+        get("/warm-up", ReplaySafety.SAFE);
+
+        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> get("/orders", ReplaySafety.UNSAFE));
 
         assertThat(failure).as("the GET was answered, so it was sent a second time: %s", server.requests).isNotNull();
         assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
         assertThat(server.requests).hasSize(2);
+        assertThat(retries).isEmpty();
     }
 
     @Test

@@ -35,4 +35,10 @@ public record HttpResult(int status, Map<String, List<String>> headers, byte[] b
     public boolean isSuccess() {
         return status >= 200 && status < 300;
     }
+
+    /** For logs: the status, the names of the headers and the length of the body, never their content. */
+    @Override
+    public String toString() {
+        return "HttpResult[" + status + ", headers=" + headers.keySet() + ", body=" + body.length + " bytes]";
+    }
 }

@@ -1,5 +1,7 @@
 package io.github.astroryan.commerce.http;
 
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -119,6 +121,36 @@ class ReactorNettyHttpTransportTest {
             .verify(TIMEOUT);
 
         assertThat(server.takeRequest(1, TimeUnit.SECONDS).getHeader("Accept-Encoding")).contains("gzip");
+    }
+
+    @Test
+    @DisplayName("Should give up a response body that is longer than the limit, counted after decompression, also without a length")
+    void refusesAResponseOverTheLimit() throws Exception {
+        transport.close();
+        transport = new ReactorNettyHttpTransport(Duration.ofSeconds(5), Duration.ofSeconds(5), 1024);
+        String large = "x".repeat(5000);
+        Buffer compressed = new Buffer();
+        try (var sink = Okio.buffer(new GzipSink(compressed))) {
+            sink.writeUtf8(large);
+        }
+        // Small on the wire, long once decompressed; then chunked, so no Content-Length says it; then within the limit
+        assertThat(compressed.size()).isLessThan(1024);
+        server.enqueue(new MockResponse().setBody(compressed).addHeader("Content-Encoding", "gzip"));
+        server.enqueue(new MockResponse().setChunkedBody(large, 512));
+        server.enqueue(new MockResponse().setBody("x".repeat(1024)));
+
+        for (int i = 0; i < 2; i++) {
+            StepVerifier.create(transport.exchange(new HttpCall("GET", uri("/"), Map.of(), null)))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(CommerceException.class).hasMessageContaining("limit of 1024 bytes");
+                    assertThat(((CommerceException) error).kind()).isEqualTo(ErrorKind.TRANSPORT);
+                })
+                .verify(TIMEOUT);
+        }
+        StepVerifier.create(transport.exchange(new HttpCall("GET", uri("/"), Map.of(), null)))
+            .assertNext(result -> assertThat(result.body()).hasSize(1024))
+            .expectComplete()
+            .verify(TIMEOUT);
     }
 
     @Test

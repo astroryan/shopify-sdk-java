@@ -9,4 +9,11 @@ import com.fasterxml.jackson.databind.JsonNode;
  *               pass (partial data)
  */
 public record GraphQlResult(JsonNode data, JsonNode errors, JsonNode extensions) {
+
+    /** For logs: which parts the response has, never their content (a mutation can return a token). */
+    @Override
+    public String toString() {
+        return "GraphQlResult[data=" + (data != null ? "present" : "none") + ", errors="
+            + (errors != null ? "present" : "none") + ", extensions=" + (extensions != null ? "present" : "none") + "]";
+    }
 }

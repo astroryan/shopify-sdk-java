@@ -147,14 +147,16 @@ class GraphQLRetryPolicyTest {
     }
 
     @Test
-    @DisplayName("Connection failures and other errors are not retried for any request")
+    @DisplayName("A timeout and other errors are not retried for any request, and a dropped connection not for a mutation without a key")
     void otherFailuresAreNotRetried() {
         for (ReplaySafety safety : ReplaySafety.values()) {
-            IOException connectionReset = new IOException("Connection reset by peer");
-            StepVerifier.withVirtualTime(request(1, connectionReset, safety))
+            // A dropped connection is sent again for a replay-safe request only (TransportRetryPolicyTest)
+            Exception failure = safety == ReplaySafety.SAFE
+                ? new java.util.concurrent.TimeoutException("read timeout") : new IOException("Connection reset by peer");
+            StepVerifier.withVirtualTime(request(1, failure, safety))
                 .expectSubscription()
                 .expectErrorSatisfies(error -> {
-                    assertThat(error).isInstanceOf(CommerceException.class).hasCause(connectionReset);
+                    assertThat(error).isInstanceOf(CommerceException.class).hasCause(failure);
                     assertThat(((CommerceException) error).kind()).isEqualTo(ErrorKind.TRANSPORT);
                     assertThat(((CommerceException) error).httpStatus()).isZero();
                 })
