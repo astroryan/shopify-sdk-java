@@ -26,6 +26,21 @@ public abstract class ErrorContract extends AbstractContract {
         backend().verifyRecordedRequests(scenario);
     }
 
+    /** The product exists and the variant does not: empty too, not a failure and not another product's variant. */
+    @Test
+    void getOfAMissingVariantOfAnExistingProductIsEmpty() {
+        String scenario = "error-get-missing-variant";
+        CommerceClient client = backend().client(scenario);
+        String productId = backend().seedId(Seed.PRODUCT);
+        String missing = backend().missingId(Seed.VARIANT);
+        if (refused(client, Capability.VARIANT_GET, () -> client.variants().get(productId, missing))) {
+            return;
+        }
+
+        assertThat(await(client.variants().get(productId, missing))).isNull();
+        backend().verifyRecordedRequests(scenario);
+    }
+
     @Test
     void getOfAMissingOrderIsEmpty() {
         String scenario = "error-get-missing-order";

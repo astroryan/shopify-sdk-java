@@ -78,6 +78,7 @@ public final class FakeBackend implements ContractBackend {
     public String seedId(Seed seed) {
         return switch (seed) {
             case PRODUCT -> "product-1";
+            case VARIANT -> "variant-1";
             case CUSTOMER -> "customer-1";
             case ORDER -> "order-1";
             case CANCELLABLE_ORDER -> "order-2";

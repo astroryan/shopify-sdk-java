@@ -92,6 +92,7 @@ public final class ShopifyMockBackend extends MockContractBackend {
     public String seedId(Seed seed) {
         return switch (seed) {
             case PRODUCT -> "gid://shopify/Product/1001";
+            case VARIANT -> "gid://shopify/ProductVariant/2001";
             case CUSTOMER -> "gid://shopify/Customer/4001";
             case ORDER -> "gid://shopify/Order/5001";
             case CANCELLABLE_ORDER -> "gid://shopify/Order/5002";
@@ -103,6 +104,7 @@ public final class ShopifyMockBackend extends MockContractBackend {
     public String missingId(Seed kind) {
         return switch (kind) {
             case PRODUCT -> "gid://shopify/Product/999999999";
+            case VARIANT -> "gid://shopify/ProductVariant/999999999";
             case CUSTOMER -> "gid://shopify/Customer/999999999";
             case ORDER, CANCELLABLE_ORDER, UNSHIPPED_ORDER -> "gid://shopify/Order/999999999";
         };

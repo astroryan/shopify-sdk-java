@@ -394,6 +394,12 @@ def scenarios():
     s.add("GET", "/products/999999", missing, source, query={"embed": "variants"}, status=404)
     yield s
 
+    # The product exists; the adapter reads a variant from its product and finds no such variant_code
+    s = Scenario("error-get-missing-variant")
+    shops(s)
+    read_product(s, SEED_PRODUCT, seed_product(), SEED_PRODUCT_SOURCE)
+    yield s
+
     s = Scenario("error-get-missing-order")
     missing, source = not_found("/orders/{order_id}", "get")
     s.add("GET", "/orders/20991231-0000001", missing, source, query={"embed": EMBED_ORDER}, status=404)

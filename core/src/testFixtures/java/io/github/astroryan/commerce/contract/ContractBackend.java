@@ -19,6 +19,8 @@ public interface ContractBackend {
     enum Seed {
         /** A product with at least one variant. Scenarios read it and never change it. */
         PRODUCT,
+        /** A variant of that product. Read only. */
+        VARIANT,
         /** A customer. Read only. */
         CUSTOMER,
         /** An order with at least one line. Read only. */

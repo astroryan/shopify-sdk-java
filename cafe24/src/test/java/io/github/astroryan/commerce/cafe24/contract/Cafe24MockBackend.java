@@ -94,6 +94,7 @@ final class Cafe24MockBackend extends MockContractBackend {
     public String seedId(Seed seed) {
         return switch (seed) {
             case PRODUCT -> "20";
+            case VARIANT -> "P000000R000C";
             case CUSTOMER -> "sampleid";
             case ORDER -> "20170710-0000013";
             case CANCELLABLE_ORDER -> "20190805-0000011";
@@ -105,6 +106,7 @@ final class Cafe24MockBackend extends MockContractBackend {
     public String missingId(Seed kind) {
         return switch (kind) {
             case PRODUCT -> "999999";
+            case VARIANT -> "P000000R999Z";
             case CUSTOMER -> "sdk-contract-missing";
             case ORDER, CANCELLABLE_ORDER, UNSHIPPED_ORDER -> "20991231-0000001";
         };

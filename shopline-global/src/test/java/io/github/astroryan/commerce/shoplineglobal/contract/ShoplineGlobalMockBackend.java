@@ -97,6 +97,7 @@ final class ShoplineGlobalMockBackend extends MockContractBackend {
     public String seedId(Seed seed) {
         return switch (seed) {
             case PRODUCT -> "16074999775283433032262925";
+            case VARIANT -> "18074999775283936348752925";
             case CUSTOMER -> "4600604163";
             case ORDER -> "21066966839327957070363424";
             case CANCELLABLE_ORDER -> "21066966839327957070363425";
@@ -108,6 +109,7 @@ final class ShoplineGlobalMockBackend extends MockContractBackend {
     public String missingId(Seed kind) {
         return switch (kind) {
             case PRODUCT -> "16000000000000000000000000";
+            case VARIANT -> "18000000000000000000000000";
             case CUSTOMER -> "4600000000";
             default -> "21000000000000000000000000";
         };

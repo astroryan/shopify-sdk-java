@@ -94,6 +94,7 @@ public final class ShoplineAsiaMockBackend extends MockContractBackend {
     public String seedId(Seed seed) {
         return switch (seed) {
             case PRODUCT -> PRODUCT;
+            case VARIANT -> "651150e3bd2c470021204875";
             case CUSTOMER -> CUSTOMER;
             case ORDER -> ORDER;
             case CANCELLABLE_ORDER -> CANCELLABLE_ORDER;

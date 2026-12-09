@@ -59,6 +59,7 @@ final class SampleMockBackend extends MockContractBackend {
     public String seedId(Seed seed) {
         return switch (seed) {
             case PRODUCT -> "p1";
+            case VARIANT -> "v1";
             case CUSTOMER -> "c1";
             case ORDER, CANCELLABLE_ORDER, UNSHIPPED_ORDER -> "o1";
         };

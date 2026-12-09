@@ -51,6 +51,21 @@ class ContractKitDetectsViolationsTest {
     }
 
     @Test
+    void getOfAMissingVariantThatFailsOrAnswersWithAnotherVariantIsCaught() {
+        ContractBackend failing = faulty(Profile.FULL, "VariantOperations.get", (operation, target, method, args) ->
+                ((Mono<?>) method.invoke(target, args)).switchIfEmpty(Mono.error(new IllegalStateException("not found"))));
+        ContractBackend another = faulty(Profile.FULL, "VariantOperations.get", (operation, target, method, args) ->
+                method.invoke(target, args[0], "variant-1"));
+
+        assertThatCode(() -> errors(new FakeBackend(Platform.CAFE24, Profile.FULL)).getOfAMissingVariantOfAnExistingProductIsEmpty())
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> errors(failing).getOfAMissingVariantOfAnExistingProductIsEmpty())
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> errors(another).getOfAMissingVariantOfAnExistingProductIsEmpty())
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
     void aForeignExtensionThatIsNotReportedIsCaught() {
         ContractBackend silent = new Delegating(new FakeBackend(Platform.SHOPIFY, Profile.FULL)) {
             @Override
