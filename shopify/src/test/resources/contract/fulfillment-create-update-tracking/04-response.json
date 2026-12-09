@@ -1,0 +1,7 @@
+{"body": {"data": {"fulfillmentTrackingInfoUpdate": {"fulfillment": {
+  "id": "gid://shopify/Fulfillment/6202", "status": "SUCCESS", "displayStatus": "FULFILLED", "createdAt": "2026-11-02T13:00:00Z",
+  "order": {"id": "gid://shopify/Order/5003"},
+  "trackingInfo": [{"number": "sdk-contract-track-2", "company": "Other", "url": "https://sdk-contract.example/track/2"}],
+  "fulfillmentLineItems": {"nodes": [{"quantity": 2, "lineItem": {"id": "gid://shopify/LineItem/5301"}}],
+    "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo2MzAyfQ=="}}},
+  "userErrors": []}}}}

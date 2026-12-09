@@ -1,0 +1,7 @@
+{"body": {"data": {"productVariantsBulkCreate": {
+  "productVariants": [{
+    "id": "gid://shopify/ProductVariant/2102", "sku": "sdk-contract-sku-2", "barcode": null, "price": "21.90", "compareAtPrice": null,
+    "inventoryQuantity": 0, "title": "sdk-contract-second", "selectedOptions": [{"name": "Title", "value": "sdk-contract-second"}],
+    "inventoryItem": {"id": "gid://shopify/InventoryItem/3102", "tracked": false},
+    "product": {"id": "gid://shopify/Product/1101", "priceRangeV2": {"minVariantPrice": {"currencyCode": "USD"}}}}],
+  "userErrors": []}}}}

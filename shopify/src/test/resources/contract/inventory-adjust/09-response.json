@@ -1,0 +1,7 @@
+{"body": {"data": {"productVariant": {
+  "id": "gid://shopify/ProductVariant/2101", "product": {"id": "gid://shopify/Product/1101"},
+  "inventoryItem": {"id": "gid://shopify/InventoryItem/3101", "tracked": true,
+    "inventoryLevels": {"nodes": [
+      {"id": "gid://shopify/InventoryLevel/8101?inventory_item_id=3101", "location": {"id": "gid://shopify/Location/7001"},
+       "quantities": [{"name": "available", "quantity": 6}]}],
+      "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo4MTAxfQ=="}}}}}}}

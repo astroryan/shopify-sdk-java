@@ -2,23 +2,24 @@ package io.github.astroryan.commerce.starter.shopify;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.astroryan.commerce.shopify.ShopifyApi;
-import io.github.astroryan.commerce.shopify.config.JacksonConfiguration;
-import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
-import io.github.astroryan.commerce.shopify.config.ShopifyObjectMapper;
-import io.github.astroryan.commerce.shopify.client.ShopifyGraphQLClient;
-import io.github.astroryan.commerce.shopify.client.StorefrontGraphQLClient;
-import io.github.astroryan.commerce.shopify.client.graphql.GraphQLClient;
-import io.github.astroryan.commerce.shopify.model.product.Product;
-import io.github.astroryan.commerce.shopify.client.rest.RestClient;
-import io.github.astroryan.commerce.shopify.client.rest.RestClientImpl;
-import io.github.astroryan.commerce.shopify.exception.ShopifyConfigException;
-import io.github.astroryan.commerce.shopify.model.common.ApiVersion;
-import io.github.astroryan.commerce.shopify.service.product.ProductService;
+import io.github.astroryan.commerce.Commerce;
+import io.github.astroryan.commerce.CommerceRuntime;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.auth.InMemoryTokenStore;
+import io.github.astroryan.commerce.auth.TokenStore;
+import io.github.astroryan.commerce.error.WebhookVerificationException;
+import io.github.astroryan.commerce.shopify.Shopify;
+import io.github.astroryan.commerce.shopify.ShopifyApp;
+import io.github.astroryan.commerce.shopify.admin.ShopifyAdminClient;
+import io.github.astroryan.commerce.shopify.auth.JwtTokenValidator;
 import io.github.astroryan.commerce.shopify.session.InMemorySessionStore;
+import io.github.astroryan.commerce.shopify.session.SessionManager;
 import io.github.astroryan.commerce.shopify.session.SessionStore;
+import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
+import io.github.astroryan.commerce.spi.CommerceAdapter;
 import io.github.astroryan.commerce.starter.webhook.WebhookController;
-import io.github.astroryan.commerce.shopify.webhook.WebhookProcessor;
+import io.github.astroryan.commerce.webhook.WebhookRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -28,30 +29,32 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Starts an application the way a consumer of the SDK does: with Spring Boot auto-configuration
- * and without component scanning of {@code io.github.astroryan.commerce.shopify}. The SDK must configure itself.
+ * and without component scanning of the SDK's packages. The SDK must configure itself, and only
+ * when Shopify is configured (review finding 7).
  */
 class ShopifyAutoConfigurationRegistrationTest {
 
+    private static final StoreRef STORE = StoreRef.of(Platform.SHOPIFY, "snowdevil.myshopify.com");
     private static final String[] REQUIRED_PROPERTIES = {
-        "shopify.api-key=test-api-key",
-        "shopify.api-secret-key=test-api-secret",
-        "shopify.host-name=test-app.example.com"
+        "commerce.shopify.client-id=test-client-id",
+        "commerce.shopify.client-secret=test-client-secret"
     };
 
     // @EnableAutoConfiguration does not scan for components.
-    // @TestConfiguration keeps these classes out of the component scan of TestApplication in other tests.
     @TestConfiguration(proxyBeanMethods = false)
     @EnableAutoConfiguration
     static class ConsumerApplication {
@@ -59,10 +62,15 @@ class ShopifyAutoConfigurationRegistrationTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     @EnableAutoConfiguration
-    static class ConsumerApplicationWithSessionStore {
+    static class ConsumerApplicationWithStores {
         @Bean
         SessionStore consumerSessionStore() {
             return Mockito.mock(SessionStore.class);
+        }
+
+        @Bean
+        TokenStore consumerTokenStore() {
+            return new InMemoryTokenStore();
         }
     }
 
@@ -79,14 +87,20 @@ class ShopifyAutoConfigurationRegistrationTest {
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
             assertThat(context.getBeanNamesForType(ShopifyAutoConfiguration.class)).hasSize(1);
 
-            ShopifyApi shopifyApi = context.getBean(ShopifyApi.class);
-            assertThat(shopifyApi.getConfig().getApiVersion()).isEqualTo(ApiVersion.LATEST);
-            assertThat(shopifyApi.getProducts()).isSameAs(context.getBean(ProductService.class));
-            assertThat(shopifyApi.getGraphQLClient()).isSameAs(context.getBean(ShopifyGraphQLClient.class));
-            assertThat(shopifyApi.getStorefrontGraphQLClient()).isSameAs(context.getBean(StorefrontGraphQLClient.class));
-            assertThat(shopifyApi.getWebhooks()).isSameAs(context.getBean(WebhookProcessor.class));
-            assertThat(context.getBean(RestClient.class)).isExactlyInstanceOf(RestClientImpl.class);
+            Shopify shopify = context.getBean(Shopify.class);
+            assertThat(context.getBean(ShopifyApp.class).clientId()).isEqualTo("test-client-id");
+            assertThat(shopify.admin(STORE)).isNotNull();
+
+            // The adapter is the entry class's, ready for Commerce.of(..)
+            CommerceAdapter adapter = context.getBean(CommerceAdapter.class);
+            assertThat(adapter.platform()).isEqualTo(Platform.SHOPIFY);
+            Commerce commerce = Commerce.of(context.getBeansOfType(CommerceAdapter.class).values().toArray(CommerceAdapter[]::new));
+            assertThat(commerce.client(STORE).unwrap(ShopifyAdminClient.class)).isNotNull();
+
             assertThat(context.getBean(SessionStore.class)).isExactlyInstanceOf(InMemorySessionStore.class);
+            assertThat(context.getBean(SessionManager.class)).isNotNull();
+            assertThat(context.getBean(JwtTokenValidator.class)).isNotNull();
+            assertThat(context.getBean(CommerceRuntime.class).tokenStore()).isInstanceOf(InMemoryTokenStore.class);
 
             // The webhook endpoint is a component found by scanning only
             assertThat(context.getBeanNamesForType(WebhookController.class)).isEmpty();
@@ -94,102 +108,104 @@ class ShopifyAutoConfigurationRegistrationTest {
     }
 
     @Test
-    @DisplayName("Should read Shopify responses with a mapper that tolerates unknown fields and enum values")
-    void readsResponsesWithTolerantMapper() throws Exception {
+    @DisplayName("Should leave the application's ObjectMapper alone and read Shopify with the mapper of the runtime")
+    void keepsTheSdkMapperApartFromTheApplicationsMapper() throws Exception {
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
-            // The mapper that the SDK's services are built with in this application. It is the SDK's own
-            // bean, injected by the qualifier @ShopifyObjectMapper; the application's mapper is another bean
-            // (ShopifyObjectMapperIsolationTest shows that, and that the services really read with this one).
-            ObjectMapper objectMapper = context.getBean(ShopifyObjectMapper.BEAN_NAME, ObjectMapper.class);
-            assertThat(ReflectionTestUtils.getField(context.getBean(ProductService.class), "objectMapper")).isSameAs(objectMapper);
-            assertThat(ReflectionTestUtils.getField(context.getBean(GraphQLClient.class), "objectMapper")).isSameAs(objectMapper);
-            assertThat(ReflectionTestUtils.getField(context.getBean(RestClient.class), "objectMapper")).isSameAs(objectMapper);
+            // The one ObjectMapper bean is Spring Boot's, with Spring Boot's defaults; the SDK adds none
+            Map<String, ObjectMapper> mappers = context.getBeansOfType(ObjectMapper.class);
+            assertThat(mappers).containsOnlyKeys("jacksonObjectMapper");
 
-            assertThat(objectMapper.isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)).isFalse();
-            // Shopify adds enum values in new API versions; JacksonConfiguration enables this for that reason
-            assertThat(objectMapper.isEnabled(DeserializationFeature.READ_UNKNOWN_ENUM_VALUES_AS_NULL)).isTrue();
+            ObjectMapper sdkMapper = context.getBean(CommerceRuntime.class).mapper();
+            assertThat(sdkMapper).isNotSameAs(mappers.get("jacksonObjectMapper"));
+            assertThat(sdkMapper.isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)).isFalse();
 
-            Product product = objectMapper.readValue(
+            // Shopify adds fields and enum values in new API versions: the SDK reads both
+            var product = sdkMapper.readValue(
                 "{\"id\":\"gid://shopify/Product/1\",\"status\":\"A_STATUS_ADDED_LATER\",\"fieldAddedLater\":true,"
-                    + "\"createdAt\":\"2026-09-12T08:15:30Z\"}", Product.class);
-            assertThat(product.getStatus()).isNull();
-            assertThat(product.getId().getValue()).isEqualTo("gid://shopify/Product/1");
-            assertThat(product.getCreatedAt()).isNotNull();
+                    + "\"createdAt\":\"2026-09-12T08:15:30Z\"}", io.github.astroryan.commerce.shopify.admin.v2026_10.Product.class);
+            assertThat(product.status()).isEqualTo(io.github.astroryan.commerce.shopify.admin.v2026_10.ProductStatus.UNKNOWN_TO_SDK);
+            assertThat(product.id()).isEqualTo("gid://shopify/Product/1");
+            assertThat(product.createdAt()).isNotNull();
         }
     }
 
     @Test
-    @DisplayName("Should verify webhooks with shopify.webhook-secret when it is set, and with the API secret key otherwise")
+    @DisplayName("Should verify webhooks with commerce.shopify.webhook-secret when it is set, and with the client secret otherwise")
     void bindsWebhookSecret() {
-        String payload = "{\"id\":1}";
+        byte[] payload = "{\"id\":1}".getBytes(StandardCharsets.UTF_8);
 
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
-            assertThat(context.getBean(ShopifyAuthContext.class).hasWebhookSecret()).isFalse();
-            WebhookProcessor processor = context.getBean(WebhookProcessor.class);
-            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "test-api-secret"))).isTrue();
-            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "another-key"))).isFalse();
+            ShopifyWebhookVerifier verifier = context.getBean(ShopifyWebhookVerifier.class);
+            assertThat(verifier.verify(delivery(payload, "test-client-secret")).store()).isEqualTo(STORE);
+            assertThatThrownBy(() -> verifier.verify(delivery(payload, "another-key")))
+                .isInstanceOf(WebhookVerificationException.class);
         }
 
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class,
-                "shopify.api-key=test-api-key",
-                "shopify.api-secret-key=test-api-secret",
-                "shopify.host-name=test-app.example.com",
-                "shopify.webhook-secret=secret-of-an-admin-webhook")) {
-            assertThat(context.getBean(ShopifyAuthContext.class).getWebhookSecret()).isEqualTo("secret-of-an-admin-webhook");
-            WebhookProcessor processor = context.getBean(WebhookProcessor.class);
-            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "secret-of-an-admin-webhook"))).isTrue();
-            assertThat(processor.verifyWebhookSignature(payload, sign(payload, "test-api-secret"))).isFalse();
+                "commerce.shopify.client-id=test-client-id",
+                "commerce.shopify.client-secret=test-client-secret",
+                "commerce.shopify.webhook-secret=secret-of-an-admin-webhook")) {
+            ShopifyWebhookVerifier verifier = context.getBean(ShopifyWebhookVerifier.class);
+            assertThat(verifier.verify(delivery(payload, "secret-of-an-admin-webhook")).topic()).isEqualTo("orders/create");
+            assertThatThrownBy(() -> verifier.verify(delivery(payload, "test-client-secret")))
+                .isInstanceOf(WebhookVerificationException.class);
         }
     }
 
-    private static String sign(String payload, String secret) {
+    private static WebhookRequest delivery(byte[] payload, String secret) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return Base64.getEncoder().encodeToString(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+            return new WebhookRequest(payload, Map.of(
+                "X-Shopify-Hmac-SHA256", List.of(Base64.getEncoder().encodeToString(mac.doFinal(payload))),
+                "X-Shopify-Topic", List.of("orders/create"),
+                "X-Shopify-Shop-Domain", List.of("snowdevil.myshopify.com"),
+                "X-Shopify-Webhook-Id", List.of("b54557e4-bdd9-4b37-8a5f-bf7d70bcd043")), Map.of());
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
     }
 
     @Test
-    @DisplayName("Should bind the API version and use a session store the application defines")
+    @DisplayName("Should bind the app's properties and use the session store and the token store the application defines")
     void usesPropertiesAndBeansOfTheApplication() {
-        try (ConfigurableApplicationContext context = start(ConsumerApplicationWithSessionStore.class,
-                "shopify.api-key=test-api-key",
-                "shopify.api-secret-key=test-api-secret",
-                "shopify.host-name=test-app.example.com",
-                "shopify.api-version=2026-07")) {
-            assertThat(context.getBean(ShopifyApi.class).getConfig().getApiVersion()).isEqualTo(ApiVersion.JULY_26);
+        try (ConfigurableApplicationContext context = start(ConsumerApplicationWithStores.class,
+                "commerce.shopify.client-id=test-client-id",
+                "commerce.shopify.client-secret=test-client-secret",
+                "commerce.shopify.scopes=read_products,write_orders",
+                "commerce.shopify.redirect-uri=https://app.example/callback")) {
+            ShopifyApp app = context.getBean(ShopifyApp.class);
+            assertThat(app.scopes()).containsExactly("read_products", "write_orders");
+            assertThat(app.redirectUri()).isEqualTo(URI.create("https://app.example/callback"));
             assertThat(context.getBeansOfType(SessionStore.class)).containsOnlyKeys("consumerSessionStore");
+            assertThat(context.getBean(CommerceRuntime.class).tokenStore()).isSameAs(context.getBean("consumerTokenStore"));
         }
     }
 
     private static void assertNoSdkBeans(ConfigurableApplicationContext context) {
         assertThat(context.getBeanNamesForType(ShopifyAutoConfiguration.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(ShopifyApi.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(ShopifyAuthContext.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(GraphQLClient.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(ShopifyGraphQLClient.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(StorefrontGraphQLClient.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(RestClient.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(ProductService.class)).isEmpty();
-        assertThat(context.getBeanNamesForType(WebhookProcessor.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ShopifyProperties.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(Shopify.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ShopifyApp.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(CommerceAdapter.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(CommerceRuntime.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(ShopifyWebhookVerifier.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(JwtTokenValidator.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(SessionManager.class)).isEmpty();
         assertThat(context.getBeanNamesForType(SessionStore.class)).isEmpty();
-        assertThat(context.containsBean(ShopifyObjectMapper.BEAN_NAME)).isFalse();
     }
 
     @Test
-    @DisplayName("Should start without SDK client beans when no Shopify configuration is present")
+    @DisplayName("Should start without SDK beans when no Shopify configuration is present")
     void staysInactiveWithoutShopifyProperties() throws Exception {
-        // An application that has the SDK on the classpath for its model classes only
+        // An application that has the SDK on the classpath for its types only
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class)) {
             assertNoSdkBeans(context);
 
-            // The model classes work without the SDK's beans
-            Product product = new JacksonConfiguration().objectMapper()
-                .readValue("{\"id\":\"gid://shopify/Product/1\"}", Product.class);
-            assertThat(product.getId().getValue()).isEqualTo("gid://shopify/Product/1");
+            // The generated types work without the SDK's beans
+            var product = io.github.astroryan.commerce.json.CommerceJson.mapper()
+                .readValue("{\"id\":\"gid://shopify/Product/1\"}", io.github.astroryan.commerce.shopify.admin.v2026_10.Product.class);
+            assertThat(product.id()).isEqualTo("gid://shopify/Product/1");
         }
     }
 
@@ -197,7 +213,7 @@ class ShopifyAutoConfigurationRegistrationTest {
     @DisplayName("Should stay inactive when only properties that are no credentials are set")
     void staysInactiveWithoutCredentialProperties() {
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class,
-                "shopify.api-version=2026-07", "shopify.api-key=")) {
+                "commerce.shopify.scopes=read_products", "commerce.shopify.client-id=", "shopify.api-key=legacy-key")) {
             assertNoSdkBeans(context);
         }
     }
@@ -205,35 +221,35 @@ class ShopifyAutoConfigurationRegistrationTest {
     @Test
     @DisplayName("Should fail to start with a message that names the missing properties when the configuration is partial")
     void failsWithPartialProperties() {
-        assertThatThrownBy(() -> start(ConsumerApplication.class, "shopify.api-key=test-api-key").close())
-            .hasRootCauseInstanceOf(ShopifyConfigException.class)
+        assertThatThrownBy(() -> start(ConsumerApplication.class, "commerce.shopify.client-id=test-client-id").close())
+            .hasRootCauseInstanceOf(IllegalStateException.class)
             .rootCause()
-            .hasMessageContaining("apiSecretKey")
-            .hasMessageContaining("hostName");
+            .hasMessageContaining("commerce.shopify.client-secret")
+            .hasMessageNotContaining("commerce.shopify.client-id");
 
-        assertThatThrownBy(() -> start(ConsumerApplication.class, "shopify.admin-api-access-token=test-admin-token").close())
-            .hasRootCauseInstanceOf(ShopifyConfigException.class);
+        assertThatThrownBy(() -> start(ConsumerApplication.class, "commerce.shopify.client-secret=test-client-secret").close())
+            .hasRootCauseInstanceOf(IllegalStateException.class)
+            .rootCause()
+            .hasMessageContaining("commerce.shopify.client-id");
     }
 
     @Test
-    @DisplayName("Should validate the configuration when the SDK is switched on with shopify.enabled=true")
+    @DisplayName("Should validate the configuration when the SDK is switched on with commerce.shopify.enabled=true")
     void failsWhenEnabledWithoutProperties() {
-        assertThatThrownBy(() -> start(ConsumerApplication.class, "shopify.enabled=true").close())
-            .hasRootCauseInstanceOf(ShopifyConfigException.class)
+        assertThatThrownBy(() -> start(ConsumerApplication.class, "commerce.shopify.enabled=true").close())
+            .hasRootCauseInstanceOf(IllegalStateException.class)
             .rootCause()
-            .hasMessageContaining("apiSecretKey")
-            .hasMessageContaining("hostName")
-            .hasMessageContaining("apiKey");
+            .hasMessageContaining("commerce.shopify.client-id")
+            .hasMessageContaining("commerce.shopify.client-secret");
     }
 
     @Test
-    @DisplayName("Should register no SDK beans when shopify.enabled=false, also with complete properties")
+    @DisplayName("Should register no SDK beans when commerce.shopify.enabled=false, also with complete properties")
     void staysInactiveWhenSwitchedOff() {
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class,
-                "shopify.api-key=test-api-key",
-                "shopify.api-secret-key=test-api-secret",
-                "shopify.host-name=test-app.example.com",
-                "shopify.enabled=false")) {
+                "commerce.shopify.client-id=test-client-id",
+                "commerce.shopify.client-secret=test-client-secret",
+                "commerce.shopify.enabled=false")) {
             assertNoSdkBeans(context);
         }
     }

@@ -1,0 +1,12 @@
+{"body": {"data": {"customers": {"nodes": [
+  {"id": "gid://shopify/Customer/4001", "displayName": "Jon Snow", "firstName": "Jon", "lastName": "Snow",
+   "createdAt": "2026-09-01T10:00:00Z", "updatedAt": "2026-10-31T10:00:00Z", "tags": ["vip"], "note": null, "numberOfOrders": "2",
+   "amountSpent": {"amount": "719.45", "currencyCode": "USD"},
+   "defaultEmailAddress": {"emailAddress": "jon@example.com"}, "defaultPhoneNumber": {"phoneNumber": "+16135550100"},
+   "defaultAddress": {"name": "Jon Snow", "company": null, "address1": "1 Wall Street", "address2": null, "city": "Ottawa",
+     "province": "Ontario", "zip": "K1A 0B1", "countryCodeV2": "CA", "phone": "+16135550100"}},
+  {"id": "gid://shopify/Customer/4002", "displayName": "arya@example.com", "firstName": null, "lastName": null,
+   "createdAt": "2026-10-05T10:00:00Z", "updatedAt": "2026-10-05T10:00:00Z", "tags": [], "note": "Signed up at the fair", "numberOfOrders": "0",
+   "amountSpent": {"amount": "0.0", "currencyCode": "USD"},
+   "defaultEmailAddress": {"emailAddress": "arya@example.com"}, "defaultPhoneNumber": null, "defaultAddress": null}],
+  "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo0MDAyfQ=="}}}}}

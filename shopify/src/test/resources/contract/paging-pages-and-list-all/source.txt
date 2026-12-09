@@ -1,0 +1,3 @@
+Written by hand on 2026-12-09, in the shape the adapter's selection has by the types of shopify/spec/admin-2026-10.json.
+The first two pairs are the pages asked for one by one, the last two the same pages asked for by listAll.
+01 to 04-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/products and https://shopify.dev/docs/api/usage/pagination-graphql 2026-12-09

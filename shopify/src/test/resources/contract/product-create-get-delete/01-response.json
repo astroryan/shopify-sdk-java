@@ -1,0 +1,19 @@
+{"body": {"data": {"productSet": {
+  "product": {
+    "id": "gid://shopify/Product/1101", "title": "sdk-contract-product", "descriptionHtml": "<p>Contract product.</p>",
+    "handle": "sdk-contract-product", "status": "DRAFT", "vendor": "SDK contract store", "tags": [],
+    "createdAt": "2026-11-02T10:00:00Z", "updatedAt": "2026-11-02T10:00:00Z",
+    "productType": "sdk-contract", "templateSuffix": null, "legacyResourceId": "1101", "onlineStoreUrl": null,
+    "seo": {"title": null, "description": null}, "category": null,
+    "options": [{"name": "Title", "values": ["Default Title"]}],
+    "priceRangeV2": {"minVariantPrice": {"currencyCode": "USD"}},
+    "variants": {"nodes": [{
+      "id": "gid://shopify/ProductVariant/2101", "sku": "sdk-contract-sku", "barcode": null, "price": "19.90", "compareAtPrice": null,
+      "inventoryQuantity": 0, "title": "Default Title", "selectedOptions": [{"name": "Title", "value": "Default Title"}],
+      "inventoryItem": {"id": "gid://shopify/InventoryItem/3101", "tracked": true}}],
+      "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjoyMTAxfQ=="}},
+    "media": {"nodes": [], "pageInfo": {"hasNextPage": false, "endCursor": null}}
+  },
+  "userErrors": []}},
+  "extensions": {"cost": {"requestedQueryCost": 812, "actualQueryCost": 21,
+    "throttleStatus": {"maximumAvailable": 2000.0, "currentlyAvailable": 1979, "restoreRate": 100.0}}}}}

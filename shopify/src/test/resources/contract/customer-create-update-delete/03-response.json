@@ -1,0 +1,7 @@
+{"body": {"data": {"customerUpdate": {"customer": {
+  "id": "gid://shopify/Customer/4101", "displayName": "Sdk Contract-Updated", "firstName": "Sdk", "lastName": "Contract-Updated",
+  "createdAt": "2026-11-02T10:00:00Z", "updatedAt": "2026-11-02T10:00:05Z", "tags": [], "note": null, "numberOfOrders": "0",
+  "amountSpent": {"amount": "0.0", "currencyCode": "USD"},
+  "defaultEmailAddress": {"emailAddress": "sdk-contract@example.com"}, "defaultPhoneNumber": {"phoneNumber": "+15555550100"},
+  "defaultAddress": null},
+  "userErrors": []}}}}

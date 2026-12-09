@@ -1,0 +1,4 @@
+{"body": {"data": {"inventorySetQuantities": {
+  "inventoryAdjustmentGroup": {"id": "gid://shopify/InventoryAdjustmentGroup/9001",
+    "changes": [{"name": "available", "delta": 7, "quantityAfterChange": 7}, {"name": "on_hand", "delta": 7, "quantityAfterChange": 7}]},
+  "userErrors": []}}}}

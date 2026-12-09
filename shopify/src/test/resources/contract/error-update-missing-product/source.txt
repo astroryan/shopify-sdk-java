@@ -1,0 +1,3 @@
+Written by hand on 2026-12-09. Shopify answers a mutation on a missing product with HTTP 200 and a user error; the
+message "Product does not exist" is from memory of the Admin API and is to be confirmed with a store.
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/productUpdate 2026-12-09

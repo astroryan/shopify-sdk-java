@@ -1,0 +1,9 @@
+{"body": {"data": {"productVariant": {
+  "id": "gid://shopify/ProductVariant/2001", "product": {"id": "gid://shopify/Product/1001"},
+  "inventoryItem": {"id": "gid://shopify/InventoryItem/3001", "tracked": true,
+    "inventoryLevels": {"nodes": [
+      {"id": "gid://shopify/InventoryLevel/8001?inventory_item_id=3001", "location": {"id": "gid://shopify/Location/7001"},
+       "quantities": [{"name": "available", "quantity": 7}]},
+      {"id": "gid://shopify/InventoryLevel/8002?inventory_item_id=3001", "location": {"id": "gid://shopify/Location/7002"},
+       "quantities": [{"name": "available", "quantity": 3}]}],
+      "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo4MDAyfQ=="}}}}}}}

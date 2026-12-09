@@ -3,10 +3,11 @@ package io.github.astroryan.commerce.shopify.session;
 import io.github.astroryan.commerce.shopify.auth.AccessTokenResponse;
 import io.github.astroryan.commerce.shopify.auth.JwtClaims;
 import io.github.astroryan.commerce.shopify.auth.JwtTokenValidator;
-import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -19,7 +20,6 @@ import java.util.Optional;
  * Service for managing Shopify sessions.
  */
 @Slf4j
-@Service
 @RequiredArgsConstructor
 public class SessionManager {
     
@@ -192,7 +192,8 @@ public class SessionManager {
      */
     public Mono<ShopifySession> validateSession(String sessionId) {
         return getSession(sessionId)
-            .switchIfEmpty(Mono.error(new ShopifyApiException("Invalid or expired session: " + sessionId)));
+            .switchIfEmpty(Mono.error(CommerceException.builder(ErrorKind.AUTHENTICATION,
+                "Invalid or expired session: " + sessionId).platform(Platform.SHOPIFY).build()));
     }
     
     /**
@@ -206,8 +207,8 @@ public class SessionManager {
         if (session.hasAllScopes(requiredScopes)) {
             return Mono.just(session);
         } else {
-            return Mono.error(new ShopifyApiException("Insufficient scopes. Required: " + requiredScopes + 
-                ", Available: " + session.getScope()));
+            return Mono.error(CommerceException.builder(ErrorKind.PERMISSION, "Insufficient scopes. Required: " + requiredScopes +
+                ", Available: " + session.getScope()).platform(Platform.SHOPIFY).build());
         }
     }
     

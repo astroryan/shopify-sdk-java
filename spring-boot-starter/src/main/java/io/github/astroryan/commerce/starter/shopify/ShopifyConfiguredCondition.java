@@ -9,23 +9,23 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.util.StringUtils;
 
 /**
- * Decides whether the auto-configuration registers the SDK's clients and services.
+ * Decides whether the auto-configuration registers the Shopify beans.
  *
  * <ul>
- *   <li>{@code shopify.enabled=false}: never.</li>
- *   <li>{@code shopify.enabled=true}: always; the configuration is then validated and an
+ *   <li>{@code commerce.shopify.enabled=false}: never.</li>
+ *   <li>{@code commerce.shopify.enabled=true}: always; the configuration is then validated and an
  *       incomplete one stops the application.</li>
- *   <li>Not set: when Shopify configuration is present, that is {@code shopify.api-key} or
- *       {@code shopify.admin-api-access-token} has a value.</li>
+ *   <li>Not set: when Shopify configuration is present, that is {@code commerce.shopify.client-id} or
+ *       {@code commerce.shopify.client-secret} has a value.</li>
  * </ul>
- * An application that has the SDK on its classpath only for the model classes sets none of
+ * An application that has the Shopify module on its classpath only for its types sets none of
  * these and starts without the SDK's beans.
  */
 class ShopifyConfiguredCondition extends SpringBootCondition {
 
-    static final String ENABLED = "shopify.enabled";
-    static final String API_KEY = "shopify.api-key";
-    static final String ADMIN_API_ACCESS_TOKEN = "shopify.admin-api-access-token";
+    static final String ENABLED = "commerce.shopify.enabled";
+    static final String CLIENT_ID = "commerce.shopify.client-id";
+    static final String CLIENT_SECRET = "commerce.shopify.client-secret";
 
     @Override
     public ConditionOutcome getMatchOutcome(ConditionContext context, AnnotatedTypeMetadata metadata) {
@@ -38,13 +38,13 @@ class ShopifyConfiguredCondition extends SpringBootCondition {
                 ? ConditionOutcome.match(message.because(ENABLED + " is true"))
                 : ConditionOutcome.noMatch(message.because(ENABLED + " is " + enabled));
         }
-        if (StringUtils.hasText(environment.getProperty(API_KEY))) {
-            return ConditionOutcome.match(message.foundExactly(API_KEY));
+        if (StringUtils.hasText(environment.getProperty(CLIENT_ID))) {
+            return ConditionOutcome.match(message.foundExactly(CLIENT_ID));
         }
-        if (StringUtils.hasText(environment.getProperty(ADMIN_API_ACCESS_TOKEN))) {
-            return ConditionOutcome.match(message.foundExactly(ADMIN_API_ACCESS_TOKEN));
+        if (StringUtils.hasText(environment.getProperty(CLIENT_SECRET))) {
+            return ConditionOutcome.match(message.foundExactly(CLIENT_SECRET));
         }
         return ConditionOutcome.noMatch(message.didNotFind("property", "properties")
-            .items(API_KEY, ADMIN_API_ACCESS_TOKEN));
+            .items(CLIENT_ID, CLIENT_SECRET));
     }
 }

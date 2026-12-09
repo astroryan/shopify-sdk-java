@@ -1,146 +1,74 @@
 package io.github.astroryan.commerce.starter.webhook;
 
-import io.github.astroryan.commerce.shopify.webhook.WebhookProcessor;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import io.github.astroryan.commerce.error.WebhookVerificationException;
+import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
+import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import reactor.core.publisher.Mono;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import jakarta.servlet.http.HttpServletRequest;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.HashMap;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 
 /**
- * REST controller for handling Shopify webhook endpoints.
- * This controller is only enabled if the property shopify.webhook.enabled is true.
+ * The endpoint for Shopify's webhook deliveries. A delivery is verified before anything reads it, and
+ * only a verified one reaches the {@link WebhookHandler} beans.
+ *
+ * <p>The auto-configuration does not register this controller: an application imports it or finds
+ * it with its component scan, and sets {@code commerce.shopify.webhook.enabled=true}.
  */
-@Slf4j
 @RestController
 @RequestMapping("/webhooks/shopify")
-@RequiredArgsConstructor
-@ConditionalOnProperty(name = "shopify.webhook.enabled", havingValue = "true", matchIfMissing = false)
+@ConditionalOnProperty(name = "commerce.shopify.webhook.enabled", havingValue = "true")
 public class WebhookController {
-    
-    private final WebhookProcessor webhookProcessor;
-    
-    /**
-     * Handles webhook requests from Shopify.
-     *
-     * @param requestBody the request body as the bytes that were received: the HMAC is computed
-     *                    over them, so they must not be decoded and encoded again on the way
-     * @param request the HTTP request for header extraction
-     * @return ResponseEntity with processing result
-     */
-    @PostMapping(
-        value = {"", "/"},
-        consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_PLAIN_VALUE, MediaType.ALL_VALUE}
-    )
-    public Mono<ResponseEntity<String>> handleWebhook(
-            @RequestBody byte[] requestBody,
-            HttpServletRequest request) {
-        
-        Map<String, String> headers = extractHeaders(request);
-        String topic = headers.get("X-Shopify-Topic");
-        String shop = headers.get("X-Shopify-Shop-Domain");
-        
-        log.info("Received webhook: {} from shop: {}", topic, shop);
-        
-        return webhookProcessor.processWebhook(requestBody, headers)
-            .map(event -> {
-                log.debug("Successfully processed webhook: {}", event.getId());
-                return ResponseEntity.ok("Webhook processed successfully");
-            })
-            .onErrorResume(error -> {
-                log.error("Failed to process webhook: {} from shop: {}", topic, shop, error);
-                return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Failed to process webhook: " + error.getMessage()));
-            });
+
+    private static final Logger log = LoggerFactory.getLogger(WebhookController.class);
+
+    private final ShopifyWebhookVerifier verifier;
+    private final List<WebhookHandler> handlers;
+
+    public WebhookController(ShopifyWebhookVerifier verifier, List<WebhookHandler> handlers) {
+        this.verifier = verifier;
+        this.handlers = List.copyOf(handlers);
     }
-    
+
     /**
-     * Handles webhook verification requests from Shopify.
-     * This endpoint is used by Shopify to verify that the webhook endpoint is reachable.
-     *
-     * @param request the HTTP request
-     * @return ResponseEntity confirming the endpoint is reachable
+     * @param body the request body as the bytes that were received: the signature is computed over
+     *             them, so they must not be decoded and encoded again on the way
      */
-    @GetMapping({"", "/"})
-    public ResponseEntity<String> verifyWebhookEndpoint(HttpServletRequest request) {
-        String challenge = request.getParameter("hub.challenge");
-        
-        if (challenge != null && !challenge.trim().isEmpty()) {
-            log.debug("Responding to webhook verification challenge");
-            return ResponseEntity.ok(challenge);
+    @PostMapping({"", "/"})
+    public ResponseEntity<String> receive(@RequestBody(required = false) byte[] body,
+                                          @RequestHeader MultiValueMap<String, String> headers,
+                                          @RequestParam Map<String, String> query) {
+        VerifiedWebhook webhook;
+        try {
+            webhook = verifier.verify(new WebhookRequest(body == null ? new byte[0] : body, headers, query));
+        } catch (WebhookVerificationException e) {
+            log.warn("Refused a Shopify webhook delivery: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Webhook verification failed");
         }
-        
-        return ResponseEntity.ok("Shopify webhook endpoint is active");
-    }
-    
-    /**
-     * Gets webhook processing statistics.
-     *
-     * @return webhook statistics
-     */
-    @GetMapping("/stats")
-    public ResponseEntity<WebhookProcessor.WebhookStats> getWebhookStats() {
-        return ResponseEntity.ok(webhookProcessor.getStats());
-    }
-    
-    /**
-     * Resets webhook processing statistics.
-     *
-     * @return confirmation message
-     */
-    @PostMapping("/stats/reset")
-    public ResponseEntity<String> resetWebhookStats() {
-        webhookProcessor.resetStats();
-        return ResponseEntity.ok("Webhook statistics reset successfully");
-    }
-    
-    /**
-     * Health check endpoint for the webhook service.
-     *
-     * @return health status
-     */
-    @GetMapping("/health")
-    public ResponseEntity<Map<String, Object>> healthCheck() {
-        Map<String, Object> health = new HashMap<>();
-        health.put("status", "UP");
-        health.put("service", "Shopify Webhook Handler");
-        health.put("timestamp", System.currentTimeMillis());
-        
-        WebhookProcessor.WebhookStats stats = webhookProcessor.getStats();
-        health.put("totalReceived", stats.getTotalReceived());
-        health.put("totalProcessed", stats.getTotalProcessed());
-        health.put("totalFailed", stats.getTotalFailed());
-        health.put("successRate", String.format("%.2f%%", stats.getSuccessRate()));
-        
-        return ResponseEntity.ok(health);
-    }
-    
-    private Map<String, String> extractHeaders(HttpServletRequest request) {
-        Map<String, String> headers = new HashMap<>();
-        
-        Enumeration<String> headerNames = request.getHeaderNames();
-        if (headerNames != null) {
-            while (headerNames.hasMoreElements()) {
-                String headerName = headerNames.nextElement();
-                String headerValue = request.getHeader(headerName);
-                headers.put(headerName, headerValue);
+        try {
+            for (WebhookHandler handler : handlers) {
+                handler.handle(webhook);
             }
+        } catch (RuntimeException e) {
+            log.error("A handler failed for the Shopify webhook {} of {}", webhook.topic(), webhook.store(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Webhook handling failed");
         }
-        
-        // Add some additional useful request information
-        headers.put("Remote-Addr", request.getRemoteAddr());
-        headers.put("Request-URI", request.getRequestURI());
-        headers.put("Content-Length", String.valueOf(request.getContentLength()));
-        
-        return headers;
+        return webhook.replyBody()
+            .map(reply -> ResponseEntity.ok().contentType(MediaType.TEXT_PLAIN).body(new String(reply, StandardCharsets.UTF_8)))
+            .orElseGet(() -> ResponseEntity.ok("Webhook processed successfully"));
     }
 }

@@ -1,12 +1,8 @@
 package io.github.astroryan.commerce.shopify.session;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -23,8 +19,6 @@ import java.util.stream.Collectors;
  * For production deployments with multiple instances, consider using a Redis-based implementation.
  */
 @Slf4j
-@Component
-@ConditionalOnMissingBean(SessionStore.class)
 public class InMemorySessionStore implements SessionStore {
     
     private static final int MAX_SESSIONS = 10000; // Maximum number of sessions to prevent unbounded growth
@@ -49,7 +43,7 @@ public class InMemorySessionStore implements SessionStore {
         this.cleanupIntervalMs = cleanupIntervalMs;
     }
 
-    @PostConstruct
+    /** Starts the cleanup. The starter calls it; an application without the starter calls it itself. */
     public void init() {
         // Schedule automatic cleanup of expired sessions
         cleanupExecutor.scheduleWithFixedDelay(
@@ -61,11 +55,11 @@ public class InMemorySessionStore implements SessionStore {
         log.info("InMemorySessionStore initialized with automatic cleanup every {} ms", cleanupIntervalMs);
     }
 
-    boolean isCleanupSchedulerShutDown() {
+    public boolean isCleanupSchedulerShutDown() {
         return cleanupExecutor.isShutdown();
     }
     
-    @PreDestroy
+    /** Stops the cleanup thread. */
     public void destroy() {
         cleanupExecutor.shutdown();
         try {
