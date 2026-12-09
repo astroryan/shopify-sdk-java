@@ -1,14 +1,16 @@
 package io.github.astroryan.commerce.starter.webhook;
 
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.json.CommerceJson;
 import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.http.ResponseEntity;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
@@ -20,16 +22,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * The webhook endpoint with the real verifier (review finding 2). The controller takes the body as
- * the bytes of the request ({@code @RequestBody byte[]}) and hands them to the verifier untouched;
- * these tests call it with such bytes. Spring MVC is not on the test classpath of this module, so
- * the binding of the parameter itself is not exercised here.
+ * The webhook endpoint through Spring MVC, with Shopify's real verifier (review finding 2). The
+ * request body travels as bytes from the servlet request to the HMAC, as a delivery from Shopify
+ * does.
  */
 class WebhookControllerTest {
 
@@ -41,8 +42,13 @@ class WebhookControllerTest {
 
     private final List<VerifiedWebhook> handled = new CopyOnWriteArrayList<>();
     private final List<VerifiedWebhook> handledBySecond = new CopyOnWriteArrayList<>();
-    private final WebhookController controller = new WebhookController(
-        new ShopifyWebhookVerifier(CLIENT_SECRET, CommerceJson.mapper()), List.of(handled::add, handledBySecond::add));
+    private final MockMvc mockMvc = endpoint(List.of(handled::add, handledBySecond::add));
+
+    private static MockMvc endpoint(List<WebhookHandler> handlers) {
+        PlatformWebhookVerifier shopify =
+            new PlatformWebhookVerifier(Platform.SHOPIFY, new ShopifyWebhookVerifier(CLIENT_SECRET, CommerceJson.mapper()));
+        return MockMvcBuilders.standaloneSetup(new WebhookController(List.of(shopify), handlers)).build();
+    }
 
     // The signature Shopify sends: Base64 of the HMAC-SHA256 of the bytes of the body
     private static String sign(byte[] body, String secret) throws Exception {
@@ -52,22 +58,24 @@ class WebhookControllerTest {
     }
 
     /** Sends a delivery with the header names Shopify documents and returns the HTTP status. */
-    private int deliver(WebhookController endpoint, byte[] body, String contentType, String hmac) {
-        MultiValueMap<String, String> headers = new LinkedMultiValueMap<>();
-        headers.add("Content-Type", contentType);
-        headers.add("X-Shopify-Topic", "orders/create");
-        headers.add("X-Shopify-Shop-Domain", "snowdevil.myshopify.com");
-        headers.add("X-Shopify-API-Version", "2026-10");
-        headers.add("X-Shopify-Webhook-Id", "b54557e4-bdd9-4b37-8a5f-bf7d70bcd043");
-        if (hmac != null) {
-            headers.add("X-Shopify-Hmac-SHA256", hmac);
+    private int deliver(MockMvc endpoint, byte[] body, String contentType, String hmac) throws Exception {
+        MockHttpServletRequestBuilder delivery = post("/webhooks/shopify")
+            .header("Content-Type", contentType)
+            .header("X-Shopify-Topic", "orders/create")
+            .header("X-Shopify-Shop-Domain", "snowdevil.myshopify.com")
+            .header("X-Shopify-API-Version", "2026-10")
+            .header("X-Shopify-Webhook-Id", "b54557e4-bdd9-4b37-8a5f-bf7d70bcd043");
+        if (body != null) {
+            delivery.content(body);
         }
-        ResponseEntity<String> response = endpoint.receive(body, headers, Map.of());
-        return response.getStatusCode().value();
+        if (hmac != null) {
+            delivery.header("X-Shopify-Hmac-SHA256", hmac);
+        }
+        return endpoint.perform(delivery).andReturn().getResponse().getStatus();
     }
 
-    private int deliver(byte[] body, String contentType, String hmac) {
-        return deliver(controller, body, contentType, hmac);
+    private int deliver(byte[] body, String contentType, String hmac) throws Exception {
+        return deliver(mockMvc, body, contentType, hmac);
     }
 
     @Test
@@ -80,8 +88,7 @@ class WebhookControllerTest {
         assertThat(handled).hasSize(1);
         assertThat(handled.get(0).json().path("email").asText()).isEqualTo("jon@example.com");
         assertThat(handled.get(0).topic()).isEqualTo("orders/create");
-        assertThat(handled.get(0).store())
-            .isEqualTo(io.github.astroryan.commerce.StoreRef.of(io.github.astroryan.commerce.Platform.SHOPIFY, "snowdevil.myshopify.com"));
+        assertThat(handled.get(0).store()).isEqualTo(StoreRef.of(Platform.SHOPIFY, "snowdevil.myshopify.com"));
         assertThat(handledBySecond).hasSize(1);
     }
 
@@ -120,6 +127,18 @@ class WebhookControllerTest {
     }
 
     @Test
+    @DisplayName("Should verify a body declared as a form over the bytes that arrived")
+    void verifiesAFormBodyOverItsBytes() throws Exception {
+        // A servlet request offers such a body as parameters too; the endpoint must not read it that way
+        byte[] body = "a=%7B1%7D&b=2".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(deliver(body, "application/x-www-form-urlencoded", sign(body, CLIENT_SECRET))).isEqualTo(200);
+
+        assertThat(handled).hasSize(1);
+        assertThat(handled.get(0).body()).isEqualTo(body);
+    }
+
+    @Test
     @DisplayName("Should reject a body that was altered by one byte")
     void rejectsBodyAlteredByOneByte() throws Exception {
         byte[] body = NON_ASCII_PAYLOAD.getBytes(StandardCharsets.UTF_8);
@@ -146,6 +165,7 @@ class WebhookControllerTest {
         assertThat(deliver(body, "application/json", sign(body, "another-key"))).isEqualTo(401);
         assertThat(deliver(body, "application/json", null)).isEqualTo(401);
         assertThat(deliver(body, "application/json", "")).isEqualTo(401);
+        // No body at all
         assertThat(deliver(null, "application/json", sign(new byte[0], "another-key"))).isEqualTo(401);
 
         assertThat(handled).isEmpty();
@@ -155,10 +175,9 @@ class WebhookControllerTest {
     @Test
     @DisplayName("Should answer 500 when a handler fails, so that Shopify delivers again")
     void answersServerErrorWhenAHandlerFails() throws Exception {
-        WebhookController failing = new WebhookController(new ShopifyWebhookVerifier(CLIENT_SECRET, CommerceJson.mapper()),
-            List.of(webhook -> {
-                throw new IllegalStateException("database is down");
-            }, handled::add));
+        MockMvc failing = endpoint(List.of(webhook -> {
+            throw new IllegalStateException("database is down");
+        }, handled::add));
         byte[] body = ASCII_PAYLOAD.getBytes(StandardCharsets.UTF_8);
 
         assertThat(deliver(failing, body, "application/json", sign(body, CLIENT_SECRET))).isEqualTo(500);
@@ -180,8 +199,9 @@ class WebhookControllerTest {
             }
         }
 
-        // The delivery endpoint only; /test, which processed without verification, and /stats/reset are gone
-        assertThat(postPaths).containsExactlyInAnyOrder("", "/");
+        // The delivery endpoint only, with and without a trailing slash; /test, which processed without
+        // verification, and /stats/reset are gone
+        assertThat(postPaths).containsExactlyInAnyOrder("/webhooks/{platform}", "/webhooks/{platform}/");
         assertThat(otherMappings).isEmpty();
     }
 }

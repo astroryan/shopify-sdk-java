@@ -8,8 +8,7 @@ import java.util.List;
 
 /**
  * The credentials of one integration with SHOPLINE Asia ({@code *.shoplineapp.com}), as
- * {@code ShoplineAsiaApp} takes them. Only {@code user-agent} is always needed, and setting it is
- * what switches the SHOPLINE Asia beans on.
+ * {@code ShoplineAsiaApp} takes them. Only {@code user-agent} is always needed.
  *
  * <pre>
  * commerce.shopline-asia.user-agent=my-handle
@@ -23,6 +22,12 @@ import java.util.List;
 @Data
 @ConfigurationProperties(prefix = "commerce.shopline-asia")
 public class ShoplineAsiaProperties {
+
+    /**
+     * Switches the SHOPLINE Asia beans on or off. Not set: they are registered when the user agent,
+     * the client ID or the client secret has a value.
+     */
+    private Boolean enabled;
 
     /** The value of the User-Agent header the platform requires: the handle of the caller. */
     private String userAgent;

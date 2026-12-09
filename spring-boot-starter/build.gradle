@@ -28,6 +28,8 @@ dependencies {
     testImplementation project(':shopline-global')
     testImplementation project(':shopline-asia')
     testImplementation project(':cafe24')
+    // Spring MVC and the servlet API, for the webhook endpoint through MockMvc
+    testImplementation 'org.springframework.boot:spring-boot-starter-web'
     testImplementation ('org.springframework.boot:spring-boot-starter-test') {
         exclude group: 'com.vaadin.external.google', module: 'android-json'
     }

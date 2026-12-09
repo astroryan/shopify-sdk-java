@@ -8,7 +8,9 @@ import java.util.List;
  * The Cafe24 app of the application, under {@code commerce.cafe24.*}. The mall is no property: one
  * app serves many malls, and each call names its mall with a {@code StoreRef}.
  *
- * @param clientId     {@code commerce.cafe24.client-id}; setting it switches the Cafe24 beans on
+ * @param enabled      {@code commerce.cafe24.enabled}: switches the Cafe24 beans on or off. Not set:
+ *                     they are registered when the client ID or the client secret has a value
+ * @param clientId     {@code commerce.cafe24.client-id}
  * @param clientSecret {@code commerce.cafe24.client-secret}
  * @param scopes       {@code commerce.cafe24.scopes}: the Admin scopes without the {@code mall.} prefix
  * @param redirectUri  {@code commerce.cafe24.redirect-uri}: the callback URL registered for the app
@@ -16,7 +18,7 @@ import java.util.List;
  * @param frontApiKey  {@code commerce.cafe24.front-api-key}; optional
  */
 @ConfigurationProperties(prefix = "commerce.cafe24")
-public record Cafe24Properties(String clientId, String clientSecret, List<String> scopes, String redirectUri,
+public record Cafe24Properties(Boolean enabled, String clientId, String clientSecret, List<String> scopes, String redirectUri,
                                String webhookKey, String frontApiKey) {
 
     /** Without the secrets, which a log must not show. */

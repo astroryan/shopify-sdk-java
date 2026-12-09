@@ -91,10 +91,11 @@ class ShopifyAutoConfigurationRegistrationTest {
             assertThat(context.getBean(ShopifyApp.class).clientId()).isEqualTo("test-client-id");
             assertThat(shopify.admin(STORE)).isNotNull();
 
-            // The adapter is the entry class's, ready for Commerce.of(..)
+            // The adapter is the entry class's, and the common configuration makes Commerce of it
             CommerceAdapter adapter = context.getBean(CommerceAdapter.class);
             assertThat(adapter.platform()).isEqualTo(Platform.SHOPIFY);
-            Commerce commerce = Commerce.of(context.getBeansOfType(CommerceAdapter.class).values().toArray(CommerceAdapter[]::new));
+            Commerce commerce = context.getBean(Commerce.class);
+            assertThat(commerce.platforms()).containsExactly(Platform.SHOPIFY);
             assertThat(commerce.client(STORE).unwrap(ShopifyAdminClient.class)).isNotNull();
 
             assertThat(context.getBean(SessionStore.class)).isExactlyInstanceOf(InMemorySessionStore.class);
@@ -102,7 +103,7 @@ class ShopifyAutoConfigurationRegistrationTest {
             assertThat(context.getBean(JwtTokenValidator.class)).isNotNull();
             assertThat(context.getBean(CommerceRuntime.class).tokenStore()).isInstanceOf(InMemoryTokenStore.class);
 
-            // The webhook endpoint is a component found by scanning only
+            // The webhook endpoint exists only when commerce.webhook.enabled=true, in a servlet application
             assertThat(context.getBeanNamesForType(WebhookController.class)).isEmpty();
         }
     }
@@ -111,11 +112,15 @@ class ShopifyAutoConfigurationRegistrationTest {
     @DisplayName("Should leave the application's ObjectMapper alone and read Shopify with the mapper of the runtime")
     void keepsTheSdkMapperApartFromTheApplicationsMapper() throws Exception {
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
-            // The one ObjectMapper bean is Spring Boot's, with Spring Boot's defaults; the SDK adds none
+            // The ObjectMapper an application gets by type is Spring Boot's, with Spring Boot's defaults. The SDK's
+            // is a second bean that is no default candidate (review finding 8): it replaces nothing, and Spring
+            // Boot still creates its own.
             Map<String, ObjectMapper> mappers = context.getBeansOfType(ObjectMapper.class);
-            assertThat(mappers).containsOnlyKeys("jacksonObjectMapper");
+            assertThat(mappers).containsOnlyKeys("jacksonObjectMapper", "commerceObjectMapper");
+            assertThat(context.getBean(ObjectMapper.class)).isSameAs(mappers.get("jacksonObjectMapper"));
 
             ObjectMapper sdkMapper = context.getBean(CommerceRuntime.class).mapper();
+            assertThat(mappers.get("commerceObjectMapper")).isSameAs(sdkMapper);
             assertThat(sdkMapper).isNotSameAs(mappers.get("jacksonObjectMapper"));
             assertThat(sdkMapper.isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)).isFalse();
 
@@ -189,6 +194,9 @@ class ShopifyAutoConfigurationRegistrationTest {
         assertThat(context.getBeanNamesForType(ShopifyApp.class)).isEmpty();
         assertThat(context.getBeanNamesForType(CommerceAdapter.class)).isEmpty();
         assertThat(context.getBeanNamesForType(CommerceRuntime.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(Commerce.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(TokenStore.class)).isEmpty();
+        assertThat(context.containsBean("commerceObjectMapper")).isFalse();
         assertThat(context.getBeanNamesForType(ShopifyWebhookVerifier.class)).isEmpty();
         assertThat(context.getBeanNamesForType(JwtTokenValidator.class)).isEmpty();
         assertThat(context.getBeanNamesForType(SessionManager.class)).isEmpty();
