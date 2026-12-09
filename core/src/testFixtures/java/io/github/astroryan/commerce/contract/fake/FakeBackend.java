@@ -12,6 +12,7 @@ import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
 import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.ProductStatus;
+import io.github.astroryan.commerce.model.SetInventory;
 import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateTracking;
 
@@ -89,6 +90,14 @@ public final class FakeBackend implements ContractBackend {
     @Override
     public String missingId(Seed kind) {
         return "missing";
+    }
+
+    /** The full platform needs a location for a stock write; the restricted one has none and refuses one. */
+    @Override
+    public List<RefusedValue> refusedValues(CommerceClient client) {
+        String locationId = profile == Profile.RESTRICTED ? FakeCommerceClient.LOCATION_ID : null;
+        return List.of(new RefusedValue("locationId", () -> client.inventory().set("product-1", "variant-1",
+                SetInventory.builder().locationId(locationId).quantity(1).build())));
     }
 
     @Override

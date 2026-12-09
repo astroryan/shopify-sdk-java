@@ -1,0 +1,3 @@
+01 docs https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples 2026-12-09
+   The product of inventory-get: it exists and has no variation with the ID that is asked for, because the stock of a
+   variant is read from its product.

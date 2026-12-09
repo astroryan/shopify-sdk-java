@@ -1,5 +1,6 @@
 package io.github.astroryan.commerce.cafe24;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -14,9 +15,14 @@ import java.util.Objects;
  * @param webhookKey  the webhook verification key; null when the application receives no webhooks
  * @param frontApiKey the Front API key; null to call the Front API with the client ID alone, which
  *                    Cafe24 counts as unauthenticated and limits more strictly
+ * @param ordersSince a moment before which no mall of this app has an order, such as the day the
+ *                    oldest mall opened; null when it is not known. An order list without
+ *                    {@code createdAfter} goes back to it: Cafe24 searches orders in ranges of three
+ *                    months, each counted with one request, and without this moment the unified list
+ *                    counts back to 2003 (about 96 requests after the oldest order)
  */
 public record Cafe24App(String clientId, String clientSecret, List<String> scopes, String redirectUri,
-                        String webhookKey, String frontApiKey) {
+                        String webhookKey, String frontApiKey, Instant ordersSince) {
 
     public Cafe24App {
         Objects.requireNonNull(clientId, "clientId");
@@ -42,8 +48,15 @@ public record Cafe24App(String clientId, String clientSecret, List<String> scope
         private String redirectUri;
         private String webhookKey;
         private String frontApiKey;
+        private Instant ordersSince;
 
         private Builder() {
+        }
+
+        /** A moment before which no mall of this app has an order: an unfiltered order list stops there. */
+        public Builder ordersSince(Instant ordersSince) {
+            this.ordersSince = ordersSince;
+            return this;
         }
 
         public Builder clientId(String clientId) {
@@ -77,7 +90,7 @@ public record Cafe24App(String clientId, String clientSecret, List<String> scope
         }
 
         public Cafe24App build() {
-            return new Cafe24App(clientId, clientSecret, scopes, redirectUri, webhookKey, frontApiKey);
+            return new Cafe24App(clientId, clientSecret, scopes, redirectUri, webhookKey, frontApiKey, ordersSince);
         }
     }
 }

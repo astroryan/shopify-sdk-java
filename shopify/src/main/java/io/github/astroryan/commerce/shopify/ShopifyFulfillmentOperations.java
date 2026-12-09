@@ -79,7 +79,8 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
                     FulfillmentInput.Builder input = FulfillmentInput.builder()
                         .lineItemsByFulfillmentOrder(allocate(order.fulfillmentOrders().nodes(),
                             order.fulfillmentOrders().nextCursor() != null, request.lines()))
-                        .notifyCustomer(request.notifyCustomer());
+                        // always sent: "not asked for" is a "no", not Shopify's default
+                        .notifyCustomer(Boolean.TRUE.equals(request.notifyCustomer()));
                     if (request.trackingNumber() != null || request.trackingCompany() != null || request.trackingUrl() != null) {
                         input.trackingInfo(FulfillmentTrackingInput.builder().number(request.trackingNumber())
                             .company(request.trackingCompany()).url(request.trackingUrl()).build());
@@ -170,10 +171,8 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
             return tracking.flatMap(input -> {
                 AdminMutations.FulfillmentTrackingInfoUpdateMutation update = AdminMutations
                     .fulfillmentTrackingInfoUpdate(fulfillmentId, input)
-                    .select(payload -> payload.fulfillment(ShopifyMapping::fulfillment));
-                if (request.notifyCustomer() != null) {
-                    update.notifyCustomer(request.notifyCustomer());
-                }
+                    .select(payload -> payload.fulfillment(ShopifyMapping::fulfillment))
+                    .notifyCustomer(Boolean.TRUE.equals(request.notifyCustomer()));
                 return client.execute(update);
             }).flatMap(payload -> Mono.justOrEmpty(payload.fulfillment()))
                 .map(fulfillment -> ShopifyMapping.fulfillment(client.store(), fulfillment))

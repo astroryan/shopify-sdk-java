@@ -11,11 +11,15 @@ import io.github.astroryan.commerce.model.CreateCustomer;
 import io.github.astroryan.commerce.model.CreateFulfillment;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
+import io.github.astroryan.commerce.model.FulfillmentLine;
 import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.OptionValue;
+import io.github.astroryan.commerce.model.ProductOption;
 import io.github.astroryan.commerce.model.ProductStatus;
+import io.github.astroryan.commerce.model.SetInventory;
 import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateTracking;
+import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.observe.CommerceListener;
 import io.github.astroryan.commerce.shoplineasia.ShoplineAsia;
 import io.github.astroryan.commerce.shoplineasia.ShoplineAsiaApp;
@@ -76,7 +80,7 @@ public final class ShoplineAsiaMockBackend extends MockContractBackend {
         } else if (requestType == UpdateCustomer.class) {
             sample = UpdateCustomer.builder().fullName("sdk-contract customer updated").build();
         } else if (requestType == CancelOrder.class) {
-            sample = CancelOrder.builder().reason("sdk-contract").notifyCustomer(false).build();
+            sample = CancelOrder.builder().reason("sdk-contract").build();
         } else if (requestType == CreateFulfillment.class) {
             sample = CreateFulfillment.builder().trackingNumber("sdk-contract-0001").trackingCompany("DHL")
                 .trackingUrl("https://tracking.example/sdk-contract-0001").build();
@@ -88,6 +92,25 @@ public final class ShoplineAsiaMockBackend extends MockContractBackend {
             throw new IllegalArgumentException("No sample for " + requestType.getName());
         }
         return requestType.cast(sample);
+    }
+
+    /**
+     * The three cases that failed as "unsupported" before the decision of 2026-12-09 (options on a product, lines on a
+     * fulfillment, a topic without a platform topic), and a stock write with a location.
+     */
+    @Override
+    public List<RefusedValue> refusedValues(CommerceClient client) {
+        CreateProduct product = sample(CreateProduct.class);
+        CreateProduct withOptions = new CreateProduct(product.title(), product.descriptionHtml(), product.handle(),
+            product.status(), product.vendor(), product.tags(), List.of(new ProductOption("Color", List.of("red"))),
+            product.variants(), product.images(), product.extensions(), product.scope());
+        return List.of(
+            new RefusedValue("options", () -> client.products().create(withOptions)),
+            new RefusedValue("lines", () -> client.fulfillments().create(UNSHIPPED_ORDER,
+                CreateFulfillment.builder().lines(List.of(new FulfillmentLine("line-1", 1))).build())),
+            new RefusedValue("topic", () -> client.webhooks().subscribe(WebhookTopic.ORDER_FULFILLED, sample(URI.class))),
+            new RefusedValue("locationId", () -> client.inventory().set(PRODUCT, seedId(Seed.VARIANT),
+                SetInventory.builder().locationId("LaB123").quantity(1).build())));
     }
 
     @Override

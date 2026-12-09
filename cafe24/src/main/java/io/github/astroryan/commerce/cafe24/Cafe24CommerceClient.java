@@ -117,8 +117,8 @@ import java.util.function.Supplier;
  *       difference to the product's price), then the update.</li>
  *   <li>{@code orders().list}: the first page of each date window is preceded by a count of the
  *       window ({@link Cafe24OrderWindow}).</li>
- *   <li>{@code orders().cancel}: the cancellation, then a read of the order. Cafe24 is told not to
- *       cancel the payment at the payment gateway.</li>
+ *   <li>{@code orders().cancel}: the cancellation, then a read of the order. Cafe24 is told to cancel
+ *       the payment at the payment gateway only when the request says {@code refund = true}.</li>
  *   <li>Everything else: one request.</li>
  * </ul>
  *
@@ -128,8 +128,11 @@ import java.util.function.Supplier;
  * again after an HTTP 5xx or a timeout: read the resource back before repeating a write (a product
  * by its custom product code, a shipment by {@code fulfillments().list}).
  *
- * <p><b>Shop.</b> A request or query with {@code scope(Cafe24Shop.of(n))} is for shop {@code n};
- * operations that take only IDs work on shop 1.
+ * <p><b>Shop.</b> A request or query with {@code scope(Cafe24Shop.of(n))} is for shop {@code n}.
+ * Operations that take only IDs ({@code get}, {@code delete}, the variant and inventory reads,
+ * {@code fulfillments().list}, {@code storeInfo()}) work on the shop the client is bound to: shop 1
+ * for a client of {@code cafe24.adapter()}, shop {@code n} for one of {@code cafe24.adapter(n)}, which
+ * is also the shop of a request without a scope. Deleting a variant has no shop in Cafe24's API.
  */
 final class Cafe24CommerceClient implements CommerceClient {
 
@@ -147,13 +150,25 @@ final class Cafe24CommerceClient implements CommerceClient {
     private final BiConsumer<Platform, Class<?>> ignored;
     private final Capabilities capabilities = Cafe24Capabilities.TABLE;
 
-    /** @param shops the shops of the mall, read once and kept by the adapter */
+    /** The shop of every operation without a scope of its own; null for Cafe24's default, shop 1. */
+    private final Integer boundShop;
+    /** Where an order list without {@code createdAfter} stops. */
+    private final Instant ordersSince;
+
+    /**
+     * @param shops       the shops of the mall, read once and kept by the adapter
+     * @param boundShop   the shop this client works on, or null for Cafe24's default
+     * @param ordersSince the moment before which the mall has no order, or null when the app did not say
+     */
     Cafe24CommerceClient(StoreRef store, Cafe24AdminApi api, CommerceRuntime runtime, Mono<List<Cafe24Views.Shop>> shops,
-                         Clock clock) {
+                         Clock clock, Integer boundShop, Instant ordersSince) {
         this.store = store;
         this.api = api;
         this.shops = shops;
         this.clock = clock;
+        this.boundShop = boundShop;
+        this.ordersSince = ordersSince != null && ordersSince.isAfter(Cafe24OrderWindow.EARLIEST) ? ordersSince
+            : Cafe24OrderWindow.EARLIEST;
         this.mapper = runtime.mapper();
         this.mapping = new Cafe24Mapping(store, mapper);
         this.ignored = CommerceListener.extensionIgnored(runtime.listeners());
@@ -215,9 +230,12 @@ final class Cafe24CommerceClient implements CommerceClient {
             failure -> failure.kind() == ErrorKind.NOT_FOUND ? Mono.empty() : Mono.error(failure));
     }
 
-    /** The shop of the request's scope, or null for Cafe24's default; reports the scopes of other platforms. */
+    /**
+     * The shop of the request's scope, else the shop this client is bound to, else null for Cafe24's default;
+     * reports the scopes of other platforms.
+     */
     private Integer shop(Extensions<RequestScopeExtension> scope) {
-        return scope.select(Platform.CAFE24, Cafe24Shop.class, ignored).map(Cafe24Shop::shopNo).orElse(null);
+        return scope.select(Platform.CAFE24, Cafe24Shop.class, ignored).map(Cafe24Shop::shopNo).orElse(boundShop);
     }
 
     /** The currency of a shop's prices. */
@@ -278,7 +296,7 @@ final class Cafe24CommerceClient implements CommerceClient {
             public Mono<Product> get(String productId) {
                 return call(Capability.PRODUCT_GET, () -> {
                     Integer productNo = productNo(productId);
-                    return currency(null).flatMap(currency -> emptyWhenMissing(readProduct(productNo, null, currency)));
+                    return currency(boundShop).flatMap(currency -> emptyWhenMissing(readProduct(productNo, boundShop, currency)));
                 });
             }
 
@@ -401,7 +419,7 @@ final class Cafe24CommerceClient implements CommerceClient {
             @Override
             public Mono<Void> delete(String productId) {
                 return call(Capability.PRODUCT_DELETE, () -> api.productProducts().deleteProductsByProductNo(
-                    DeleteProductsByProductNoRequest.builder().productNo(productNo(productId)).build()).then());
+                    DeleteProductsByProductNoRequest.builder().productNo(productNo(productId)).shopNo(boundShop).build()).then());
             }
         };
     }
@@ -480,7 +498,7 @@ final class Cafe24CommerceClient implements CommerceClient {
             public Flux<Variant> list(String productId) {
                 return callMany(Capability.VARIANT_LIST, () -> {
                     Integer productNo = productNo(productId);
-                    return currency(null).flatMap(currency -> readProduct(productNo, null, currency))
+                    return currency(boundShop).flatMap(currency -> readProduct(productNo, boundShop, currency))
                         .flatMapIterable(Product::variants);
                 });
             }
@@ -489,7 +507,7 @@ final class Cafe24CommerceClient implements CommerceClient {
             public Mono<Variant> get(String productId, String variantId) {
                 return call(Capability.VARIANT_GET, () -> {
                     Integer productNo = productNo(productId);
-                    return currency(null).flatMap(currency -> emptyWhenMissing(readProduct(productNo, null, currency)))
+                    return currency(boundShop).flatMap(currency -> emptyWhenMissing(readProduct(productNo, boundShop, currency)))
                         .flatMap(product -> Mono.justOrEmpty(product.variants().stream()
                             .filter(variant -> variant.id().equals(variantId)).findFirst()));
                 });
@@ -551,7 +569,7 @@ final class Cafe24CommerceClient implements CommerceClient {
                     productNo(productId);
                     return api.productProducts().getProductsByProductNoVariantsByVariantCodeInventories(
                             GetProductsByProductNoVariantsByVariantCodeInventoriesRequest.builder().productNo(productId)
-                                .variantCode(variantId).build())
+                                .variantCode(variantId).shopNo(boundShop).build())
                         .map(response -> mapping.level(productId, variantId,
                             mapping.view(response.getInventory(), Cafe24Views.Inventory.class))).flux();
                 });
@@ -616,7 +634,7 @@ final class Cafe24CommerceClient implements CommerceClient {
         return new OrderOperations() {
             @Override
             public Mono<Order> get(String orderId) {
-                return call(Capability.ORDER_GET, () -> emptyWhenMissing(readOrder(orderId, null)));
+                return call(Capability.ORDER_GET, () -> emptyWhenMissing(readOrder(orderId, boundShop)));
             }
 
             @Override
@@ -633,7 +651,8 @@ final class Cafe24CommerceClient implements CommerceClient {
                         throw unsupportedFilter(Capability.ORDER_LIST, "status",
                             "Cafe24 searches by the status codes of order items, not by whether the order is cancelled");
                     }
-                    Instant lower = query.createdAfter() == null ? Cafe24OrderWindow.EARLIEST
+                    // Without createdAfter the search goes back to the mall's opening the app named, else to 2003
+                    Instant lower = query.createdAfter() == null ? ordersSince
                         : Cafe24OrderWindow.wholeSecond(query.createdAfter(), true);
                     Instant upper = Cafe24OrderWindow.wholeSecond(query.createdBefore() == null ? clock.instant() : query.createdBefore(), false);
                     int limit = Cafe24PagingLimits.ADMIN_ORDERS.limit(query.pageSize() == null ? DEFAULT_PAGE_SIZE : query.pageSize());
@@ -709,7 +728,8 @@ final class Cafe24CommerceClient implements CommerceClient {
                     }
                     Map<String, Object> cancellation = new LinkedHashMap<>();
                     cancellation.put("status", "canceled");
-                    cancellation.put("payment_gateway_cancel", "F");
+                    // Always sent: the payment gateway is asked to cancel the payment only when the request asks for a refund
+                    cancellation.put("payment_gateway_cancel", Boolean.TRUE.equals(request.refund()) ? "T" : "F");
                     put(cancellation, "reason", request.reason());
                     put(cancellation, "recover_inventory", request.restock() == null ? null : request.restock() ? "T" : "F");
                     return api.orderOrders().postOrdersByOrderIdCancellation(PostOrdersByOrderIdCancellationRequest.builder()
@@ -728,7 +748,7 @@ final class Cafe24CommerceClient implements CommerceClient {
             @Override
             public Flux<Fulfillment> list(String orderId) {
                 return callMany(Capability.FULFILLMENT_LIST, () -> api.orderOrders().getOrdersByOrderIdShipments(
-                        GetOrdersByOrderIdShipmentsRequest.builder().orderId(orderId).build())
+                        GetOrdersByOrderIdShipmentsRequest.builder().orderId(orderId).shopNo(boundShop).build())
                     .flatMapIterable(response -> mapping.views(response.getShipments(), Cafe24Views.Shipment.class))
                     .map(shipment -> mapping.fulfillment(orderId, null, shipment)));
             }
@@ -807,7 +827,8 @@ final class Cafe24CommerceClient implements CommerceClient {
             @Override
             public Mono<Customer> get(String customerId) {
                 return call(Capability.CUSTOMER_GET, () -> emptyWhenMissing(api.privacyCustomersprivacy()
-                    .getCustomersprivacyByMemberId(GetCustomersprivacyByMemberIdRequest.builder().memberId(customerId).build()))
+                    .getCustomersprivacyByMemberId(GetCustomersprivacyByMemberIdRequest.builder().memberId(customerId)
+                        .shopNo(boundShop).build()))
                     .flatMap(response -> Mono.justOrEmpty(mapping.view(response.getCustomersprivacy(), Cafe24Views.Customer.class)))
                     .map(mapping::customer));
             }
@@ -842,7 +863,7 @@ final class Cafe24CommerceClient implements CommerceClient {
             @Override
             public Mono<Void> delete(String customerId) {
                 return call(Capability.CUSTOMER_DELETE, () -> api.customerCustomers().deleteCustomersByMemberId(
-                    DeleteCustomersByMemberIdRequest.builder().memberId(customerId).build()).then());
+                    DeleteCustomersByMemberIdRequest.builder().memberId(customerId).shopNo(boundShop).build()).then());
             }
         };
     }
@@ -873,6 +894,11 @@ final class Cafe24CommerceClient implements CommerceClient {
     public StoreOperations storeInfo() {
         return () -> call(Capability.STORE_GET, () -> api.storeShops().getShops().flatMap(response -> {
             List<Cafe24Views.Shop> all = mapping.views(response.getShops(), Cafe24Views.Shop.class);
+            if (boundShop != null) {
+                return all.stream().filter(shop -> boundShop.equals(shop.shopNo())).findFirst().map(Mono::just)
+                    .orElseGet(() -> Mono.error(CommerceException.builder(ErrorKind.NOT_FOUND,
+                        "the mall has no shop " + boundShop).store(store).build()));
+            }
             // The mall's default shop; shop 1 when none is marked
             return Mono.justOrEmpty(all.stream().filter(shop -> "T".equals(shop.isDefault())).findFirst()
                 .or(() -> all.stream().findFirst()));

@@ -1,1 +1,1 @@
-{"method": "GET", "path": "/admin/openapi/v20260901/orders.json", "query": {"status": "any", "fulfillment_status": "unshipped", "hidden_order": "false"}, "headers": {"Authorization": "Bearer contract-token"}}
+{"method": "GET", "path": "/admin/openapi/v20260901/orders.json", "query": {"status": "any", "sort_condition": "order_at:desc", "fulfillment_status": "unshipped", "hidden_order": "false"}, "headers": {"Authorization": "Bearer contract-token"}}

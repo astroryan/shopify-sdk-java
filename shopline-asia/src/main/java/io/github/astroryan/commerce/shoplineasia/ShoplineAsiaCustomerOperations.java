@@ -34,8 +34,9 @@ import java.util.List;
  * phone when the customer has one, otherwise the phone; a write sets the phone, never the mobile
  * phone, whose verification belongs to the customer.
  *
- * <p>Creating a customer makes the platform send its welcome message, and the customer is asked
- * by e-mail to set a password; the native {@code createCustomer} can switch the message off.
+ * <p>Creating a customer sends the customer nothing: the platform's welcome e-mail or SMS, which
+ * it sends by default, is switched off unless the request carries
+ * {@code ShoplineAsiaCustomer.sendWelcome = true}.
  * No write is sent again after a server error: list by e-mail to see whether a create was processed.
  *
  * Not confirmed with a live store: which of e-mail and phone a create requires; whether an update
@@ -82,6 +83,8 @@ final class ShoplineAsiaCustomerOperations implements CustomerOperations {
                 .name(name(request.fullName(), request.firstName(), request.lastName()))
                 .email(request.email())
                 .phone(request.phone())
+                // always sent: the platform's default is to send its welcome e-mail or SMS
+                .sendNotification(extension != null && Boolean.TRUE.equals(extension.sendWelcome()))
                 .deliveryAddresses(request.defaultAddress() == null ? null : List.of(address(request.defaultAddress())));
             if (extension != null) {
                 body.phoneCountryCode(extension.phoneCountryCode()).tags(extension.tags()).memo(extension.memo())
@@ -145,7 +148,7 @@ final class ShoplineAsiaCustomerOperations implements CustomerOperations {
                 customer.getTags(), customer.getMemo(), customer.getIsMember(), customer.getMobilePhoneVerified(),
                 customer.getMembershipTier() == null ? null : customer.getMembershipTier().getId(),
                 customer.getCreditBalance(), customer.getMemberPointBalance(), customer.getIsBlacklisted(),
-                customer.getLocaleCode(), customer.getRefUserId()))
+                customer.getLocaleCode(), customer.getRefUserId(), null))
             .build();
     }
 

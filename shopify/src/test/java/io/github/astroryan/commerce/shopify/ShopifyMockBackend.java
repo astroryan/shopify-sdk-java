@@ -14,8 +14,10 @@ import io.github.astroryan.commerce.model.CreateVariant;
 import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.OptionValue;
 import io.github.astroryan.commerce.model.ProductStatus;
+import io.github.astroryan.commerce.model.SetInventory;
 import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateTracking;
+import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.observe.CommerceListener;
 import io.github.astroryan.commerce.shopify.ext.ShopifyProduct;
 import io.github.astroryan.commerce.shopify.ext.ShopifyVariant;
@@ -73,7 +75,7 @@ public final class ShopifyMockBackend extends MockContractBackend {
         } else if (type == UpdateCustomer.class) {
             sample = UpdateCustomer.builder().phone("+15555550100").lastName("Contract-Updated").build();
         } else if (type == CancelOrder.class) {
-            sample = CancelOrder.builder().reason("CUSTOMER").restock(true).notifyCustomer(false).build();
+            sample = CancelOrder.builder().reason("CUSTOMER").restock(true).build();
         } else if (type == CreateFulfillment.class) {
             sample = CreateFulfillment.builder().trackingNumber("sdk-contract-track-1").trackingCompany("Other")
                 .trackingUrl("https://sdk-contract.example/track/1").build();
@@ -86,6 +88,15 @@ public final class ShopifyMockBackend extends MockContractBackend {
             throw new IllegalArgumentException("No sample of " + type.getName());
         }
         return type.cast(sample);
+    }
+
+    /** A stock write without a location, and a topic that is no unified one. */
+    @Override
+    public List<RefusedValue> refusedValues(CommerceClient client) {
+        return List.of(
+            new RefusedValue("locationId", () -> client.inventory().set(seedId(Seed.PRODUCT), seedId(Seed.VARIANT),
+                SetInventory.builder().quantity(1).build())),
+            new RefusedValue("topic", () -> client.webhooks().subscribe(WebhookTopic.UNKNOWN, sample(URI.class))));
     }
 
     @Override

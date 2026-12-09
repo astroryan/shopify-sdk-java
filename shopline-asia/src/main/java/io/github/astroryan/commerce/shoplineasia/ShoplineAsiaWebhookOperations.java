@@ -2,8 +2,6 @@ package io.github.astroryan.commerce.shoplineasia;
 
 import io.github.astroryan.commerce.api.Capability;
 import io.github.astroryan.commerce.api.WebhookSubscriptionOperations;
-import io.github.astroryan.commerce.error.CommerceException;
-import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.model.WebhookSubscription;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.shoplineasia.http.ShoplineAsiaPagingLimits;
@@ -64,23 +62,19 @@ final class ShoplineAsiaWebhookOperations implements WebhookSubscriptionOperatio
     }
 
     /**
-     * The first {@value ShoplineAsiaPagingLimits#MAX_PER_PAGE} webhooks. The list pages by page
-     * number only, which this SDK never sends; a store with more webhooks fails the call instead
-     * of showing a part of them as the whole.
+     * Every webhook of the store, {@value ShoplineAsiaPagingLimits#MAX_PER_PAGE} per request. This
+     * list has no {@code previous_id}: it is the one list of the adapter that pages by {@code page},
+     * which the platform keeps here (it removes {@code page} from the order lists only). A page that
+     * is not full is the last one, so a store with a multiple of
+     * {@value ShoplineAsiaPagingLimits#MAX_PER_PAGE} webhooks costs one more request, with no items.
      */
     @Override
     public Flux<WebhookSubscription> list() {
-        return support.callMany(Capability.WEBHOOK_LIST, () -> support.api.webhooks()
-            .getWebhooks(GetWebhooksRequest.builder().perPage(ShoplineAsiaPagingLimits.MAX_PER_PAGE).build())
-            .flatMapIterable(response -> {
-                List<Webhook> webhooks = response.getItems() == null ? List.of() : response.getItems();
-                if (webhooks.size() >= ShoplineAsiaPagingLimits.MAX_PER_PAGE) {
-                    // Not UnsupportedCapabilityException: that one promises that nothing was sent
-                    throw CommerceException.builder(ErrorKind.UNSUPPORTED, "WEBHOOK_LIST on SHOPLINE Asia: the store has "
-                        + "more than " + (ShoplineAsiaPagingLimits.MAX_PER_PAGE - 1) + " webhooks, and the platform pages "
-                        + "this list by page number only; list them with the native getWebhooks").store(support.store).build();
-                }
+        return support.callMany(Capability.WEBHOOK_LIST, () -> page(1)
+            .expand(page -> page.webhooks().size() < ShoplineAsiaPagingLimits.MAX_PER_PAGE ? Mono.empty() : page(page.number() + 1))
+            .concatMapIterable(page -> {
                 List<WebhookSubscription> subscriptions = new ArrayList<>();
+                List<Webhook> webhooks = page.webhooks();
                 for (Webhook webhook : webhooks) {
                     if (webhook.getStatus() == WebhookStatus.REMOVED || webhook.getTopics() == null) {
                         continue;
@@ -91,6 +85,15 @@ final class ShoplineAsiaWebhookOperations implements WebhookSubscriptionOperatio
                 }
                 return subscriptions;
             }));
+    }
+
+    private record WebhookPage(int number, List<Webhook> webhooks) {
+    }
+
+    private Mono<WebhookPage> page(int number) {
+        return support.api.webhooks()
+            .getWebhooks(GetWebhooksRequest.builder().perPage(ShoplineAsiaPagingLimits.MAX_PER_PAGE).page(number).build())
+            .map(response -> new WebhookPage(number, response.getItems() == null ? List.of() : response.getItems()));
     }
 
     /** Not sent again after a server error: {@code list} shows whether the webhook was made. */
@@ -105,9 +108,8 @@ final class ShoplineAsiaWebhookOperations implements WebhookSubscriptionOperatio
             }
             String platformTopic = SUBSCRIBABLE.get(topic);
             if (platformTopic == null) {
-                throw support.unsupported(Capability.WEBHOOK_SUBSCRIBE, "the topic " + topic + " cannot be subscribed to "
-                    + "with the Open API (an order has no 'fulfilled' topic; inventory and uninstall deliveries are set "
-                    + "up for the app in the Developer Center)");
+                throw support.invalid("topic", topic + " cannot be subscribed to with the Open API (an order has no "
+                    + "'fulfilled' topic; inventory and uninstall deliveries are set up for the app in the Developer Center)");
             }
             CreateWebhookBody body = CreateWebhookBody.builder().address(address.toString())
                 .topics(List.of(WebhookTopicsItem.fromValue(platformTopic))).build();

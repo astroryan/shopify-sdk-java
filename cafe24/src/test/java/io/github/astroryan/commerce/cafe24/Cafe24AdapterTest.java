@@ -15,6 +15,7 @@ import io.github.astroryan.commerce.cafe24.ext.Cafe24Shop;
 import io.github.astroryan.commerce.cafe24.ext.Cafe24Variant;
 import io.github.astroryan.commerce.error.ValidationException;
 import io.github.astroryan.commerce.json.CommerceJson;
+import io.github.astroryan.commerce.model.CancelOrder;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.Order;
@@ -301,6 +302,99 @@ class Cafe24AdapterTest {
 
         assertThatThrownBy(() -> client.products().list(ProductQuery.builder().scope(Cafe24Shop.of(9)).build()).block(TIMEOUT))
             .isInstanceOf(ValidationException.class).hasMessageContaining("Cafe24Shop.shopNo");
+    }
+
+    /** Question 6 of the owner's decisions: the operations that take only IDs reach another shop through a bound client. */
+    @Test
+    void aClientBoundToAShopSendsThatShopWhereAnOperationTakesOnlyIdsAndTheDefaultClientSendsNone() throws IOException {
+        mall = request -> {
+            String path = request.getRequestUrl().encodedPath();
+            if (path.endsWith("/inventories")) {
+                return json.createObjectNode().set("inventory", json.createObjectNode().put("quantity", 3).put("use_inventory", "T"));
+            }
+            if (path.endsWith("/shipments")) {
+                return json.createObjectNode().set("shipments", json.createArrayNode());
+            }
+            if (path.startsWith("/api/v2/admin/orders/")) {
+                return json.createObjectNode().set("order", json.createObjectNode().put("order_id", "20260101-0000001")
+                    .put("canceled", "F").put("paid", "T").put("currency", "USD").put("order_date", "2026-12-01T10:00:00+09:00"));
+            }
+            return json.createObjectNode().set("product", product(5, "10.00", "T", "T", "0.00"));
+        };
+        CommerceClient shopTwo = cafe24.adapter(2).client(MALL);
+
+        Product product = shopTwo.products().get("5").block(TIMEOUT);
+        shopTwo.variants().list("5").collectList().block(TIMEOUT);
+        shopTwo.variants().get("5", "P5000A").block(TIMEOUT);
+        shopTwo.inventory().get("5", "P5000A").collectList().block(TIMEOUT);
+        shopTwo.orders().get("20260101-0000001").block(TIMEOUT);
+        shopTwo.fulfillments().list("20260101-0000001").collectList().block(TIMEOUT);
+        shopTwo.products().delete("5").block(TIMEOUT);
+        // a request without a scope is for the bound shop; a scope of its own wins
+        shopTwo.products().update("5", UpdateProduct.builder().title("Shirt").build()).block(TIMEOUT);
+        shopTwo.products().list(ProductQuery.builder().scope(Cafe24Shop.of(1)).build()).block(TIMEOUT);
+
+        assertThat(product.variants().get(0).price()).as("the currency of shop 2").isEqualTo(Money.of("10.00", "USD"));
+        assertThat(shopTwo.storeInfo().get().block(TIMEOUT).name()).isEqualTo("My Shop USA");
+        List<RecordedRequest> ofShopTwo = List.copyOf(requests).stream()
+            .filter(request -> !request.getRequestUrl().encodedPath().endsWith("/shops")).toList();
+        assertThat(ofShopTwo).hasSize(10);
+        for (RecordedRequest request : ofShopTwo.subList(0, 7)) {
+            assertThat(request.getRequestUrl().queryParameter("shop_no")).as("%s", request.getRequestLine()).isEqualTo("2");
+        }
+        assertThat(body(ofShopTwo.get(7))).isEqualTo(json.readTree("{\"shop_no\":2,\"request\":{\"product_name\":\"Shirt\"}}"));
+        assertThat(ofShopTwo.get(9).getRequestUrl().queryParameter("shop_no")).isEqualTo("1");
+
+        // The default stays shop 1, which Cafe24 takes when no shop is sent
+        requests.clear();
+        client.products().get("5").block(TIMEOUT);
+        client.orders().get("20260101-0000001").block(TIMEOUT);
+        assertThat(client.storeInfo().get().block(TIMEOUT).name()).isEqualTo("My Shop");
+        assertThat(List.copyOf(requests)).allSatisfy(request ->
+            assertThat(request.getRequestUrl().queryParameter("shop_no")).as("%s", request.getRequestLine()).isNull());
+        assertThatThrownBy(() -> cafe24.adapter(0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void anUnfilteredOrderListStopsAtTheOpeningDateTheAppNamesInsteadOfGoingBackTo2003() {
+        mall = request -> request.getRequestUrl().encodedPath().endsWith("/orders/count")
+            ? json.createObjectNode().put("count", 0) : json.createObjectNode().set("orders", json.createArrayNode());
+        Cafe24App opened = Cafe24App.builder().clientId("app-id").clientSecret("app-secret")
+            .ordersSince(Instant.parse("2026-04-01T00:00:00Z")).build();
+        CommerceClient ofApp = Cafe24.create(opened, runtime, "http://127.0.0.1:" + server.getPort(), Clock.fixed(NOW, ZoneOffset.UTC))
+            .adapter().client(MALL);
+
+        Page<Order> page = ofApp.orders().list(OrderQuery.builder().build()).block(TIMEOUT);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextCursor()).isNull();
+        // 2026-04-01 to 2026-12-09 is three windows of at most three months, each counted once
+        List<RecordedRequest> counts = sent("/api/v2/admin/orders/count");
+        assertThat(counts).hasSize(3);
+        assertThat(counts.get(0).getRequestUrl().queryParameter("end_date")).isEqualTo("2026-12-09 12:00:00");
+        assertThat(counts.get(2).getRequestUrl().queryParameter("start_date")).isEqualTo("2026-04-01 09:00:00");
+
+        // Without the date the same list counts every window back to 2003
+        requests.clear();
+        client.orders().list(OrderQuery.builder().build()).block(TIMEOUT);
+        assertThat(sent("/api/v2/admin/orders/count").size()).isGreaterThan(90);
+    }
+
+    @Test
+    void aCancellationAsksThePaymentGatewayToCancelOnlyWhenARefundIsAskedFor() throws IOException {
+        mall = request -> request.getMethod().equals("POST") ? json.createObjectNode()
+            : json.createObjectNode().set("order", json.createObjectNode().put("order_id", "20260101-0000001")
+                .put("canceled", "T").put("paid", "T").put("currency", "KRW").put("order_date", "2026-12-01T10:00:00+09:00"));
+
+        client.orders().cancel("20260101-0000001", CancelOrder.builder().build()).block(TIMEOUT);
+        client.orders().cancel("20260101-0000001", CancelOrder.builder().refund(false).build()).block(TIMEOUT);
+        client.orders().cancel("20260101-0000001", CancelOrder.builder().refund(true).build()).block(TIMEOUT);
+
+        List<RecordedRequest> posts = List.copyOf(requests).stream().filter(request -> request.getMethod().equals("POST")).toList();
+        assertThat(posts).hasSize(3);
+        assertThat(body(posts.get(0)).path("request").path("payment_gateway_cancel").asText()).isEqualTo("F");
+        assertThat(body(posts.get(1)).path("request").path("payment_gateway_cancel").asText()).isEqualTo("F");
+        assertThat(body(posts.get(2)).path("request").path("payment_gateway_cancel").asText()).isEqualTo("T");
     }
 
     @Test

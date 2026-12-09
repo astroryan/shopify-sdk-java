@@ -56,6 +56,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -174,7 +175,8 @@ public final class FakeCommerceClient implements CommerceClient {
     public StoreOperations storeInfo() {
         return () -> call(Capability.STORE_GET, () -> {
             send();
-            return new StoreInfo("Fake store", "fake.example", CURRENCY, ZoneId.of("Asia/Seoul"), "ko");
+            // The restricted platform has no time zone, and does not guess one
+            return new StoreInfo("Fake store", "fake.example", CURRENCY, restricted ? null : ZoneId.of("Asia/Seoul"), "ko");
         });
     }
 
@@ -287,6 +289,13 @@ public final class FakeCommerceClient implements CommerceClient {
         return Money.of(amount, CURRENCY);
     }
 
+    /** A price is in the store's currency; the amount of another one is not written as if it were. */
+    private void sameCurrency(String field, Money price) {
+        if (price != null && !price.currency().equals(CURRENCY)) {
+            throw invalid(field, "the store's currency is " + CURRENCY + ", not " + price.currency());
+        }
+    }
+
     private static long offset(String cursor) {
         return cursor == null ? 0 : OffsetCursor.decode(cursor).position();
     }
@@ -358,6 +367,9 @@ public final class FakeCommerceClient implements CommerceClient {
                 String supplyCode = extension.map(FakeProductExtension::supplyCode).orElse(null);
                 if (restricted && supplyCode == null) {
                     throw invalid(Extensions.fieldName(FakeProductExtension.class, "supplyCode"), "is required on create");
+                }
+                for (int i = 0; i < request.variants().size(); i++) {
+                    sameCurrency("variants[" + i + "].price", request.variants().get(i).price());
                 }
                 send();
                 String id = "product-" + ++sequence;
@@ -437,6 +449,7 @@ public final class FakeCommerceClient implements CommerceClient {
             return call(Capability.VARIANT_CREATE, () -> {
                 ignoreForeign(request.extensions());
                 ignoreForeign(request.scope());
+                sameCurrency("price", request.price());
                 send();
                 Product product = found(products.get(productId), "product " + productId);
                 Variant created = newVariant(productId, request);
@@ -452,6 +465,7 @@ public final class FakeCommerceClient implements CommerceClient {
             return call(Capability.VARIANT_UPDATE, () -> {
                 ignoreForeign(request.extensions());
                 ignoreForeign(request.scope());
+                sameCurrency("price", request.price());
                 send();
                 Variant.Builder changed = found(variantOf(productId, variantId), "variant " + variantId).toBuilder();
                 if (request.sku() != null) {
@@ -584,6 +598,8 @@ public final class FakeCommerceClient implements CommerceClient {
                         .filter(order -> query.updatedAfter() == null || !order.updatedAt().isBefore(query.updatedAfter()))
                         .filter(order -> query.updatedBefore() == null || !order.updatedAt().isAfter(query.updatedBefore()))
                         .filter(order -> query.status() == null || order.status() == query.status())
+                        // newest first, as every platform that can sort
+                        .sorted(Comparator.comparing(Order::createdAt).reversed())
                         .toList();
                 return page(matching, query.pageSize(), offset);
             });
@@ -595,8 +611,11 @@ public final class FakeCommerceClient implements CommerceClient {
                 ignoreForeign(request.scope());
                 send();
                 Instant now = tick();
-                Order cancelled = found(orders.get(orderId), "order " + orderId).toBuilder()
-                        .status(OrderStatus.CANCELLED).cancelledAt(now).updatedAt(now).build();
+                Order current = found(orders.get(orderId), "order " + orderId);
+                // The payment is refunded only when the request asks for it
+                Order cancelled = current.toBuilder().status(OrderStatus.CANCELLED)
+                        .paymentStatus(Boolean.TRUE.equals(request.refund()) ? PaymentStatus.REFUNDED : current.paymentStatus())
+                        .cancelledAt(now).updatedAt(now).build();
                 orders.put(orderId, cancelled);
                 return cancelled;
             });

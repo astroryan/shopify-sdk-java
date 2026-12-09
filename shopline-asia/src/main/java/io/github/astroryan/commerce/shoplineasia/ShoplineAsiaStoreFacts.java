@@ -4,9 +4,7 @@ import io.github.astroryan.commerce.model.StoreInfo;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.Merchant;
 
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Locale;
-import java.util.Map;
 
 /**
  * What the adapter must know about a store before it can read or write text: the language the
@@ -18,34 +16,24 @@ import java.util.Map;
  */
 record ShoplineAsiaStoreFacts(String defaultLanguage, String currency) {
 
-    /**
-     * SHOPLINE Asia has no time zone in its API: every time it sends is UTC, and Get Merchant has
-     * the country only. For the countries below, which have one zone each, the zone of the
-     * country is reported; for any other country it is UTC.
-     *
-     * Not confirmed with a live store, and not a fact of the platform: a merchant may run the
-     * store in another zone than its country's.
-     */
-    private static final Map<String, String> ZONE_OF_COUNTRY = Map.of(
-        "TW", "Asia/Taipei", "HK", "Asia/Hong_Kong", "MO", "Asia/Macau", "SG", "Asia/Singapore",
-        "MY", "Asia/Kuala_Lumpur", "TH", "Asia/Bangkok", "VN", "Asia/Ho_Chi_Minh", "JP", "Asia/Tokyo",
-        "PH", "Asia/Manila", "CN", "Asia/Shanghai");
-
     static ShoplineAsiaStoreFacts of(Merchant merchant) {
         return new ShoplineAsiaStoreFacts(merchant.getDefaultLanguageCode(), merchant.getBaseCurrencyCode());
     }
 
-    static StoreInfo storeInfo(Merchant merchant) {
+    /**
+     * SHOPLINE Asia has no time zone in its API: every time it sends is UTC, and Get Merchant has
+     * the country only. The zone of the store is therefore the one the application configured
+     * ({@code ShoplineAsiaApp.timeZone}), and null without it. It is never derived from the
+     * country: a merchant may run the store in another zone than its country's, and a guess would
+     * look like a fact of the platform.
+     *
+     * @param configured the zone of the application's configuration, or null
+     */
+    static StoreInfo storeInfo(Merchant merchant, ZoneId configured) {
         String domain = merchant.getCustomDomain() != null && !merchant.getCustomDomain().isBlank()
             ? merchant.getCustomDomain() : merchant.getHandle() + ".shoplineapp.com";
         String language = merchant.getDefaultLanguageCode();
-        return new StoreInfo(merchant.getName(), domain, merchant.getBaseCurrencyCode(),
-            timeZone(merchant.getBaseCountryCode()),
+        return new StoreInfo(merchant.getName(), domain, merchant.getBaseCurrencyCode(), configured,
             language == null ? null : Locale.forLanguageTag(language).toLanguageTag());
-    }
-
-    static ZoneId timeZone(String countryCode) {
-        String zone = countryCode == null ? null : ZONE_OF_COUNTRY.get(countryCode.toUpperCase(Locale.ROOT));
-        return zone == null ? ZoneOffset.UTC : ZoneId.of(zone);
     }
 }

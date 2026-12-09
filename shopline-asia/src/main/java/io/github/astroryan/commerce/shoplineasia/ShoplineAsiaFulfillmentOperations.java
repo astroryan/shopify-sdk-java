@@ -53,7 +53,8 @@ final class ShoplineAsiaFulfillmentOperations implements FulfillmentOperations {
 
     /**
      * Sets the delivery status of the order to {@code shipped}. The whole order is shipped: a
-     * request with lines is refused.
+     * request with lines is refused as a validation error on {@code lines}. The customer gets a
+     * mail only with {@code notifyCustomer = true}.
      *
      * <p><b>Two writes when the request has tracking data</b>, because the status request takes
      * none: first Update Order with the tracking number, URL and carrier name, then the status.
@@ -65,15 +66,16 @@ final class ShoplineAsiaFulfillmentOperations implements FulfillmentOperations {
     public Mono<Fulfillment> create(String orderId, CreateFulfillment request) {
         return support.call(Capability.FULFILLMENT_CREATE, () -> {
             if (!request.lines().isEmpty()) {
-                throw support.unsupported(Capability.FULFILLMENT_CREATE, "lines cannot be selected: an order has one "
-                    + "delivery, which is shipped as a whole");
+                throw support.invalid("lines", "cannot be selected: a SHOPLINE Asia order has one delivery, which is "
+                    + "shipped as a whole");
             }
             request.extensions().select(Platform.SHOPLINE_ASIA, ShoplineAsiaFulfillment.class, support.ignored);
             request.scope().reportIgnored(Platform.SHOPLINE_ASIA, support.ignored);
             Mono<UpdateOrderDeliveryStatusResponse> ship = Mono.defer(() -> support.api.orders().updateOrderDeliveryStatus(
                 UpdateOrderDeliveryStatusRequest.builder().id(orderId)
                     .body(UpdateOrderDeliveryStatusBody.builder().status(OrderDeliveryStatus.fromValue(SHIPPED))
-                        .mailNotify(request.notifyCustomer()).build())
+                        // always sent: "not asked for" is a "no", not the platform's default
+                        .mailNotify(Boolean.TRUE.equals(request.notifyCustomer())).build())
                     .build()));
             if (request.trackingNumber() == null && request.trackingCompany() == null && request.trackingUrl() == null) {
                 return ship.map(answer -> Fulfillment.builder().store(support.store).id(orderId).orderId(orderId)

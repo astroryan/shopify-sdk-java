@@ -33,9 +33,13 @@ final class ShopifyAdapter implements CommerceAdapter {
         return Platform.SHOPIFY;
     }
 
-    /** No request is sent and nothing is kept: every call makes a client on the store's shared pipeline. */
+    /**
+     * No request is sent and nothing is kept here: every call makes a client on the store's shared
+     * pipeline. The shop's currency, which the first write of a price reads, is kept by {@link Shopify}.
+     */
     @Override
     public CommerceClient client(StoreRef store) {
-        return new ShopifyCommerceClient(store, shopify, CommerceListener.extensionIgnored(runtime.listeners()), idempotencyKeys);
+        return new ShopifyCommerceClient(store, shopify, CommerceListener.extensionIgnored(runtime.listeners()), idempotencyKeys,
+            shopify.shopCurrency(store));
     }
 }

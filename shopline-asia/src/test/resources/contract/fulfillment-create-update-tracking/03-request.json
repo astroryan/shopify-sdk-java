@@ -1,1 +1,1 @@
-{"method": "PATCH", "path": "/v1/orders/5d8c8b3be388095d25acbc91/order_delivery_status", "body": {"status": "shipped"}}
+{"method": "PATCH", "path": "/v1/orders/5d8c8b3be388095d25acbc91/order_delivery_status", "body": {"status": "shipped", "mail_notify": false}}

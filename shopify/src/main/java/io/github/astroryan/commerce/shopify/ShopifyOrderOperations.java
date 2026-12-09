@@ -10,6 +10,8 @@ import io.github.astroryan.commerce.paging.Page;
 import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminMutations;
 import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminQueries;
 import io.github.astroryan.commerce.shopify.admin.v2026_10.OrderCancelReason;
+import io.github.astroryan.commerce.shopify.admin.v2026_10.OrderCancelRefundMethodInput;
+import io.github.astroryan.commerce.shopify.admin.v2026_10.OrderSortKeys;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -19,11 +21,14 @@ import java.util.Locale;
 
 /**
  * Orders. {@code get} and {@code list} are one request each. The filters of a list are sent to Shopify
- * in its search syntax; none is applied here.
+ * in its search syntax; none is applied here. A list is sorted by the time of creation, newest first.
  *
  * <p>{@code cancel} is the mutation {@code orderCancel}, which Shopify runs as a job: the order comes
  * back with the job's result when the job has finished by then, otherwise it is read once more and
- * returned as it is at that moment, which may be not yet cancelled. No refund is made, and the items go
+ * returned as it is at that moment, which may be not yet cancelled. The payment is refunded, to the
+ * original payment methods, only when the request says {@code refund = true}; the customer is told only
+ * with {@code notifyCustomer = true}; both are sent as "no" otherwise. Shopify voids an authorized
+ * payment whatever is asked. The items go
  * back into inventory only when the request says {@code restock = true}. The reason is free text: the
  * name of one of Shopify's six reasons is sent as that reason, any other text as {@code OTHER} with the
  * text as the staff note. The mutation carries no idempotency key and is not sent again after an HTTP
@@ -58,6 +63,8 @@ final class ShopifyOrderOperations implements OrderOperations {
             String search = search(query);
             AdminQueries.OrdersQuery orders = AdminQueries.orders()
                 .first(ShopifyPageLimits.pageSize(query.pageSize(), ShopifyPageLimits.ORDERS))
+                // newest first; Shopify's own default is the time of processing, oldest first
+                .sortKey(OrderSortKeys.CREATED_AT).reverse(true)
                 .select(order -> ShopifyMapping.order(order, ShopifyPageLimits.LIST_LINES));
             if (query.cursor() != null) {
                 orders.after(query.cursor());
@@ -102,10 +109,11 @@ final class ShopifyOrderOperations implements OrderOperations {
             AdminMutations.OrderCancelMutation cancel = AdminMutations
                 .orderCancel(orderId, Boolean.TRUE.equals(request.restock()), reason)
                 .select(payload -> payload.jobResult(result -> result.done()
-                    .order(order -> ShopifyMapping.order(order, ShopifyPageLimits.GET_LINES))));
-            if (request.notifyCustomer() != null) {
-                cancel.notifyCustomer(request.notifyCustomer());
-            }
+                    .order(order -> ShopifyMapping.order(order, ShopifyPageLimits.GET_LINES))))
+                // Both are always sent, so that "not asked for" is a "no" and not Shopify's default of the day
+                .refundMethod(OrderCancelRefundMethodInput.builder()
+                    .originalPaymentMethodsRefund(Boolean.TRUE.equals(request.refund())).build())
+                .notifyCustomer(Boolean.TRUE.equals(request.notifyCustomer()));
             if (staffNote != null) {
                 cancel.staffNote(staffNote);
             }

@@ -99,6 +99,20 @@ public final class Cafe24 {
         return adapter;
     }
 
+    /**
+     * An adapter bound to one shop of a mall: its clients read and write shop {@code shopNo} wherever
+     * the request names no other one with {@code scope(Cafe24Shop.of(n))}, including the operations
+     * that take only IDs ({@code get}, {@code delete}, the variant and inventory reads,
+     * {@code fulfillments().list}, {@code storeInfo()}), which a client of {@link #adapter()} does on
+     * shop 1. {@code Commerce.of(..)} takes one adapter per platform; for several shops of a mall, keep
+     * the clients: {@code cafe24.adapter(2).client(mall)}.
+     *
+     * @param shopNo Cafe24's {@code shop_no}, from 1
+     */
+    public CommerceAdapter adapter(int shopNo) {
+        return adapter.forShop(shopNo);
+    }
+
     // One executor per API: it holds the throttle of every mall for that API
     private ApiCallExecutor.Builder executor(RequestAuthorizer authorizer) {
         return ApiCallExecutor.builder()

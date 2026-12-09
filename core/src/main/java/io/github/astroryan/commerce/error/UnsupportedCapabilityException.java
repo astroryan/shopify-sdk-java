@@ -4,7 +4,13 @@ import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.api.Capability;
 
 /**
- * The platform cannot do what was asked. Nothing was sent.
+ * The platform cannot do what was asked: a whole operation, or a filter of a list. Nothing was sent.
+ * A value of a request that the platform cannot take is a {@link ValidationException} instead.
+ *
+ * <p>A limit of the platform that shows only in its answer (a list of SHOPLINE Asia whose paging
+ * the platform has not opened for the store) is not this type: it arrives as a plain
+ * {@link CommerceException} of kind {@code UNSUPPORTED}, after the request, with the platform's
+ * status and body.
  */
 public class UnsupportedCapabilityException extends CommerceException {
 

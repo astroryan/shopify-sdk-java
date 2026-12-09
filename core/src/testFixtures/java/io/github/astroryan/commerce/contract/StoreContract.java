@@ -22,7 +22,7 @@ public abstract class StoreContract extends AbstractContract {
         assertThat(info.name()).isNotBlank();
         assertThat(info.domain()).isNotBlank();
         assertThat(info.currency()).matches("[A-Z]{3}");
-        assertThat(info.timeZone()).isNotNull();
+        // No assertion on timeZone: it is null on a platform that has none, and never a guess
         assertThat(info.defaultLocale()).isNotBlank();
         backend().verifyRecordedRequests(scenario);
     }

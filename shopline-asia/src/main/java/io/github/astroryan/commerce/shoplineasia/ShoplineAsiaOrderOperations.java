@@ -80,10 +80,11 @@ final class ShoplineAsiaOrderOperations implements OrderOperations {
      * requests; when the read fails the order is cancelled all the same, and {@code get} shows it).
      * The cancellation is not sent again after a server error.
      *
-     * <p>What the platform does and the unified request cannot change: the payment is refunded
-     * ({@code refund_order} is true unless the native call says otherwise), the items go back to
-     * inventory, and credits and member points are not given back. {@code restock = false} is
-     * therefore refused before anything is sent.
+     * <p>{@code refund_order} and {@code mail_notify} are always sent, because the platform's default
+     * of both is "yes": the payment is refunded only with {@code refund = true}, and the customer
+     * gets a mail only with {@code notifyCustomer = true}. What the unified request cannot change:
+     * the items go back to inventory, and credits and member points are not given back.
+     * {@code restock = false} is therefore refused before anything is sent.
      */
     @Override
     public Mono<Order> cancel(String orderId, CancelOrder request) {
@@ -96,7 +97,8 @@ final class ShoplineAsiaOrderOperations implements OrderOperations {
             CancelOrderBody body = CancelOrderBody.builder()
                 .cancelledReason(request.reason() == null ? null
                     : CancelOrderBodyCancelledReason.builder().message(request.reason()).build())
-                .mailNotify(request.notifyCustomer())
+                .refundOrder(Boolean.TRUE.equals(request.refund()))
+                .mailNotify(Boolean.TRUE.equals(request.notifyCustomer()))
                 .build();
             return support.facts().flatMap(facts -> support.api.orders()
                 .cancelOrder(CancelOrderRequest.builder().orderId(orderId).body(body).build())

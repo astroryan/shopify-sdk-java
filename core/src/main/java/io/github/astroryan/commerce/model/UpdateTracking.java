@@ -4,7 +4,12 @@ import io.github.astroryan.commerce.extension.Extensions;
 import io.github.astroryan.commerce.extension.FulfillmentExtension;
 import io.github.astroryan.commerce.extension.RequestScopeExtension;
 
-/** New tracking data of a fulfillment. A field that is not set is left unchanged. */
+/**
+ * New tracking data of a fulfillment. A field that is not set is left unchanged.
+ *
+ * @param notifyCustomer whether the platform tells the customer; not set means it does not, and the
+ *                       adapter sends that "no" where the platform has a switch
+ */
 public record UpdateTracking(String trackingNumber, String trackingCompany, String trackingUrl,
                              Boolean notifyCustomer, Extensions<FulfillmentExtension> extensions,
                              Extensions<RequestScopeExtension> scope) {

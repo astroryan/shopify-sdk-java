@@ -3,15 +3,21 @@ package io.github.astroryan.commerce.contract;
 import io.github.astroryan.commerce.api.Capability;
 import io.github.astroryan.commerce.api.CapabilitySupport;
 import io.github.astroryan.commerce.api.CommerceClient;
+import io.github.astroryan.commerce.error.FieldError;
+import io.github.astroryan.commerce.error.ValidationException;
 import io.github.astroryan.commerce.extension.Extensions;
 import io.github.astroryan.commerce.extension.ProductExtension;
 import io.github.astroryan.commerce.model.CreateProduct;
+import io.github.astroryan.commerce.model.CreateVariant;
+import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.Product;
 import io.github.astroryan.commerce.model.ProductQuery;
 import io.github.astroryan.commerce.model.UpdateProduct;
 import io.github.astroryan.commerce.paging.Page;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -118,6 +124,35 @@ public abstract class ProductContract extends AbstractContract {
         CreateProduct request = withExtensions(backend().sample(CreateProduct.class), Extensions.none());
 
         assertMissingExtensionRefused(support.requiredExtension().get(), () -> client.products().create(request));
+    }
+
+    /**
+     * A price is in the store's currency. The amount of another currency is never written as if it
+     * were the store's: the request fails on the price, and the product is not created. The adapter
+     * may read the store's currency first, which the fixtures of the scenario hold; nothing else is sent.
+     */
+    @Test
+    void aPriceInAnotherCurrencyIsRefusedBeforeTheWrite() {
+        String scenario = "product-create-other-currency";
+        CommerceClient client = backend().client(scenario);
+        assumeWritesAllowed();
+        CreateProduct sample = backend().sample(CreateProduct.class);
+        CreateVariant priced = sample.variants().get(0);
+        Money other = new Money(priced.price().amount(), priced.price().currency().equals("USD") ? "KRW" : "USD");
+        CreateProduct request = new CreateProduct(sample.title(), sample.descriptionHtml(), sample.handle(), sample.status(),
+                sample.vendor(), sample.tags(), sample.options(),
+                List.of(new CreateVariant(priced.sku(), priced.barcode(), other, priced.compareAtPrice(), priced.optionValues(),
+                        priced.extensions(), priced.scope())),
+                sample.images(), sample.extensions(), sample.scope());
+        if (refused(client, Capability.PRODUCT_CREATE, () -> client.products().create(request))) {
+            return;
+        }
+
+        Throwable failure = failureOf(client.products().create(request));
+        assertThat(failure).isInstanceOf(ValidationException.class);
+        assertThat(((ValidationException) failure).fieldErrors()).extracting(FieldError::field)
+                .as("the refusal names the price").anyMatch(field -> field.endsWith("price"));
+        backend().verifyRecordedRequests(scenario);
     }
 
     private static CreateProduct withExtensions(CreateProduct request, Extensions<ProductExtension> extensions) {

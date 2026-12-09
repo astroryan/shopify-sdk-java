@@ -1,5 +1,6 @@
 package io.github.astroryan.commerce.shoplineasia;
 
+import java.time.ZoneId;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -23,9 +24,13 @@ import java.util.Set;
  * @param unsignedWebhookMerchantId set only for an integration by staff token: the merchant ID whose
  *                      webhooks arrive without a signature. Such deliveries are then accepted
  *                      <strong>without any proof of origin</strong>; keep the endpoint URL secret.
+ * @param timeZone      the time zone of the stores this integration serves, for {@code storeInfo()}:
+ *                      the platform's API has none. Null when it is not known; the unified
+ *                      {@code StoreInfo.timeZone} is then null
  */
 public record ShoplineAsiaApp(String userAgent, String clientId, String clientSecret, Set<String> scopes,
-                              String redirectUri, String applicationId, String unsignedWebhookMerchantId) {
+                              String redirectUri, String applicationId, String unsignedWebhookMerchantId,
+                              ZoneId timeZone) {
 
     public ShoplineAsiaApp {
         if (userAgent == null || userAgent.isBlank()) {
@@ -53,6 +58,7 @@ public record ShoplineAsiaApp(String userAgent, String clientId, String clientSe
         private String redirectUri;
         private String applicationId;
         private String unsignedWebhookMerchantId;
+        private ZoneId timeZone;
 
         private Builder(String userAgent) {
             this.userAgent = userAgent;
@@ -91,9 +97,15 @@ public record ShoplineAsiaApp(String userAgent, String clientId, String clientSe
             return this;
         }
 
+        /** The zone {@code storeInfo()} reports; without it the store has none, because the platform names none. */
+        public Builder timeZone(ZoneId timeZone) {
+            this.timeZone = timeZone;
+            return this;
+        }
+
         public ShoplineAsiaApp build() {
             return new ShoplineAsiaApp(userAgent, clientId, clientSecret, scopes, redirectUri, applicationId,
-                unsignedWebhookMerchantId);
+                unsignedWebhookMerchantId, timeZone);
         }
     }
 }

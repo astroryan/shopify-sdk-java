@@ -8,6 +8,7 @@ import io.github.astroryan.commerce.http.GraphQlInvoker;
 import io.github.astroryan.commerce.http.RequestAuthorizer;
 import io.github.astroryan.commerce.http.RestInvoker;
 import io.github.astroryan.commerce.shopify.admin.ShopifyAdminClient;
+import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminQueries;
 import io.github.astroryan.commerce.shopify.auth.ShopifyAuth;
 import io.github.astroryan.commerce.shopify.http.ShopifyCostThrottle;
 import io.github.astroryan.commerce.shopify.http.ShopifyErrorDecoder;
@@ -20,7 +21,10 @@ import io.github.astroryan.commerce.shopify.storefront.ShopifyStorefrontAccess;
 import io.github.astroryan.commerce.shopify.storefront.ShopifyStorefrontClient;
 import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
 
+import reactor.core.publisher.Mono;
+
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +44,7 @@ public final class Shopify {
 
     /** The header that carries the Admin API token, for GraphQL and REST. */
     static final String ACCESS_TOKEN_HEADER = "X-Shopify-Access-Token";
+    private static final Duration FOR_GOOD = Duration.ofMillis(Long.MAX_VALUE);
 
     private final CommerceRuntime runtime;
     private final ShopifyUrls urls;
@@ -51,6 +56,7 @@ public final class Shopify {
     private final GraphQlInvoker adminInvoker;
     // The Admin client reserves query costs in the same bucket that the pipeline corrects from responses
     private final Map<StoreRef, ShopifyCostThrottle> costThrottles = new ConcurrentHashMap<>();
+    private final Map<StoreRef, Mono<String>> shopCurrencies = new ConcurrentHashMap<>();
 
     private Shopify(ShopifyApp app, CommerceRuntime runtime, String baseUrl, Clock clock) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
@@ -141,6 +147,21 @@ public final class Shopify {
     // For the tests of the adapter: idempotency keys that can be predicted
     CommerceAdapter adapter(Supplier<String> idempotencyKeys) {
         return new ShopifyAdapter(this, runtime, idempotencyKeys);
+    }
+
+    /**
+     * The shop's currency, for the adapter: read with the first write of a price in a store and kept for
+     * the life of this object; a failed read is not kept. Empty for a currency this SDK version does
+     * not know.
+     */
+    Mono<String> shopCurrency(StoreRef store) {
+        return shopCurrencies.computeIfAbsent(store, shop -> admin(shop)
+            .execute(AdminQueries.shop().select(selection -> selection.currencyCode()))
+            .flatMap(read -> Mono.justOrEmpty(read.currencyCode()))
+            .map(Enum::name)
+            // a currency that cannot be compared: nothing is refused then
+            .filter(code -> !code.equals("UNKNOWN_TO_SDK"))
+            .cache(read -> FOR_GOOD, failure -> Duration.ZERO, () -> Duration.ZERO));
     }
 
     private ShopifyCostThrottle costThrottle(StoreRef store) {

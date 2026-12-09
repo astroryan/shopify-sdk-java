@@ -11,6 +11,7 @@ import io.github.astroryan.commerce.spi.CommerceAdapter;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -30,9 +31,13 @@ final class ShoplineAsiaAdapter implements CommerceAdapter {
     private final CommerceRuntime runtime;
     private final Map<StoreRef, Mono<ShoplineAsiaStoreFacts>> facts = new ConcurrentHashMap<>();
 
-    ShoplineAsiaAdapter(ShoplineAsia shoplineAsia, CommerceRuntime runtime) {
+    /** What the application configured as the stores' time zone; null when it configured none. */
+    private final ZoneId timeZone;
+
+    ShoplineAsiaAdapter(ShoplineAsia shoplineAsia, CommerceRuntime runtime, ZoneId timeZone) {
         this.shoplineAsia = shoplineAsia;
         this.runtime = runtime;
+        this.timeZone = timeZone;
     }
 
     @Override
@@ -51,6 +56,6 @@ final class ShoplineAsiaAdapter implements CommerceAdapter {
         return new ShoplineAsiaCommerceClient(
             new ShoplineAsiaSupport(store, api, runtime.mapper(), CommerceListener.extensionIgnored(runtime.listeners()),
                 ShoplineAsiaCommerceClient.CAPABILITIES, storeFacts),
-            () -> shoplineAsia.storefrontAdmin(store));
+            () -> shoplineAsia.storefrontAdmin(store), timeZone);
     }
 }

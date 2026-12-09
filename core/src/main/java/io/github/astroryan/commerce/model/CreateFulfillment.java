@@ -11,6 +11,8 @@ import java.util.List;
  *
  * @param lines what to ship; empty means everything that is not shipped yet. A platform that can
  *              only ship a whole order rejects a value
+ * @param notifyCustomer whether the platform tells the customer; not set means it does not, and the
+ *                       adapter sends that "no" where the platform has a switch
  */
 public record CreateFulfillment(List<FulfillmentLine> lines, String trackingNumber, String trackingCompany,
                                 String trackingUrl, Boolean notifyCustomer,

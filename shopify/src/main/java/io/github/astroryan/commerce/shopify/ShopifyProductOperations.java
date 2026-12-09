@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
+import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.OptionValue;
 import io.github.astroryan.commerce.model.Product;
 import io.github.astroryan.commerce.model.ProductOption;
@@ -32,11 +33,15 @@ import io.github.astroryan.commerce.shopify.ext.ShopifyVariant;
 import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * Products, each operation one request.
+ * Products, each operation one request; the first {@code create} of a store with a price is preceded by
+ * one read of the shop's currency, because Shopify takes a price without a currency and a price in
+ * another one is refused here.
  *
  * <p>{@code create} is the mutation {@code productSet}, which writes the product with its options,
  * variants and images in one step; nothing is left behind when Shopify refuses it. No write here
@@ -108,9 +113,15 @@ final class ShopifyProductOperations implements ProductOperations {
                     .alt(image.altText()).contentType(FileContentType.IMAGE).build()).toList());
             }
             options(request, input);
+            Map<String, Money> prices = new LinkedHashMap<>();
+            for (int i = 0; i < request.variants().size(); i++) {
+                prices.put("variants[" + i + "].price", request.variants().get(i).price());
+                prices.put("variants[" + i + "].compareAtPrice", request.variants().get(i).compareAtPrice());
+            }
 
-            return client.execute(AdminMutations.productSet(input.build()).select(payload -> payload.product(
-                    product -> ShopifyMapping.product(product, ShopifyPageLimits.GET_VARIANTS, ShopifyPageLimits.GET_IMAGES))))
+            return client.sameCurrency(prices).then(Mono.defer(() -> client.execute(AdminMutations.productSet(input.build())
+                .select(payload -> payload.product(
+                    product -> ShopifyMapping.product(product, ShopifyPageLimits.GET_VARIANTS, ShopifyPageLimits.GET_IMAGES))))))
                 .flatMap(payload -> payload.product() != null
                     ? Mono.just(ShopifyMapping.product(client.store(), payload.product()))
                     : Mono.error(CommerceException.builder(ErrorKind.SERVER, "productSet returned neither a product nor an error")

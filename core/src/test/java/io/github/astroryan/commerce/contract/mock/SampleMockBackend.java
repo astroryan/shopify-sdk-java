@@ -7,7 +7,10 @@ import io.github.astroryan.commerce.api.CommerceClient;
 import io.github.astroryan.commerce.contract.MockContractBackend;
 import io.github.astroryan.commerce.http.ApiCallExecutor;
 import io.github.astroryan.commerce.http.RestInvoker;
+import io.github.astroryan.commerce.model.UpdateProduct;
 import io.github.astroryan.commerce.observe.CommerceListener;
+
+import java.util.List;
 
 /**
  * What a platform module writes to run the contract classes in mock mode: how its adapter is built
@@ -53,6 +56,12 @@ final class SampleMockBackend extends MockContractBackend {
     @Override
     public <T> T sample(Class<T> requestType) {
         throw new IllegalArgumentException("No sample for " + requestType.getName());
+    }
+
+    @Override
+    public List<RefusedValue> refusedValues(CommerceClient client) {
+        return List.of(new RefusedValue("handle",
+                () -> client.products().update("p1", UpdateProduct.builder().handle("sdk-contract").build())));
     }
 
     @Override

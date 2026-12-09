@@ -2,4 +2,5 @@
  "variables": {
    "fulfillmentId": "gid://shopify/Fulfillment/6202",
    "trackingInfoInput": {"number": "sdk-contract-track-2", "company": "Other", "url": "https://sdk-contract.example/track/2"},
+   "notifyCustomer": false,
    "first": 20}}

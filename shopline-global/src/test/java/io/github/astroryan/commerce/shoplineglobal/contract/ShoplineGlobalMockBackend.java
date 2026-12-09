@@ -11,10 +11,12 @@ import io.github.astroryan.commerce.model.CreateCustomer;
 import io.github.astroryan.commerce.model.CreateFulfillment;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
+import io.github.astroryan.commerce.model.FulfillmentLine;
 import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.OptionValue;
 import io.github.astroryan.commerce.model.ProductOption;
 import io.github.astroryan.commerce.model.ProductStatus;
+import io.github.astroryan.commerce.model.SetInventory;
 import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateTracking;
 import io.github.astroryan.commerce.observe.CommerceListener;
@@ -80,7 +82,7 @@ final class ShoplineGlobalMockBackend extends MockContractBackend {
         } else if (type == UpdateCustomer.class) {
             sample = UpdateCustomer.builder().phone("0012025550123").firstName("Updated").build();
         } else if (type == CancelOrder.class) {
-            sample = CancelOrder.builder().reason("customer").restock(true).notifyCustomer(false).build();
+            sample = CancelOrder.builder().reason("customer").restock(true).build();
         } else if (type == CreateFulfillment.class) {
             sample = CreateFulfillment.builder().trackingNumber("SDK-CONTRACT-1").trackingCompany("DHL").build();
         } else if (type == UpdateTracking.class) {
@@ -91,6 +93,18 @@ final class ShoplineGlobalMockBackend extends MockContractBackend {
             throw new IllegalArgumentException("No sample of " + type.getName());
         }
         return type.cast(sample);
+    }
+
+    /** A fulfillment line without a quantity, a stock write without a location, a notification that does not exist. */
+    @Override
+    public List<RefusedValue> refusedValues(CommerceClient client) {
+        return List.of(
+            new RefusedValue("lines.quantity", () -> client.fulfillments().create(seedId(Seed.UNSHIPPED_ORDER),
+                CreateFulfillment.builder().lines(List.of(new FulfillmentLine("7433", null))).build())),
+            new RefusedValue("locationId", () -> client.inventory().set(seedId(Seed.PRODUCT), seedId(Seed.VARIANT),
+                SetInventory.builder().quantity(1).build())),
+            new RefusedValue("notifyCustomer", () -> client.fulfillments().updateTracking(seedId(Seed.UNSHIPPED_ORDER),
+                "22067011542659047173883426", UpdateTracking.builder().trackingNumber("SDK-CONTRACT-2").notifyCustomer(true).build())));
     }
 
     @Override

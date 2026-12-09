@@ -11,12 +11,17 @@ import io.github.astroryan.commerce.model.CancelOrder;
 import io.github.astroryan.commerce.model.CreateCustomer;
 import io.github.astroryan.commerce.model.CreateFulfillment;
 import io.github.astroryan.commerce.model.CreateProduct;
+import io.github.astroryan.commerce.model.CreateVariant;
 import io.github.astroryan.commerce.model.FulfillmentStatus;
 import io.github.astroryan.commerce.model.InventoryLevel;
+import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.Order;
+import io.github.astroryan.commerce.model.OrderQuery;
+import io.github.astroryan.commerce.model.OrderStatus;
 import io.github.astroryan.commerce.model.PaymentStatus;
 import io.github.astroryan.commerce.model.ProductQuery;
 import io.github.astroryan.commerce.model.UpdateTracking;
+import io.github.astroryan.commerce.model.UpdateVariant;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.shopify.ext.ShopifyInventory;
 import io.github.astroryan.commerce.shopify.ext.ShopifyOrder;
@@ -73,13 +78,18 @@ class ShopifyAdapterWireTest {
         assertThat(failure).hasMessageContaining(operation).hasMessageContaining(error.message());
     }
 
+    private static final String SHOP_CURRENCY = "{\"data\": {\"shop\": {\"currencyCode\": \"USD\"}}}";
+
     @Test
     void aProductWithItsVariantsIsCreatedByOneProductSetAtTheVersionOfTheClient() {
+        // the first write of a price in a store reads the shop's currency
+        mock.enqueueJson(SHOP_CURRENCY);
         enqueueContract("product-create-get-delete", "01");
 
         client.products().create(samples.sample(CreateProduct.class)).block();
 
-        assertThat(mock.server.getRequestCount()).isEqualTo(1);
+        assertThat(mock.server.getRequestCount()).isEqualTo(2);
+        assertThat(mock.takeJson().path("query").asText()).isEqualTo("query shop { shop { currencyCode } }");
         var request = mock.takeRequest();
         assertThat(request.getPath()).isEqualTo("/admin/api/2026-10/graphql.json");
         assertThat(request.getHeader("X-Shopify-Access-Token")).isEqualTo("access-1");
@@ -104,6 +114,7 @@ class ShopifyAdapterWireTest {
 
     @Test
     void userErrorsOfAProductWriteReachTheCaller() {
+        mock.enqueueJson(SHOP_CURRENCY);
         mock.enqueueJson("{\"data\": {\"productSet\": {\"product\": null, \"userErrors\": "
             + "[{\"code\": \"BLANK\", \"field\": [\"input\", \"title\"], \"message\": \"Title can't be blank\"}]}}}");
 
@@ -111,7 +122,41 @@ class ShopifyAdapterWireTest {
             () -> client.products().create(samples.sample(CreateProduct.class)).block());
 
         assertUserError(failure, "productSet", new FieldError("input.title", "Title can't be blank", "BLANK"));
+        // the read of the shop's currency, and the one write
+        assertThat(mock.server.getRequestCount()).isEqualTo(2);
+    }
+
+    /** Shopify takes an amount without a currency: 39,000 KRW would become 39,000 USD. */
+    @Test
+    void aPriceInAnotherCurrencyThanTheShopsIsRefusedAndTheCurrencyIsReadOncePerStore() {
+        mock.enqueueJson(SHOP_CURRENCY);
+        CreateVariant won = CreateVariant.builder().sku("sdk-contract-sku-won").price(Money.of("39000", "KRW")).build();
+        UpdateVariant compareAt = UpdateVariant.builder().compareAtPrice(Money.of("45000", "KRW")).build();
+
+        ValidationException onCreate = catchThrowableOfType(ValidationException.class,
+            () -> client.products().create(CreateProduct.builder().title("Board").variant(won).build()).block());
+        ValidationException onVariant = catchThrowableOfType(ValidationException.class,
+            () -> client.variants().create("gid://shopify/Product/1101", won).block());
+        // another adapter of the same entry object: the currency of a store is kept by the entry object
+        CommerceClient again = mock.shopify.adapter().client(MockShopify.STORE);
+        ValidationException onUpdate = catchThrowableOfType(ValidationException.class,
+            () -> again.variants().update("gid://shopify/Product/1101", VARIANT_ID, compareAt).block());
+
+        assertThat(onCreate.fieldErrors()).containsExactly(
+            new FieldError("variants[0].price", "the shop's currency is USD, not KRW", null));
+        assertThat(onVariant.fieldErrors()).extracting(FieldError::field).containsExactly("price");
+        assertThat(onUpdate.fieldErrors()).extracting(FieldError::field).containsExactly("compareAtPrice");
+        assertThat(mock.server.getRequestCount()).as("one read of the currency, no write").isEqualTo(1);
+    }
+
+    @Test
+    void aWriteWithoutAPriceReadsNoCurrency() {
+        enqueueContract("product-create-get-delete", "01");
+
+        client.products().create(CreateProduct.builder().title("sdk-contract-product").build()).block();
+
         assertThat(mock.server.getRequestCount()).isEqualTo(1);
+        assertThat(mock.takeJson().path("query").asText()).startsWith("mutation productSet(");
     }
 
     @Test
@@ -191,14 +236,49 @@ class ShopifyAdapterWireTest {
         assertThat(mock.server.getRequestCount()).isEqualTo(1);
         JsonNode sent = mock.takeJson();
         assertThat(sent.path("query").asText())
-            .startsWith("mutation orderCancel($orderId: ID!, $restock: Boolean!, $reason: OrderCancelReason!, $notifyCustomer: Boolean")
-            .contains("orderCancel(orderId: $orderId, restock: $restock, reason: $reason, notifyCustomer: $notifyCustomer)")
+            .startsWith("mutation orderCancel($orderId: ID!, $restock: Boolean!, $reason: OrderCancelReason!, "
+                + "$refundMethod: OrderCancelRefundMethodInput, $notifyCustomer: Boolean")
+            .contains("orderCancel(orderId: $orderId, restock: $restock, reason: $reason, refundMethod: $refundMethod, "
+                + "notifyCustomer: $notifyCustomer)")
             .contains("jobResult { done order {")
             .contains("orderCancelUserErrors { code field message }");
         assertThat(sent.path("variables").path("orderId").asText()).isEqualTo("gid://shopify/Order/5002");
         assertThat(sent.path("variables").path("reason").asText()).isEqualTo("CUSTOMER");
         assertThat(sent.path("variables").path("restock").asBoolean()).isTrue();
+        // the sample asks for neither a refund nor a message: both are sent as "no"
         assertThat(sent.path("variables").path("notifyCustomer").asBoolean(true)).isFalse();
+        assertThat(sent.path("variables").path("refundMethod").toString()).isEqualTo("{\"originalPaymentMethodsRefund\":false}");
+    }
+
+    @Test
+    void aCancellationRefundsAndNotifiesOnlyWhenTheRequestAsksForIt() {
+        enqueueContract("order-cancel", "01");
+
+        client.orders().cancel("gid://shopify/Order/5002", CancelOrder.builder().refund(true).notifyCustomer(true).build()).block();
+
+        JsonNode variables = mock.takeJson().path("variables");
+        assertThat(variables.path("refundMethod").toString()).isEqualTo("{\"originalPaymentMethodsRefund\":true}");
+        assertThat(variables.path("notifyCustomer").asBoolean(false)).isTrue();
+        // the deprecated argument is not used
+        assertThat(variables.has("refund")).isFalse();
+    }
+
+    @Test
+    void anOrderListAsksForTheNewestFirstAlsoOnALaterPageAndWithAFilter() {
+        enqueueContract("order-list", "01");
+        enqueueContract("order-list", "01");
+
+        client.orders().list(OrderQuery.builder().build()).block();
+        client.orders().list(OrderQuery.builder().cursor("cursor-1").status(OrderStatus.OPEN).build()).block();
+
+        JsonNode first = mock.takeJson();
+        assertThat(first.path("query").asText()).contains("sortKey: $sortKey").contains("reverse: $reverse");
+        assertThat(first.path("variables").path("sortKey").asText()).isEqualTo("CREATED_AT");
+        assertThat(first.path("variables").path("reverse").asBoolean(false)).isTrue();
+        JsonNode later = mock.takeJson().path("variables");
+        assertThat(later.path("sortKey").asText()).isEqualTo("CREATED_AT");
+        assertThat(later.path("reverse").asBoolean(false)).isTrue();
+        assertThat(later.path("after").asText()).isEqualTo("cursor-1");
     }
 
     /** {@code CancelOrder.reason} is free text for the merchant on every platform; Shopify's own reasons are six names. */
@@ -270,12 +350,16 @@ class ShopifyAdapterWireTest {
         assertThat(create.path("query").asText()).contains("fulfillmentCreate(fulfillment: $fulfillment)")
             .doesNotContain("fulfillmentCreateV2").contains("userErrors { field message }");
         assertThat(create.path("variables").path("fulfillment").toString()).isEqualTo(
+            // the sample asks for no message to the customer: the "no" is sent
             "{\"trackingInfo\":{\"number\":\"sdk-contract-track-1\",\"url\":\"https://sdk-contract.example/track/1\",\"company\":\"Other\"},"
+                + "\"notifyCustomer\":false,"
                 + "\"lineItemsByFulfillmentOrder\":[{\"fulfillmentOrderId\":\"gid://shopify/FulfillmentOrder/6001\"}]}");
         JsonNode update = mock.takeJson();
         assertThat(update.path("query").asText())
-            .contains("fulfillmentTrackingInfoUpdate(fulfillmentId: $fulfillmentId, trackingInfoInput: $trackingInfoInput)")
+            .contains("fulfillmentTrackingInfoUpdate(fulfillmentId: $fulfillmentId, trackingInfoInput: $trackingInfoInput, "
+                + "notifyCustomer: $notifyCustomer)")
             .doesNotContain("fulfillmentTrackingInfoUpdateV2");
+        assertThat(update.path("variables").path("notifyCustomer").asBoolean(true)).isFalse();
         assertThat(mock.server.getRequestCount()).isEqualTo(3);
     }
 

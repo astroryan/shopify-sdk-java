@@ -14,6 +14,11 @@ public interface OrderOperations {
     /** Empty when the order does not exist. */
     Mono<Order> get(String orderId);
 
+    /**
+     * One page of the orders that match the query. Without a filter it is every order of the store,
+     * newest first by the time of creation where the platform can sort;
+     * {@code capabilities().describe(Capability.ORDER_LIST)} says where it cannot.
+     */
     Mono<Page<Order>> list(OrderQuery query);
 
     /** Every order from the query's cursor on; pages are fetched as the subscriber asks for more. */
@@ -22,8 +27,9 @@ public interface OrderOperations {
     }
 
     /**
-     * Cancels the order and returns it. Whether the payment is refunded depends on the platform:
-     * {@code capabilities().describe(Capability.ORDER_CANCEL)} names the limit.
+     * Cancels the order and returns it. The payment is refunded only when the request asks for it
+     * ({@link CancelOrder#refund()}), and the customer is told only when it asks for that;
+     * {@code capabilities().describe(Capability.ORDER_CANCEL)} names what a platform cannot do.
      */
     Mono<Order> cancel(String orderId, CancelOrder request);
 }

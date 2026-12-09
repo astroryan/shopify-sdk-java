@@ -16,6 +16,7 @@ import io.github.astroryan.commerce.shoplineasia.openapi.ShoplineAsiaOpenApi;
 import io.github.astroryan.commerce.shoplineasia.openapi.api.MerchantsApi.GetMerchantRequest;
 import io.github.astroryan.commerce.shoplineasia.storefront.admin.ShoplineAsiaStorefrontAdminApi;
 
+import java.time.ZoneId;
 import java.util.function.Supplier;
 
 /**
@@ -33,7 +34,8 @@ final class ShoplineAsiaCommerceClient implements CommerceClient {
             Capability.VARIANT_DELETE, Capability.LOCATION_LIST, Capability.ORDER_GET, Capability.ORDER_LIST,
             Capability.CUSTOMER_GET, Capability.CUSTOMER_LIST, Capability.CUSTOMER_DELETE, Capability.WEBHOOK_UNSUBSCRIBE)
         .limited(Capability.PRODUCT_CREATE, "a product is created without variations: one variant without option values, "
-            + "whose price is required; add variations with variants().create")
+            + "whose price is required; options and a second variant are rejected; add variations with variants().create. "
+            + "Prices are in the store's currency: another currency is rejected")
         .limited(Capability.VARIANT_LIST, "read from the product; a product without variations shows itself as its one variant")
         .limited(Capability.VARIANT_GET, "read from the product")
         .limited(Capability.VARIANT_CREATE, "needs one to three option values; an option is 'color', 'size' or custom")
@@ -42,18 +44,20 @@ final class ShoplineAsiaCommerceClient implements CommerceClient {
         .limited(Capability.INVENTORY_GET, "one level without a location: the total of all warehouses")
         .limited(Capability.INVENTORY_SET, "the total of all warehouses: a locationId is rejected (per warehouse: native updateProductStocks)")
         .limited(Capability.INVENTORY_ADJUST, "the total of all warehouses: a locationId is rejected (per warehouse: native updateProductStocks)")
-        .limited(Capability.ORDER_CANCEL, "the payment is refunded, which is the platform's default (without a refund: "
-            + "native cancelOrder with refund_order = false); the items are always restocked: restock = false is rejected")
+        .limited(Capability.ORDER_CANCEL, "the payment is refunded only with refund = true; the items are always "
+            + "restocked: restock = false is rejected")
         .limited(Capability.FULFILLMENT_LIST, "an order has one delivery: at most one fulfillment, with the order's ID")
-        .limited(Capability.FULFILLMENT_CREATE, "the whole order only: lines are refused; with tracking data it is two "
+        .limited(Capability.FULFILLMENT_CREATE, "the whole order only: lines are rejected; with tracking data it is two "
             + "requests")
         .limited(Capability.FULFILLMENT_UPDATE_TRACKING, "notifyCustomer = true is rejected")
-        .limited(Capability.CUSTOMER_CREATE, "one name field; the platform sends its welcome message")
+        .limited(Capability.CUSTOMER_CREATE, "one name field; the platform's welcome message is sent only with "
+            + "ShoplineAsiaCustomer.sendWelcome = true")
         .limited(Capability.CUSTOMER_UPDATE, "a phone needs ShoplineAsiaCustomer.phoneCountryCode; defaultAddress is rejected")
-        .limited(Capability.WEBHOOK_LIST, "at most 49 webhooks; one subscription per topic of a webhook")
+        .limited(Capability.WEBHOOK_LIST, "one subscription per topic of a webhook")
         .limited(Capability.WEBHOOK_SUBSCRIBE, "the address must already answer the platform's verification request; "
-            + "ORDER_FULFILLED, INVENTORY_UPDATED and APP_UNINSTALLED cannot be subscribed to")
-        .limited(Capability.STORE_GET, "the platform has no time zone: the zone of the store's country, or UTC")
+            + "the topics ORDER_FULFILLED, INVENTORY_UPDATED and APP_UNINSTALLED are rejected")
+        .limited(Capability.STORE_GET, "the platform has no time zone: timeZone is the one of ShoplineAsiaApp.timeZone, "
+            + "or null")
         .build();
 
     private final ShoplineAsiaSupport support;
@@ -63,9 +67,14 @@ final class ShoplineAsiaCommerceClient implements CommerceClient {
     private final ShoplineAsiaProductMapper productMapper;
     private final ShoplineAsiaOrderMapper orderMapper;
 
-    ShoplineAsiaCommerceClient(ShoplineAsiaSupport support, Supplier<ShoplineAsiaStorefrontAdminApi> storefrontAdmin) {
+    private final ZoneId timeZone;
+
+    /** @param timeZone the zone the application configured for its stores, or null: the platform names none */
+    ShoplineAsiaCommerceClient(ShoplineAsiaSupport support, Supplier<ShoplineAsiaStorefrontAdminApi> storefrontAdmin,
+                               ZoneId timeZone) {
         this.support = support;
         this.storefrontAdmin = storefrontAdmin;
+        this.timeZone = timeZone;
         this.productMapper = new ShoplineAsiaProductMapper(support);
         this.orderMapper = new ShoplineAsiaOrderMapper(support);
         this.products = new ShoplineAsiaProductOperations(support, productMapper);
@@ -122,7 +131,7 @@ final class ShoplineAsiaCommerceClient implements CommerceClient {
     public StoreOperations storeInfo() {
         return () -> support.call(Capability.STORE_GET, () -> support.api.merchants()
             .getMerchant(GetMerchantRequest.builder().merchantId(support.store.storeId()).build())
-            .map(ShoplineAsiaStoreFacts::storeInfo));
+            .map(merchant -> ShoplineAsiaStoreFacts.storeInfo(merchant, timeZone)));
     }
 
     @Override

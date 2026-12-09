@@ -33,7 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code 01-request.json}, {@code 01-response.json}, {@code 02-…}, and a {@code source.txt} that
  * says where each response comes from. The Nth request the adapter sends is answered with the
  * Nth response, whatever it is; {@link #verifyRecordedRequests} then compares. A scenario that
- * sends nothing has no directory.
+ * sends nothing has no directory. A pair {@code 00-request.json}, {@code 00-response.json} comes
+ * before the pair 01 when it exists: it is for the read of the store that an adapter makes once
+ * before its first write (the store's currency), so that the scenario's own pairs keep their numbers.
  *
  * <pre>
  * 01-request.json   {"method": "GET", "path": "/api/v2/admin/products",
@@ -143,8 +145,9 @@ public abstract class MockContractBackend implements ContractBackend, AutoClosea
         assertThat(sent.stream().map(request -> request.getMethod() + " " + request.getPath()))
                 .as("the requests of scenario %s, of which contract/%s/ expects %d", scenario, scenario, expected.size())
                 .hasSize(expected.size());
+        int first = firstNumber(scenario);
         for (int i = 0; i < expected.size(); i++) {
-            compare(String.format("contract/%s/%02d-request.json", scenario, i + 1), expected.get(i), sent.get(i));
+            compare(String.format("contract/%s/%02d-request.json", scenario, i + first), expected.get(i), sent.get(i));
         }
     }
 
@@ -222,10 +225,15 @@ public abstract class MockContractBackend implements ContractBackend, AutoClosea
         }
     }
 
-    /** The files 01-<kind>.json, 02-<kind>.json, … of a scenario, as far as they exist. */
+    /** 0 when the scenario has the pair 00, else 1. */
+    private static int firstNumber(String scenario) {
+        return resource(scenario, "00-request.json") != null ? 0 : 1;
+    }
+
+    /** The files 01-<kind>.json, 02-<kind>.json, … of a scenario, as far as they exist, after 00-<kind>.json if there is one. */
     private static List<JsonNode> load(String scenario, String kind) {
         List<JsonNode> files = new ArrayList<>();
-        for (int number = 1; ; number++) {
+        for (int number = firstNumber(scenario); ; number++) {
             String file = String.format("%02d-%s.json", number, kind);
             byte[] content = resource(scenario, file);
             if (content == null) {

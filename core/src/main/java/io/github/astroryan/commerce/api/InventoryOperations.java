@@ -9,7 +9,10 @@ import reactor.core.publisher.Mono;
 
 public interface InventoryOperations {
 
-    /** The levels of one variant, one per location; one level without a location on a platform that has none. */
+    /**
+     * The levels of one variant, one per location; one level without a location on a platform that has none.
+     * It fails with kind {@code NOT_FOUND} when the variant does not exist: no levels means "stocked nowhere".
+     */
     Flux<InventoryLevel> get(String productId, String variantId);
 
     /** Replaces the quantity at one location and returns the new level. */

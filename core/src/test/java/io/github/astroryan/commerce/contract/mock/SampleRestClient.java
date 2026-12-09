@@ -17,6 +17,7 @@ import io.github.astroryan.commerce.api.VariantOperations;
 import io.github.astroryan.commerce.api.WebhookSubscriptionOperations;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.error.FieldError;
 import io.github.astroryan.commerce.error.UnsupportedCapabilityException;
 import io.github.astroryan.commerce.http.RestCall;
 import io.github.astroryan.commerce.http.RestInvoker;
@@ -195,6 +196,12 @@ final class SampleRestClient implements CommerceClient {
                 return call(Capability.PRODUCT_UPDATE, () -> {
                     request.extensions().reportIgnored(store.platform(), ignored);
                     request.scope().reportIgnored(store.platform(), ignored);
+                    if (request.handle() != null) {
+                        // A value the platform cannot take: a validation error with the field, not "unsupported"
+                        return Mono.error(CommerceException.builder(ErrorKind.VALIDATION, "handle: the sample platform has no handle")
+                                .store(store).fieldErrors(List.of(new FieldError("handle", "the sample platform has no handle", null)))
+                                .build());
+                    }
                     // Only the fields that are set, so that the others stay unchanged
                     Map<String, Object> body = new LinkedHashMap<>();
                     if (request.title() != null) {

@@ -22,6 +22,7 @@ import io.github.astroryan.commerce.error.ValidationException;
 import io.github.astroryan.commerce.extension.Extensions;
 import io.github.astroryan.commerce.graphql.Connection;
 import io.github.astroryan.commerce.graphql.Operation;
+import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.paging.Page;
 import io.github.astroryan.commerce.shopify.admin.ShopifyAdminClient;
 import io.github.astroryan.commerce.shopify.rest.ShopifyRestClient;
@@ -29,6 +30,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -54,14 +57,18 @@ final class ShopifyCommerceClient implements CommerceClient {
         .limited(Capability.PRODUCT_LIST, "at most " + ShopifyPageLimits.PRODUCTS + " products per page, each with its first "
             + ShopifyPageLimits.LIST_VARIANTS + " variants and " + ShopifyPageLimits.LIST_IMAGES
             + " images: one query may cost 1,000 points. ShopifyProduct.moreVariants says when there are more")
-        .limited(Capability.PRODUCT_CREATE, "prices are in the store's currency: the currency of a price is not sent and not checked")
+        .limited(Capability.PRODUCT_CREATE, "prices are in the store's currency: another currency is rejected")
+        .limited(Capability.VARIANT_CREATE, "prices are in the store's currency: another currency is rejected")
+        .limited(Capability.VARIANT_UPDATE, "prices are in the store's currency: another currency is rejected")
         .limited(Capability.INVENTORY_GET, "the levels of the first " + ShopifyPageLimits.INVENTORY_LEVELS + " locations")
         .limited(Capability.INVENTORY_SET, "locationId is required")
         .limited(Capability.INVENTORY_ADJUST, "locationId is required")
         .limited(Capability.ORDER_GET, "shows the first " + ShopifyPageLimits.GET_LINES + " lines; ShopifyOrder.moreLines says when there are more")
         .limited(Capability.ORDER_LIST, "at most " + ShopifyPageLimits.ORDERS + " orders per page, each with its first "
-            + ShopifyPageLimits.LIST_LINES + " lines: one query may cost 1,000 points. ShopifyOrder.moreLines says when there are more")
-        .limited(Capability.ORDER_CANCEL, "no refund is made; the items are restocked only with restock = true; a reason "
+            + ShopifyPageLimits.LIST_LINES + " lines: one query may cost 1,000 points. ShopifyOrder.moreLines says when there are more. "
+            + "Newest first; without the scope read_all_orders Shopify shows the orders of the last 60 days only")
+        .limited(Capability.ORDER_CANCEL, "the payment is refunded only with refund = true, to the original payment methods "
+            + "(an authorized payment is voided either way); the items are restocked only with restock = true; a reason "
             + "that is not one of Shopify's six names is sent as OTHER with the text as the staff note; Shopify cancels "
             + "in a job, and an order whose job has not finished is returned as it is then")
         .limited(Capability.FULFILLMENT_LIST, "the first " + ShopifyPageLimits.FULFILLMENTS + " fulfillments of the order")
@@ -78,18 +85,21 @@ final class ShopifyCommerceClient implements CommerceClient {
     private final ShopifyAdminClient admin;
     final BiConsumer<Platform, Class<?>> ignored;
     final Supplier<String> idempotencyKeys;
+    private final Mono<String> currency;
 
     /**
      * @param ignored         receives every extension of another platform
      * @param idempotencyKeys makes the key of a mutation that takes one and was given none
+     * @param currency        the shop's currency, read once and kept by the adapter
      */
     ShopifyCommerceClient(StoreRef store, Shopify shopify, BiConsumer<Platform, Class<?>> ignored,
-                          Supplier<String> idempotencyKeys) {
+                          Supplier<String> idempotencyKeys, Mono<String> currency) {
         this.store = store;
         this.shopify = shopify;
         this.admin = shopify.admin(store);
         this.ignored = ignored;
         this.idempotencyKeys = idempotencyKeys;
+        this.currency = currency;
     }
 
     @Override
@@ -207,6 +217,29 @@ final class ShopifyCommerceClient implements CommerceClient {
 
     void ignoreForeign(Extensions<?> extensions) {
         extensions.reportIgnored(Platform.SHOPIFY, ignored);
+    }
+
+    /**
+     * Shopify takes a price as an amount in the shop's currency, without a currency: an amount of another
+     * currency would be written as if it were the shop's. Completes when every price is in the shop's
+     * currency, and fails on the first that is not. The shop's currency is read once per store, and not at
+     * all for a request without a price.
+     *
+     * @param prices the prices of a request by their field names; a null price is none
+     */
+    Mono<Void> sameCurrency(Map<String, Money> prices) {
+        if (prices.values().stream().allMatch(Objects::isNull)) {
+            return Mono.empty();
+        }
+        return currency.flatMap(ofShop -> {
+            for (Map.Entry<String, Money> price : prices.entrySet()) {
+                if (price.getValue() != null && !price.getValue().currency().equals(ofShop)) {
+                    return Mono.<Void>error(invalid(price.getKey(),
+                        "the shop's currency is " + ofShop + ", not " + price.getValue().currency()));
+                }
+            }
+            return Mono.<Void>empty();
+        });
     }
 
     // Shopify answers a mutation on a missing resource with HTTP 200 and a user error; the errors that mean

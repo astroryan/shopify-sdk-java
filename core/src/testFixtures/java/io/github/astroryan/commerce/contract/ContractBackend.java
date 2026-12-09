@@ -1,8 +1,10 @@
 package io.github.astroryan.commerce.contract;
 
 import io.github.astroryan.commerce.api.CommerceClient;
+import org.reactivestreams.Publisher;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * What a platform module supplies so that the contract scenarios can run against its adapter: one
@@ -46,7 +48,9 @@ public interface ContractBackend {
      * (one that can be added to the sample product), {@code CreateCustomer}, {@code UpdateCustomer}
      * (it does not change the e-mail address), {@code CancelOrder}, {@code CreateFulfillment} (with
      * a tracking number, without lines), {@code UpdateTracking} (with another tracking number) and
-     * {@code java.net.URI} (a webhook address the platform accepts).
+     * {@code java.net.URI} (a webhook address the platform accepts). No sample sets
+     * {@code notifyCustomer} or {@code refund}: the scenarios run the case in which the caller did
+     * not ask, and the fixtures hold the "no" that the adapter sends for it.
      *
      * @throws IllegalArgumentException for any other type
      */
@@ -57,6 +61,29 @@ public interface ContractBackend {
 
     /** A well-formed ID of that kind of resource that does not exist in the store. */
     String missingId(Seed kind);
+
+    /**
+     * A call of a supported operation with a value this platform cannot take, and the field the
+     * refusal must name: an option on a platform without options, a line on a platform that ships
+     * whole orders, a topic it cannot subscribe to.
+     */
+    record RefusedValue(String field, Supplier<? extends Publisher<?>> call) {
+    }
+
+    /**
+     * The values of unified requests that this platform refuses, at least one per platform; each must
+     * fail with {@code ValidationException} and its field before any request. They are the cases the
+     * platform's capability notes call "rejected" or "refused".
+     */
+    List<RefusedValue> refusedValues(CommerceClient client);
+
+    /**
+     * Whether a page of an order list without a filter is newest first. A platform that cannot sort
+     * on its server answers false, and its note on {@code ORDER_LIST} must then say "not sorted".
+     */
+    default boolean listsOrdersNewestFirst() {
+        return true;
+    }
 
     /**
      * How many requests the adapter has sent to the platform since {@link #client(String)}. The

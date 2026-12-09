@@ -1,0 +1,5 @@
+01 written by hand 2026-12-09: the specification (shopline-global/spec/openapi-v20260901.json) has no example of a
+   missing variant. HTTP 404 is the status of the page "HTTP status code"
+   (docs https://developer.shopline.com/docs/apps/api-instructions-for-use/http-status-code 2026-12-09);
+   {"errors": text} is the error body every operation declares. That get-a-product-variant answers a variant that
+   does not exist with 404, and not with 200 and no variant, is not confirmed; the adapter reads both as NOT_FOUND.

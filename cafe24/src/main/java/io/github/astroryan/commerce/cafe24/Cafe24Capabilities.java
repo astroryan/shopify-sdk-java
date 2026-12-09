@@ -22,10 +22,11 @@ final class Cafe24Capabilities {
         .unsupported(Capability.LOCATION_LIST, "Cafe24 has no locations")
         .limited(Capability.ORDER_LIST, "the filters updatedAfter, updatedBefore and status are unsupported. A search "
             + "is read in date windows of at most three months, newest first, each counted before its first page; "
-            + "without createdAfter it goes back to 2003")
-        .limited(Capability.ORDER_CANCEL, "no refund is made: the whole order is cancelled in Cafe24 and the payment "
-            + "gateway is not asked to refund; the items are restocked only with restock = true; "
-            + "notifyCustomer = true is rejected")
+            + "without createdAfter it goes back to Cafe24App.ordersSince, or to 2003 when the app names none. "
+            + "Inside a window the orders are not sorted here: Cafe24's search has no sort parameter")
+        .limited(Capability.ORDER_CANCEL, "the payment gateway is asked to cancel the payment only with refund = true "
+            + "(Cafe24 cannot do that for an order paid with several methods); the whole order is cancelled; the items "
+            + "are restocked only with restock = true; notifyCustomer = true is rejected")
         .requires(Capability.FULFILLMENT_CREATE, Cafe24Fulfillment.class, "Cafe24Fulfillment.shippingCompanyCode and a "
             + "tracking number are required. A line is a whole order item: a quantity is rejected. trackingUrl and "
             + "notifyCustomer = true are rejected")

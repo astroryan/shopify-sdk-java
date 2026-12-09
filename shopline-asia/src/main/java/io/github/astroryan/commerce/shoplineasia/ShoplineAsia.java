@@ -84,7 +84,7 @@ public final class ShoplineAsia {
             .listeners(runtime.listeners())
             .build();
         // One adapter: it keeps the default language of each store
-        this.adapter = new ShoplineAsiaAdapter(this, runtime);
+        this.adapter = new ShoplineAsiaAdapter(this, runtime, app.timeZone());
     }
 
     public static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime) {

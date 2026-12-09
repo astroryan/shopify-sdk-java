@@ -18,6 +18,7 @@ import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
 import io.github.astroryan.commerce.model.Money;
 import io.github.astroryan.commerce.model.ProductStatus;
+import io.github.astroryan.commerce.model.SetInventory;
 import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateTracking;
 import io.github.astroryan.commerce.observe.CommerceListener;
@@ -27,6 +28,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 /**
  * The Cafe24 adapter on the contract kit's mock server. The fixtures under
@@ -88,6 +90,27 @@ final class Cafe24MockBackend extends MockContractBackend {
             throw new IllegalArgumentException("No sample of " + type.getName());
         }
         return type.cast(sample);
+    }
+
+    /** A second variant, a location where there are none, and a message to the customer that the API cannot send. */
+    @Override
+    public List<RefusedValue> refusedValues(CommerceClient client) {
+        CreateProduct product = sample(CreateProduct.class);
+        CreateProduct twoVariants = new CreateProduct(product.title(), product.descriptionHtml(), product.handle(),
+            product.status(), product.vendor(), product.tags(), product.options(),
+            List.of(product.variants().get(0), sample(CreateVariant.class)), product.images(), product.extensions(), product.scope());
+        return List.of(
+            new RefusedValue("variants", () -> client.products().create(twoVariants)),
+            new RefusedValue("locationId", () -> client.inventory().set(seedId(Seed.PRODUCT), seedId(Seed.VARIANT),
+                SetInventory.builder().locationId("1").quantity(1).build())),
+            new RefusedValue("notifyCustomer", () -> client.orders().cancel(seedId(Seed.CANCELLABLE_ORDER),
+                CancelOrder.builder().notifyCustomer(true).build())));
+    }
+
+    /** Cafe24's order search has no sort parameter: the windows are newest first, a page inside one is Cafe24's. */
+    @Override
+    public boolean listsOrdersNewestFirst() {
+        return false;
     }
 
     @Override

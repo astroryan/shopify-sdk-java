@@ -11,6 +11,7 @@ import io.github.astroryan.commerce.error.FieldError;
 import io.github.astroryan.commerce.error.UnsupportedCapabilityException;
 import io.github.astroryan.commerce.error.ValidationException;
 import io.github.astroryan.commerce.model.Address;
+import io.github.astroryan.commerce.model.CancelOrder;
 import io.github.astroryan.commerce.model.CreateCustomer;
 import io.github.astroryan.commerce.model.CreateFulfillment;
 import io.github.astroryan.commerce.model.CreateProduct;
@@ -296,6 +297,8 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
         for (int i = 0; i < 6; i++) {
             RecordedRequest request = takeRequest();
             assertThat(request.getRequestUrl().queryParameter("status")).isEqualTo("any");
+            assertThat(request.getRequestUrl().queryParameter("sort_condition")).as("newest first inside each part")
+                .isEqualTo("order_at:desc");
             asked.add(request.getRequestUrl().queryParameter("fulfillment_status") + " " + request.getRequestUrl().queryParameter("hidden_order"));
         }
         assertThat(asked).containsExactly("unshipped false", "partial false", "shipped false",
@@ -357,6 +360,24 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
         assertThat(takeRequest().getRequestUrl().queryParameterNames()).containsExactly("page_info");
     }
 
+    /** SHOPLINE has no value for "no refund": without {@code refund_type} a PayPal payment is refunded. */
+    @Test
+    void aCancellationRefundsAndMailsOnlyWhenTheRequestAsksForIt() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            server.enqueue(json(200, "{\"order\":{\"id\":\"o-1\",\"name\":\"TU1\",\"status\":\"cancelled\",\"currency\":\"USD\","
+                + "\"created_at\":\"2024-10-21T11:32:56+08:00\",\"line_items\":[]}}"));
+        }
+        CommerceClient client = client();
+
+        client.orders().cancel("o-1", CancelOrder.builder().build()).block(TIMEOUT);
+        client.orders().cancel("o-1", CancelOrder.builder().refund(true).notifyCustomer(true).build()).block(TIMEOUT);
+
+        String notAsked = takeRequest().getBody().readUtf8();
+        assertThat(notAsked).contains("\"refund_type\":\"Manual\"").contains("\"email\":false");
+        String asked = takeRequest().getBody().readUtf8();
+        assertThat(asked).contains("\"refund_type\":\"OriginalPayment Refund\"").contains("\"email\":true");
+    }
+
     @Test
     void theInventoryOfAVariantOfAnotherProductIsNotFoundAndNothingIsWritten() {
         String variantOfAnotherProduct = "{\"variant\":{\"id\":\"v-1\",\"product_id\":\"p-other\",\"inventory_item_id\":\"i-1\","
@@ -365,7 +386,10 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
         server.enqueue(json(200, variantOfAnotherProduct));
         CommerceClient client = client();
 
-        assertThat(client.inventory().get("p-1", "v-1").collectList().block(TIMEOUT)).isEmpty();
+        // Decision 10 of 2026-12-09: the levels of a variant that is not there are NOT_FOUND, not an empty result
+        // (this line asserted an empty list before)
+        assertThatThrownBy(() -> client.inventory().get("p-1", "v-1").collectList().block(TIMEOUT))
+            .isInstanceOfSatisfying(CommerceException.class, e -> assertThat(e.kind()).isEqualTo(ErrorKind.NOT_FOUND));
         assertThatThrownBy(() -> client.inventory().set("p-1", "v-1", SetInventory.builder().locationId("l-1").quantity(7).build())
             .block(TIMEOUT))
             .isInstanceOfSatisfying(CommerceException.class, e -> assertThat(e.kind()).isEqualTo(ErrorKind.NOT_FOUND));

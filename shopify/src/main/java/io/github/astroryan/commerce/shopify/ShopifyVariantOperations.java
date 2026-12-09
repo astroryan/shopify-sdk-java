@@ -20,12 +20,15 @@ import io.github.astroryan.commerce.shopify.ext.ShopifyVariant;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * Variants, each operation one request; {@code list} sends one request per
- * {@value ShopifyPageLimits#VARIANTS} variants. The writes are the bulk mutations of Shopify with one
+ * {@value ShopifyPageLimits#VARIANTS} variants, and the first write of a price in a store is preceded by
+ * one read of the shop's currency. The writes are the bulk mutations of Shopify with one
  * variant; they carry no idempotency key and are not sent again after an HTTP 5xx: after such a
  * failure {@code list} shows whether the variant was written.
  */
@@ -74,8 +77,9 @@ final class ShopifyVariantOperations implements VariantOperations {
             ProductVariantsBulkInput input = input(null, request.sku(), request.barcode(), request.price(),
                 request.compareAtPrice(), request.optionValues().isEmpty() ? null : request.optionValues(), request.extensions());
             client.ignoreForeign(request.scope());
-            return client.execute(AdminMutations.productVariantsBulkCreate(List.of(input), productId)
-                    .select(payload -> payload.productVariants(ShopifyMapping::variantWithProduct)))
+            return client.sameCurrency(prices(request.price(), request.compareAtPrice()))
+                .then(Mono.defer(() -> client.execute(AdminMutations.productVariantsBulkCreate(List.of(input), productId)
+                    .select(payload -> payload.productVariants(ShopifyMapping::variantWithProduct)))))
                 .flatMap(payload -> first(payload.productVariants()))
                 .as(created -> client.required(created, "product " + productId));
         });
@@ -88,8 +92,9 @@ final class ShopifyVariantOperations implements VariantOperations {
             ProductVariantsBulkInput input = input(variantId, request.sku(), request.barcode(), request.price(),
                 request.compareAtPrice(), request.optionValues(), request.extensions());
             client.ignoreForeign(request.scope());
-            return client.execute(AdminMutations.productVariantsBulkUpdate(List.of(input), productId)
-                    .select(payload -> payload.productVariants(ShopifyMapping::variantWithProduct)))
+            return client.sameCurrency(prices(request.price(), request.compareAtPrice()))
+                .then(Mono.defer(() -> client.execute(AdminMutations.productVariantsBulkUpdate(List.of(input), productId)
+                    .select(payload -> payload.productVariants(ShopifyMapping::variantWithProduct)))))
                 .flatMap(payload -> first(payload.productVariants()))
                 .as(updated -> client.required(updated, "variant " + variantId + " of product " + productId));
         });
@@ -108,7 +113,14 @@ final class ShopifyVariantOperations implements VariantOperations {
             : Mono.just(ShopifyMapping.variant(client.store(), variants.get(0)));
     }
 
-    // The SKU is a field of the variant's inventory item; the price's currency is the shop's and is not sent
+    private static Map<String, Money> prices(Money price, Money compareAtPrice) {
+        Map<String, Money> prices = new LinkedHashMap<>();
+        prices.put("price", price);
+        prices.put("compareAtPrice", compareAtPrice);
+        return prices;
+    }
+
+    // The SKU is a field of the variant's inventory item; the price's currency is the shop's, checked before, and is not sent
     private ProductVariantsBulkInput input(String id, String sku, String barcode, Money price, Money compareAtPrice,
                                            List<OptionValue> optionValues, Extensions<VariantExtension> extensions) {
         Optional<ShopifyVariant> shopify = extensions.select(Platform.SHOPIFY, ShopifyVariant.class, client.ignored);

@@ -40,6 +40,8 @@ public abstract class FulfillmentContract extends AbstractContract {
         assumeWritesAllowed();
         String orderId = backend().seedId(Seed.UNSHIPPED_ORDER);
         CreateFulfillment request = backend().sample(CreateFulfillment.class);
+        // The caller does not ask for a message to the customer: the fixtures hold the "no" the adapter sends
+        assertThat(request.notifyCustomer()).as("the sample asks for no message to the customer").isNull();
         if (refused(client, Capability.FULFILLMENT_CREATE, () -> client.fulfillments().create(orderId, request))) {
             return;
         }
@@ -53,6 +55,7 @@ public abstract class FulfillmentContract extends AbstractContract {
         }
 
         UpdateTracking change = backend().sample(UpdateTracking.class);
+        assertThat(change.notifyCustomer()).as("the sample asks for no message to the customer").isNull();
         if (!refused(client, Capability.FULFILLMENT_UPDATE_TRACKING,
                 () -> client.fulfillments().updateTracking(orderId, created.id(), change))) {
             Fulfillment updated = await(client.fulfillments().updateTracking(orderId, created.id(), change));

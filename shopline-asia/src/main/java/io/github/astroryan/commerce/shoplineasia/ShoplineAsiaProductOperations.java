@@ -78,11 +78,17 @@ final class ShoplineAsiaProductOperations implements ProductOperations {
     @Override
     public Mono<Product> create(CreateProduct request) {
         return support.call(Capability.PRODUCT_CREATE, () -> {
-            if (!request.options().isEmpty() || request.variants().size() > 1
-                || (request.variants().size() == 1 && !request.variants().get(0).optionValues().isEmpty())) {
-                throw support.unsupported(Capability.PRODUCT_CREATE, "options and variants with option values cannot be "
-                    + "created with the product; create the product with one variant and add each variation with "
-                    + "variants().create");
+            // A value of the request the platform cannot take: a validation error with its field, not "unsupported"
+            String withVariations = "options and variants with option values cannot be created with the product; create "
+                + "the product with one variant and add each variation with variants().create";
+            if (!request.options().isEmpty()) {
+                throw support.invalid("options", withVariations);
+            }
+            if (request.variants().size() > 1) {
+                throw support.invalid("variants", withVariations);
+            }
+            if (request.variants().size() == 1 && !request.variants().get(0).optionValues().isEmpty()) {
+                throw support.invalid("variants[0].optionValues", withVariations);
             }
             ShoplineAsiaProduct extension = request.extensions()
                 .select(Platform.SHOPLINE_ASIA, ShoplineAsiaProduct.class, support.ignored).orElse(null);

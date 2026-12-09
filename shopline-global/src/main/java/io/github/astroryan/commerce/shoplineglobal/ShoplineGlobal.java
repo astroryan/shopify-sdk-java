@@ -7,7 +7,6 @@ import io.github.astroryan.commerce.auth.AccessTokenProvider;
 import io.github.astroryan.commerce.http.ApiCallExecutor;
 import io.github.astroryan.commerce.http.GraphQlInvoker;
 import io.github.astroryan.commerce.http.RestInvoker;
-import io.github.astroryan.commerce.shoplineglobal.adapter.ShoplineGlobalAdapter;
 import io.github.astroryan.commerce.shoplineglobal.admin.v20260901.ShoplineGlobalAdminApi;
 import io.github.astroryan.commerce.shoplineglobal.auth.ShoplineGlobalAuth;
 import io.github.astroryan.commerce.shoplineglobal.graphql.ShoplineGlobalAdminGraphQl;

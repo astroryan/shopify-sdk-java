@@ -1,0 +1,3 @@
+Written by hand on 2026-12-09: the one read of the shop's currency that precedes the first write of a price in a store.
+The price of the request is in KRW, so the product is not sent.
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/shop 2026-12-09

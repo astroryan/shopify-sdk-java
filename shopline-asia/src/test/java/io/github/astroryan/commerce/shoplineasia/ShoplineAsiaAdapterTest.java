@@ -10,11 +10,13 @@ import io.github.astroryan.commerce.api.CommerceClient;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.error.FieldError;
 import io.github.astroryan.commerce.error.UnsupportedCapabilityException;
 import io.github.astroryan.commerce.error.ValidationException;
 import io.github.astroryan.commerce.model.Address;
 import io.github.astroryan.commerce.model.AdjustInventory;
 import io.github.astroryan.commerce.model.CancelOrder;
+import io.github.astroryan.commerce.model.CreateCustomer;
 import io.github.astroryan.commerce.model.CreateFulfillment;
 import io.github.astroryan.commerce.model.CreateProduct;
 import io.github.astroryan.commerce.model.CreateVariant;
@@ -38,7 +40,9 @@ import io.github.astroryan.commerce.model.UpdateProduct;
 import io.github.astroryan.commerce.model.UpdateTracking;
 import io.github.astroryan.commerce.model.UpdateVariant;
 import io.github.astroryan.commerce.model.Variant;
+import io.github.astroryan.commerce.model.WebhookSubscription;
 import io.github.astroryan.commerce.model.WebhookTopic;
+import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaCustomer;
 import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaOrder;
 import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaOrderLine;
 import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaProduct;
@@ -60,7 +64,6 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -452,21 +455,34 @@ class ShoplineAsiaAdapterTest {
         assertThat(server.getRequestCount()).isZero();
     }
 
+    /**
+     * Replaces {@code restrictedCasesSendNothing}, which asserted {@code UnsupportedCapabilityException} for the same
+     * three calls: since the owner's decision 4 of 2026-12-09 that type is for a whole operation or a filter only.
+     */
     @Test
-    @DisplayName("The restricted case of a limited capability is refused as unsupported before anything is sent")
-    void restrictedCasesSendNothing() {
+    @DisplayName("The restricted case of a limited capability is a validation error with its field, and nothing is sent")
+    void restrictedCasesAreValidationErrorsWithTheirFieldAndSendNothing() {
         CreateVariant priced = CreateVariant.builder().price(Money.of("10", "TWD")).build();
-        Map<Capability, Supplier<Publisher<?>>> calls = Map.of(
-            Capability.PRODUCT_CREATE, () -> client.products().create(CreateProduct.builder().title("t")
+        Map<String, Supplier<Publisher<?>>> calls = Map.of(
+            "options", () -> client.products().create(CreateProduct.builder().title("t")
                 .options(List.of(new ProductOption("Color", List.of("Red")))).variant(priced).build()),
-            Capability.FULFILLMENT_CREATE, () -> client.fulfillments().create("o1",
+            "variants", () -> client.products().create(CreateProduct.builder().title("t").variant(priced).variant(priced).build()),
+            "variants[0].optionValues", () -> client.products().create(CreateProduct.builder().title("t")
+                .variant(CreateVariant.builder().price(Money.of("10", "TWD"))
+                    .optionValues(List.of(new OptionValue("Color", "Red"))).build()).build()),
+            "lines", () -> client.fulfillments().create("o1",
                 CreateFulfillment.builder().lines(List.of(new FulfillmentLine("l1", 1))).build()),
-            Capability.WEBHOOK_SUBSCRIBE, () -> client.webhooks().subscribe(WebhookTopic.ORDER_FULFILLED,
+            "topic", () -> client.webhooks().subscribe(WebhookTopic.ORDER_FULFILLED,
                 URI.create("https://app.example/hook")));
 
-        calls.forEach((capability, call) -> assertThat(failure(call)).as("%s", capability)
-            .isInstanceOf(UnsupportedCapabilityException.class)
-            .satisfies(failure -> assertThat(((UnsupportedCapabilityException) failure).capability()).isEqualTo(capability.name())));
+        calls.forEach((field, call) -> assertThat(failure(call)).as(field)
+            .isInstanceOf(ValidationException.class).isNotInstanceOf(UnsupportedCapabilityException.class)
+            .satisfies(failure -> assertThat(((ValidationException) failure).fieldErrors()).extracting(FieldError::field)
+                .containsExactly(field)));
+        for (WebhookTopic topic : List.of(WebhookTopic.INVENTORY_UPDATED, WebhookTopic.APP_UNINSTALLED)) {
+            assertThat(failure(() -> client.webhooks().subscribe(topic, URI.create("https://app.example/hook"))))
+                .as("%s", topic).isInstanceOf(ValidationException.class);
+        }
         assertThat(client.capabilities().supports(Capability.PRODUCT_CREATE)).isTrue();
         assertThat(server.getRequestCount()).isZero();
     }
@@ -494,20 +510,56 @@ class ShoplineAsiaAdapterTest {
         assertThat(server.getRequestCount()).as("only the lookup of the store's facts").isEqualTo(1);
     }
 
+    /**
+     * Replaces {@code aFullPageOfWebhooksFails}, which asserted a failure of kind UNSUPPORTED for a full page: since
+     * the owner's decision 13 of 2026-12-09 the webhook list pages by {@code page} and reads on.
+     */
     @Test
-    @DisplayName("A full page of webhooks fails the list: the rest cannot be read without the page parameter")
-    void aFullPageOfWebhooksFails() {
+    @DisplayName("A full page of webhooks is followed by the next page, by page number, until a page is not full")
+    void aFullPageOfWebhooksIsFollowedByTheNextPage() throws Exception {
         StringBuilder items = new StringBuilder();
         for (int i = 0; i < 50; i++) {
             items.append(i == 0 ? "" : ",").append("{\"id\": \"w").append(i)
                 .append("\", \"address\": \"https://app.example/hook\", \"status\": \"active\", \"topics\": [\"order/create\"]}");
         }
         answer("{\"items\": [" + items + "]}");
+        answer("{\"items\": [{\"id\": \"w50\", \"address\": \"https://app.example/hook\", \"status\": \"active\", "
+            + "\"topics\": [\"order/create\", \"order/update\"]}, {\"id\": \"w51\", \"status\": \"removed\", \"topics\": [\"order/create\"]}]}");
 
-        Throwable failure = failure(() -> client.webhooks().list());
+        List<WebhookSubscription> all = client.webhooks().list().collectList().block(TIMEOUT);
 
-        assertThat(failure).isInstanceOf(CommerceException.class).isNotInstanceOf(UnsupportedCapabilityException.class);
-        assertThat(((CommerceException) failure).kind()).isEqualTo(ErrorKind.UNSUPPORTED);
+        assertThat(all).hasSize(52);
+        assertThat(all).extracting(WebhookSubscription::id).startsWith("w0").endsWith("w50", "w50").doesNotContain("w51");
+        assertThat(sent().getPath()).isEqualTo("/v1/webhooks?per_page=50&page=1");
+        assertThat(sent().getPath()).isEqualTo("/v1/webhooks?per_page=50&page=2");
+        assertThat(server.getRequestCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("A cancellation refunds and mails, and a new customer gets the welcome message, only when asked for")
+    void nothingMovesMoneyOrWritesToTheCustomerUnlessAsked() throws Exception {
+        merchant("zh-hant", "TWD", "TW");
+        String order = "{\"id\": \"o1\", \"status\": \"cancelled\", \"order_delivery\": {\"status\": \"pending\"}}";
+        answer("{}");
+        answer(order);
+        answer("{}");
+        answer(order);
+        answer("{\"id\": \"c1\", \"name\": \"A\"}");
+        answer("{\"id\": \"c2\", \"name\": \"B\"}");
+
+        client.orders().cancel("o1", CancelOrder.builder().build()).block(TIMEOUT);
+        client.orders().cancel("o1", CancelOrder.builder().refund(true).notifyCustomer(true).build()).block(TIMEOUT);
+        client.customers().create(CreateCustomer.builder().email("a@example.com").fullName("A").build()).block(TIMEOUT);
+        client.customers().create(CreateCustomer.builder().email("b@example.com").fullName("B")
+            .extension(ShoplineAsiaCustomer.builder().sendWelcome(true).build()).build()).block(TIMEOUT);
+
+        sent();
+        assertThat(body(sent())).isEqualTo(json("{\"refund_order\": false, \"mail_notify\": false}"));
+        sent();
+        assertThat(body(sent())).isEqualTo(json("{\"refund_order\": true, \"mail_notify\": true}"));
+        sent();
+        assertThat(body(sent()).path("send_notification").asBoolean(true)).isFalse();
+        assertThat(body(sent()).path("send_notification").asBoolean(false)).isTrue();
     }
 
     @Test
@@ -529,18 +581,22 @@ class ShoplineAsiaAdapterTest {
 
     @Test
     @DisplayName("Store information: the language as a BCP 47 tag, the handle's host without a custom domain, "
-        + "the zone of the country")
+        + "and no time zone unless the application configured one")
     void storeInformation() {
-        answer("""
+        String merchant = """
             {"id": "61c56e7e7f33e700430d76ce", "name": "vicky's store 志龍", "handle": "vickyvickyvicky",
-             "base_country_code": "HK", "base_currency_code": "HKD", "default_language_code": "zh-hant"}""");
+             "base_country_code": "HK", "base_currency_code": "HKD", "default_language_code": "zh-hant"}""";
+        answer(merchant);
+        answer(merchant);
 
         StoreInfo info = client.storeInfo().get().block(TIMEOUT);
+        StoreInfo configured = ShoplineAsia.create(ShoplineAsiaApp.builder("sdk-test").timeZone(ZoneId.of("Asia/Tokyo")).build(),
+            runtime, "http://127.0.0.1:" + server.getPort()).adapter().client(STORE).storeInfo().get().block(TIMEOUT);
 
-        assertThat(info).isEqualTo(new StoreInfo("vicky's store 志龍", "vickyvickyvicky.shoplineapp.com", "HKD",
-            ZoneId.of("Asia/Hong_Kong"), "zh-Hant"));
-        assertThat(ShoplineAsiaStoreFacts.timeZone("US")).as("a country with several zones").isEqualTo(ZoneOffset.UTC);
-        assertThat(ShoplineAsiaStoreFacts.timeZone(null)).isEqualTo(ZoneOffset.UTC);
+        // Before the owner's decision 11 of 2026-12-09 this was Asia/Hong_Kong, guessed from the country, and UTC
+        // for a country with several zones: the platform names no zone, so the unified value is null
+        assertThat(info).isEqualTo(new StoreInfo("vicky's store 志龍", "vickyvickyvicky.shoplineapp.com", "HKD", null, "zh-Hant"));
+        assertThat(configured.timeZone()).isEqualTo(ZoneId.of("Asia/Tokyo"));
     }
 
     @Test

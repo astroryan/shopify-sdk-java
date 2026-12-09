@@ -19,10 +19,15 @@ import java.util.List;
  * @param blacklisted         read only
  * @param localeCode          read only: the language the customer uses in the storefront
  * @param refUserId           read only: the ID a third party stored on the customer
+ * @param sendWelcome         write only, on a create: true lets the platform send its welcome e-mail
+ *                            or SMS to the new customer. Not set means no message: the SDK sends
+ *                            {@code send_notification = false}, where the platform's own default is
+ *                            to send it. Null on a read
  */
 public record ShoplineAsiaCustomer(String phoneCountryCode, List<String> tags, String memo, Boolean member,
                                    Boolean mobilePhoneVerified, String membershipTierId, Long creditBalance,
-                                   Long memberPointBalance, Boolean blacklisted, String localeCode, String refUserId)
+                                   Long memberPointBalance, Boolean blacklisted, String localeCode, String refUserId,
+                                   Boolean sendWelcome)
     implements CustomerExtension {
 
     @Override
@@ -40,6 +45,7 @@ public record ShoplineAsiaCustomer(String phoneCountryCode, List<String> tags, S
         private List<String> tags;
         private String memo;
         private Boolean member;
+        private Boolean sendWelcome;
 
         private Builder() {
         }
@@ -64,8 +70,15 @@ public record ShoplineAsiaCustomer(String phoneCountryCode, List<String> tags, S
             return this;
         }
 
+        /** On a create: true sends the platform's welcome message to the new customer; without it none is sent. */
+        public Builder sendWelcome(Boolean sendWelcome) {
+            this.sendWelcome = sendWelcome;
+            return this;
+        }
+
         public ShoplineAsiaCustomer build() {
-            return new ShoplineAsiaCustomer(phoneCountryCode, tags, memo, member, null, null, null, null, null, null, null);
+            return new ShoplineAsiaCustomer(phoneCountryCode, tags, memo, member, null, null, null, null, null, null, null,
+                sendWelcome);
         }
     }
 }
