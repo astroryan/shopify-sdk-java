@@ -3,6 +3,7 @@ package io.github.astroryan.commerce.starter.shoplineasia;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,4 +50,10 @@ public class ShoplineAsiaProperties {
      * deliveries are accepted without any proof of origin.
      */
     private String unsignedWebhookMerchantId;
+
+    /**
+     * The time zone of the stores, such as Asia/Taipei, for the unified store information: the
+     * platform's API names none. Not set: the store's time zone is null.
+     */
+    private ZoneId timeZone;
 }

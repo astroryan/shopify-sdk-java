@@ -34,7 +34,7 @@ public class Cafe24AutoConfiguration {
         CommercePlatformCondition.requireConfigured(environment, Platform.CAFE24);
         return Cafe24App.builder().clientId(properties.clientId()).clientSecret(properties.clientSecret())
             .scopes(properties.scopes() == null ? new String[0] : properties.scopes().toArray(String[]::new)).redirectUri(properties.redirectUri()).webhookKey(properties.webhookKey())
-            .frontApiKey(properties.frontApiKey()).build();
+            .frontApiKey(properties.frontApiKey()).ordersSince(properties.ordersSince()).build();
     }
 
     @Bean

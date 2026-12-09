@@ -49,6 +49,7 @@ public class ShoplineAsiaAutoConfiguration {
             .redirectUri(properties.getRedirectUri())
             .applicationId(properties.getApplicationId())
             .unsignedWebhookMerchantId(properties.getUnsignedWebhookMerchantId())
+            .timeZone(properties.getTimeZone())
             .build(), runtime);
     }
 

@@ -2,6 +2,7 @@ package io.github.astroryan.commerce.starter.cafe24;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -16,10 +17,13 @@ import java.util.List;
  * @param redirectUri  {@code commerce.cafe24.redirect-uri}: the callback URL registered for the app
  * @param webhookKey   {@code commerce.cafe24.webhook-key}; without it no webhook is accepted
  * @param frontApiKey  {@code commerce.cafe24.front-api-key}; optional
+ * @param ordersSince  {@code commerce.cafe24.orders-since}: a moment before which no mall of the app has an
+ *                     order ({@code 2019-03-01T00:00:00Z}); optional. An order list without {@code createdAfter}
+ *                     stops there instead of counting back to 2003
  */
 @ConfigurationProperties(prefix = "commerce.cafe24")
 public record Cafe24Properties(Boolean enabled, String clientId, String clientSecret, List<String> scopes, String redirectUri,
-                               String webhookKey, String frontApiKey) {
+                               String webhookKey, String frontApiKey, Instant ordersSince) {
 
     /** Without the secrets, which a log must not show. */
     @Override
