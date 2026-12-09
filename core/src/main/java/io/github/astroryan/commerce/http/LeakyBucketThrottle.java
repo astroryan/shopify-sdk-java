@@ -8,8 +8,8 @@ import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
 
 /**
@@ -25,11 +25,16 @@ public class LeakyBucketThrottle implements Throttle {
 
     private volatile int capacity;
     private volatile int refillRate; // tokens per second
-    private final AtomicInteger tokens;
-    private final AtomicLong lastRefill; // on the clock of nanoTime
+    // The permits and the time they were last restored change together, in one atomic step: with two
+    // separate values, two callers could each add the permits of the same elapsed time
+    private final AtomicReference<Level> level;
     private final String name;
     private final Duration maxWait;
     private final LongSupplier nanoTime;
+
+    /** @param refilledAt on the clock of nanoTime */
+    private record Level(int tokens, long refilledAt) {
+    }
 
     /** How long {@link #acquire()} waits for a permit when no other limit is given. */
     public static final Duration DEFAULT_MAX_WAIT = Duration.ofMinutes(1);
@@ -50,15 +55,22 @@ public class LeakyBucketThrottle implements Throttle {
      *                 that never goes back, {@code System::nanoTime} in production. A test passes the clock
      *                 of its virtual-time scheduler, so that the waits ({@code Mono.delay}) and the bucket
      *                 follow the same time
+     * @throws IllegalArgumentException when the capacity or the refill rate is not positive, or the
+     *                                  maximum wait is negative
      */
     public LeakyBucketThrottle(String name, int capacity, int refillRate, Duration maxWait, LongSupplier nanoTime) {
+        if (capacity <= 0) {
+            throw new IllegalArgumentException("The capacity of rate limiter '" + name + "' must be positive: " + capacity);
+        }
+        if (refillRate <= 0) {
+            throw new IllegalArgumentException("The refill rate of rate limiter '" + name + "' must be positive: " + refillRate);
+        }
         this.name = name;
         this.capacity = capacity;
         this.refillRate = refillRate;
-        this.maxWait = maxWait;
-        this.nanoTime = nanoTime;
-        this.tokens = new AtomicInteger(capacity);
-        this.lastRefill = new AtomicLong(nanoTime.getAsLong());
+        this.maxWait = requireWait(maxWait);
+        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
+        this.level = new AtomicReference<>(new Level(capacity, nanoTime.getAsLong()));
     }
 
     /** One permit per call. */
@@ -91,14 +103,17 @@ public class LeakyBucketThrottle implements Throttle {
     /**
      * Attempts to acquire multiple tokens for request execution.
      *
-     * @param requestedTokens number of tokens to acquire
+     * @param requestedTokens number of tokens to acquire, at least one
      * @param maxWait the longest time to wait, counted from the subscription
      * @return Mono that completes when tokens are acquired. It fails with
      *         {@code RateLimitedException} at once when the request is larger than the
      *         bucket capacity (also when the capacity is lowered while the request waits), and
      *         as soon as the tokens cannot be available before the deadline.
+     * @throws IllegalArgumentException at the call, for a request of less than one token or a negative wait
      */
     public Mono<Void> acquire(int requestedTokens, Duration maxWait) {
+        requirePositive(requestedTokens);
+        requireWait(maxWait);
         return Mono.defer(() -> acquireBefore(requestedTokens, nanoTime.getAsLong() + maxWait.toNanos(), maxWait));
     }
 
@@ -112,30 +127,28 @@ public class LeakyBucketThrottle implements Throttle {
                     name, requestedTokens, currentCapacity)));
             }
 
-            refillTokens();
-
-            int currentTokens = tokens.get();
-            if (currentTokens >= requestedTokens) {
-                if (tokens.compareAndSet(currentTokens, currentTokens - requestedTokens)) {
+            Level current = refill();
+            if (current.tokens() >= requestedTokens) {
+                if (level.compareAndSet(current, new Level(current.tokens() - requestedTokens, current.refilledAt()))) {
                     log.debug("Rate limiter '{}' acquired {} tokens, {} remaining",
-                        name, requestedTokens, tokens.get());
+                        name, requestedTokens, current.tokens() - requestedTokens);
                     return Mono.empty();
                 }
-                // Retry if CAS failed
+                // Another caller changed the bucket in between
                 return acquireBefore(requestedTokens, deadlineNanos, maxWait);
             }
 
-            // Not enough tokens, calculate wait time
-            long waitTimeMs = Math.max(1, calculateWaitTime(requestedTokens));
+            // Not enough tokens: the time until the missing ones are restored
+            long waitTimeMs = Math.max(1, ((requestedTokens - current.tokens()) * 1000L) / refillRate);
             long remainingMs = (deadlineNanos - nanoTime.getAsLong()) / 1_000_000;
             if (waitTimeMs > remainingMs) {
                 return Mono.error(rateLimited(String.format(
                     "Rate limiter '%s' could not grant %d tokens within %d ms: %d available, %d/s restored",
-                    name, requestedTokens, maxWait.toMillis(), currentTokens, refillRate)));
+                    name, requestedTokens, maxWait.toMillis(), current.tokens(), refillRate)));
             }
 
             log.debug("Rate limiter '{}' delaying request by {}ms, current tokens: {}, requested: {}",
-                name, waitTimeMs, currentTokens, requestedTokens);
+                name, waitTimeMs, current.tokens(), requestedTokens);
 
             return Mono.delay(Duration.ofMillis(waitTimeMs))
                 .then(acquireBefore(requestedTokens, deadlineNanos, maxWait));
@@ -144,6 +157,19 @@ public class LeakyBucketThrottle implements Throttle {
 
     private static CommerceException rateLimited(String message) {
         return CommerceException.builder(ErrorKind.RATE_LIMITED, message).build();
+    }
+
+    private static void requirePositive(int requestedTokens) {
+        if (requestedTokens <= 0) {
+            throw new IllegalArgumentException("At least one token must be requested: " + requestedTokens);
+        }
+    }
+
+    private static Duration requireWait(Duration maxWait) {
+        if (Objects.requireNonNull(maxWait, "maxWait").isNegative()) {
+            throw new IllegalArgumentException("The maximum wait must not be negative: " + maxWait);
+        }
+        return maxWait;
     }
 
     /**
@@ -158,26 +184,28 @@ public class LeakyBucketThrottle implements Throttle {
     /**
      * Attempts to acquire multiple tokens without waiting.
      *
-     * @param requestedTokens number of tokens to acquire
+     * @param requestedTokens number of tokens to acquire, at least one
      * @return true if tokens were acquired, false otherwise
+     * @throws IllegalArgumentException for a request of less than one token
      */
     public boolean tryAcquire(int requestedTokens) {
-        refillTokens();
-
-        int currentTokens = tokens.get();
-        if (currentTokens >= requestedTokens) {
-            return tokens.compareAndSet(currentTokens, currentTokens - requestedTokens);
+        requirePositive(requestedTokens);
+        while (true) {
+            Level current = refill();
+            if (current.tokens() < requestedTokens) {
+                return false;
+            }
+            if (level.compareAndSet(current, new Level(current.tokens() - requestedTokens, current.refilledAt()))) {
+                return true;
+            }
         }
-
-        return false;
     }
 
     /**
      * Gets the current number of available tokens.
      */
     public int getAvailableTokens() {
-        refillTokens();
-        return tokens.get();
+        return refill().tokens();
     }
 
     /**
@@ -205,8 +233,7 @@ public class LeakyBucketThrottle implements Throttle {
      * Resets the throttle to full capacity.
      */
     public void reset() {
-        tokens.set(capacity);
-        lastRefill.set(nanoTime.getAsLong());
+        level.set(new Level(capacity, nanoTime.getAsLong()));
         log.debug("Rate limiter '{}' reset to full capacity", name);
     }
 
@@ -217,7 +244,7 @@ public class LeakyBucketThrottle implements Throttle {
         if (remainingRequests >= 0 && maxRequests > 0) {
             // Update tokens based on actual API response
             int newTokens = Math.min(remainingRequests, capacity);
-            tokens.set(newTokens);
+            level.updateAndGet(current -> new Level(newTokens, current.refilledAt()));
 
             log.debug("Rate limiter '{}' updated from headers: {} remaining of {} max, set to {} tokens",
                 name, remainingRequests, maxRequests, newTokens);
@@ -227,14 +254,14 @@ public class LeakyBucketThrottle implements Throttle {
     /**
      * Updates the bucket from a throttle status that names the bucket size and the restore rate,
      * as Shopify's GraphQL responses do ({@code extensions.cost.throttleStatus}). Both depend on
-     * the shop's plan, so they are taken from the platform.
+     * the shop's plan, so they are taken from the platform. A status with a size or a rate that is
+     * not positive is ignored.
      */
     public void updateFromThrottleStatus(int currentlyAvailable, int maximumAvailable, int restoreRate) {
         if (currentlyAvailable >= 0 && maximumAvailable > 0 && restoreRate > 0) {
             capacity = maximumAvailable;
             refillRate = restoreRate;
-            tokens.set(Math.min(currentlyAvailable, maximumAvailable));
-            lastRefill.set(nanoTime.getAsLong());
+            level.set(new Level(Math.min(currentlyAvailable, maximumAvailable), nanoTime.getAsLong()));
 
             log.debug("Rate limiter '{}' updated from throttle status: {} of {} available, restoring {}/s",
                 name, currentlyAvailable, maximumAvailable, restoreRate);
@@ -242,56 +269,37 @@ public class LeakyBucketThrottle implements Throttle {
     }
 
     /**
-     * Refills tokens based on elapsed time.
+     * Restores the permits of the time that has passed since the last restore, and returns the
+     * bucket as it is then. The permits and the time are replaced together or not at all.
      */
-    private void refillTokens() {
-        long now = nanoTime.getAsLong();
-        long lastRefillTime = lastRefill.get();
-        long elapsedMs = (now - lastRefillTime) / 1_000_000;
-
-        if (elapsedMs > 0) {
-            // Calculate tokens to add based on elapsed time
+    private Level refill() {
+        while (true) {
+            Level current = level.get();
+            long now = nanoTime.getAsLong();
+            long elapsedMs = (now - current.refilledAt()) / 1_000_000;
             long tokensToAdd = (elapsedMs * refillRate) / 1000;
-
-            if (tokensToAdd > 0) {
-                int currentTokens = tokens.get();
-                int newTokens = Math.min(capacity, currentTokens + (int) tokensToAdd);
-
-                if (tokens.compareAndSet(currentTokens, newTokens)) {
-                    lastRefill.set(now);
-
-                    if (newTokens != currentTokens) {
-                        log.trace("Rate limiter '{}' refilled {} tokens ({}->{})",
-                            name, tokensToAdd, currentTokens, newTokens);
-                    }
+            if (tokensToAdd <= 0) {
+                return current;
+            }
+            Level refilled = new Level((int) Math.min(capacity, current.tokens() + tokensToAdd), now);
+            if (level.compareAndSet(current, refilled)) {
+                if (refilled.tokens() != current.tokens()) {
+                    log.trace("Rate limiter '{}' refilled {} tokens ({}->{})",
+                        name, tokensToAdd, current.tokens(), refilled.tokens());
                 }
+                return refilled;
             }
         }
-    }
-
-    /**
-     * Calculates how long to wait for the requested tokens to become available.
-     */
-    private long calculateWaitTime(int requestedTokens) {
-        int currentTokens = tokens.get();
-        int tokensNeeded = requestedTokens - currentTokens;
-
-        if (tokensNeeded <= 0) {
-            return 0;
-        }
-
-        // Time to wait for tokens to be refilled
-        return (tokensNeeded * 1000L) / refillRate;
     }
 
     /**
      * Gets a summary of the current state.
      */
     public State getState() {
-        refillTokens();
+        Level current = refill();
         // The bucket counts on a clock without a date: the time of day is this moment less the time since the refill
-        return new State(name, tokens.get(), capacity, refillRate,
-            Instant.now().minusNanos(nanoTime.getAsLong() - lastRefill.get()));
+        return new State(name, current.tokens(), capacity, refillRate,
+            Instant.now().minusNanos(nanoTime.getAsLong() - current.refilledAt()));
     }
 
     /** A snapshot of a bucket. */

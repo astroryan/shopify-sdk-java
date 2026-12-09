@@ -7,9 +7,16 @@ import reactor.test.StepVerifier;
 import reactor.test.scheduler.VirtualTimeScheduler;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -103,6 +110,67 @@ class LeakyBucketThrottleTest {
             .isInstanceOf(RateLimitedException.class)
             .hasMessageContaining("can never grant 50 tokens")
             .hasMessageContaining("capacity is 40");
+    }
+
+    @Test
+    @DisplayName("Should restore the permits of an elapsed second once, however many threads look at the bucket")
+    void restoresElapsedTimeOnceUnderConcurrency() throws Exception {
+        // 10 permits per second on a clock the test moves; the bucket starts empty and is large
+        // enough never to be full, so every permit restored twice shows in the count
+        int rounds = 3000;
+        int threads = 8;
+        AtomicLong clock = new AtomicLong();
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10 * rounds * 4, 10,
+            LeakyBucketThrottle.DEFAULT_MAX_WAIT, clock::get);
+        assertThat(limiter.tryAcquire(10 * rounds * 4)).isTrue();
+
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < rounds; round++) {
+                clock.addAndGet(Duration.ofSeconds(1).toNanos());
+                CyclicBarrier start = new CyclicBarrier(threads);
+                List<Future<?>> lookers = new ArrayList<>();
+                for (int thread = 0; thread < threads; thread++) {
+                    lookers.add(pool.submit(() -> {
+                        start.await();
+                        return limiter.getAvailableTokens();
+                    }));
+                }
+                for (Future<?> looker : lookers) {
+                    looker.get(10, TimeUnit.SECONDS);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(limiter.getAvailableTokens()).isEqualTo(10 * rounds);
+    }
+
+    @Test
+    @DisplayName("Should refuse a bucket or a request that makes no sense, at the call")
+    void rejectsInvalidArguments() {
+        assertThatThrownBy(() -> new LeakyBucketThrottle("test", 0, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LeakyBucketThrottle("test", 10, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LeakyBucketThrottle("test", 10, -1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LeakyBucketThrottle("test", 10, 1, Duration.ofSeconds(-1)))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10, 1);
+        assertThatThrownBy(() -> limiter.acquire(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> limiter.acquire(-1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> limiter.acquire(1, Duration.ofSeconds(-1))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> limiter.tryAcquire(0)).isInstanceOf(IllegalArgumentException.class);
+        // A negative request would have added permits
+        assertThatThrownBy(() -> limiter.tryAcquire(-5)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(limiter.getAvailableTokens()).isEqualTo(10);
+
+        // A status the platform could not have meant changes nothing
+        limiter.updateFromThrottleStatus(5, 20, 0);
+        limiter.updateFromThrottleStatus(5, 0, 2);
+        limiter.updateFromThrottleStatus(-1, 20, 2);
+        assertThat(limiter.getCapacity()).isEqualTo(10);
+        assertThat(limiter.getRefillRate()).isEqualTo(1);
     }
 
     @Test
