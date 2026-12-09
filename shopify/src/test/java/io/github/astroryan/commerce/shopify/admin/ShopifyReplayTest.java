@@ -219,6 +219,67 @@ class ShopifyReplayTest {
     }
 
     @Test
+    void aRawMutationBehindACommentThatEndsWithACarriageReturnIsSentOnceAfterA502() throws InterruptedException {
+        // Re-review of 2026-12-10: the comment hid the mutation, and the create was sent twice
+        for (String eol : new String[] {"\r", "\r\n", "\n"}) {
+            mock.enqueue(502, "");
+            mock.enqueueJson(CREATED);
+
+            CommerceException failure = catchThrowableOfType(CommerceException.class, () -> admin.raw(
+                "# a comment" + eol + "mutation { productCreate(product: {title: \"Board\"}) { product { id } } }", Map.of()).block());
+
+            assertThat(failure.httpStatus()).isEqualTo(502);
+            assertThat(mock.takeRequest()).isNotNull();
+            assertThat(mock.server.takeRequest(1500, java.util.concurrent.TimeUnit.MILLISECONDS)).as("a second productCreate").isNull();
+            // Use up the answer that was not asked for
+            admin.raw("{ shop { name } }", Map.of()).block();
+            assertThat(mock.takeRequest()).isNotNull();
+        }
+        assertThat(mock.server.getRequestCount()).isEqualTo(6);
+    }
+
+    @Test
+    void aRawMutationIsSentAgainOnlyForARootFieldTheSchemaNamesForItsKey() {
+        // The directive on a mutation whose description does not document it, and the argument on one that has none
+        String[] documents = {
+            "mutation { productCreate(product: {title: \"Board\"}) @idempotent(key: \"key-1\") { product { id } } }",
+            "mutation { productCreate(product: {title: \"Board\"}, idempotencyKey: \"key-1\") { product { id } } }",
+            "mutation { inventoryAdjustQuantities(input: {reason: \"correction\", name: \"available\", changes: []}, idempotencyKey: \"key-1\") "
+                + "{ userErrors { message } } }"};
+        for (String document : documents) {
+            mock.enqueue(502, "");
+            CommerceException failure = catchThrowableOfType(CommerceException.class, () -> admin.raw(document, Map.of()).block());
+            assertThat(failure).as(document).isNotNull();
+            assertThat(failure.httpStatus()).isEqualTo(502);
+        }
+        assertThat(mock.server.getRequestCount()).isEqualTo(documents.length);
+
+        // The control for the argument form: appUsageRecordCreate has the argument
+        mock.enqueue(502, "");
+        mock.enqueueFixture("admin-graphql/billing/app-usage-record-create.json");
+        admin.raw("mutation($k: String) { appUsageRecordCreate(subscriptionLineItemId: \"gid://shopify/AppSubscriptionLineItem/1\", "
+            + "price: {amount: \"1.00\", currencyCode: USD}, description: \"d\", idempotencyKey: $k) { appUsageRecord { id } } }",
+            Map.of("k", "usage-key-1")).block();
+        assertThat(mock.server.getRequestCount()).isEqualTo(documents.length + 2);
+    }
+
+    @Test
+    void theMutationsThatTakeAKeyAreThoseTheStoredSchemaDocuments() {
+        // Derived by the generator from shopify/spec/admin-2026-10.json: the description names "@idempotent"
+        assertThat(AdminMutations.IDEMPOTENCY_DIRECTIVE).isEqualTo("idempotent");
+        assertThat(AdminMutations.IDEMPOTENCY_DIRECTIVE_FIELDS).containsExactlyInAnyOrder(
+            "inventoryActivate", "inventoryAdjustQuantities", "inventoryMoveQuantities", "inventorySetOnHandQuantities",
+            "inventorySetQuantities", "inventoryShipmentAddItems", "inventoryShipmentCreate", "inventoryShipmentCreateInTransit",
+            "inventoryShipmentReceive", "inventoryTransferCreate", "inventoryTransferCreateAsReadyToShip", "inventoryTransferDuplicate",
+            "inventoryTransferSetItems", "locationActivate", "locationDeactivate", "refundCreate");
+        assertThat(AdminMutations.IDEMPOTENCY_KEY_ARGUMENT_FIELDS).containsExactlyInAnyOrder("appUsageRecordCreate", "orderCreateMandatePayment");
+        // The Storefront schema has no such directive, and one mutation with the argument
+        assertThat(StorefrontMutations.IDEMPOTENCY_DIRECTIVE).isNull();
+        assertThat(StorefrontMutations.IDEMPOTENCY_DIRECTIVE_FIELDS).isEmpty();
+        assertThat(StorefrontMutations.IDEMPOTENCY_KEY_ARGUMENT_FIELDS).containsExactly("shopPayPaymentRequestSessionSubmit");
+    }
+
+    @Test
     void aStorefrontMutationIsSentOnceAfterA502() {
         mock.enqueue(502, "");
 

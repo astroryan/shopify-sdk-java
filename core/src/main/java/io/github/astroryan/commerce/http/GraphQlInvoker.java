@@ -29,14 +29,28 @@ public final class GraphQlInvoker {
     private final ApiCallExecutor executor;
     private final ObjectMapper mapper;
     private final Function<StoreRef, URI> endpoint;
+    private final GraphQlIdempotency idempotency;
 
     /**
+     * An invoker for a platform without idempotency keys: no raw mutation is sent again.
+     *
      * @param endpoint the GraphQL URL of a store
      */
     public GraphQlInvoker(ApiCallExecutor executor, ObjectMapper mapper, Function<StoreRef, URI> endpoint) {
+        this(executor, mapper, endpoint, GraphQlIdempotency.NONE);
+    }
+
+    /**
+     * @param endpoint    the GraphQL URL of a store
+     * @param idempotency the mutations of the endpoint's schema that take an idempotency key, by which a raw
+     *                    document ({@link GraphQlCall#raw}) is judged
+     */
+    public GraphQlInvoker(ApiCallExecutor executor, ObjectMapper mapper, Function<StoreRef, URI> endpoint,
+                          GraphQlIdempotency idempotency) {
         this.executor = Objects.requireNonNull(executor, "executor");
         this.mapper = Objects.requireNonNull(mapper, "mapper");
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
+        this.idempotency = Objects.requireNonNull(idempotency, "idempotency");
     }
 
     public Mono<GraphQlResult> invoke(GraphQlCall call) {
@@ -50,6 +64,8 @@ public final class GraphQlInvoker {
             if (call.operationName() != null) {
                 payload.put("operationName", call.operationName());
             }
+            // The variables are read once, here. Everything after this line works on these bytes, so a
+            // caller that changes its map meanwhile changes neither the request nor what is decided about it
             byte[] body;
             try {
                 body = mapper.writeValueAsBytes(payload);
@@ -63,12 +79,25 @@ public final class GraphQlInvoker {
             headers.put("Accept", List.of("application/json"));
             HttpCall request = new HttpCall("POST", endpoint.apply(call.store()), headers, body);
 
-            ReplaySafety safety = call.replaySafety() != null ? call.replaySafety()
-                : GraphQlOperationInspector.replaySafety(call.document(), call.variables());
+            ReplaySafety safety = call.replaySafety() != null ? call.replaySafety() : safetyOfSent(body);
 
             return executor.execute(call.store(), call.operation(), request, safety)
                 .map(result -> read(call, result));
         });
+    }
+
+    // Judges a raw document by the body that is sent, not by the objects it was written from
+    private ReplaySafety safetyOfSent(byte[] body) {
+        try {
+            JsonNode sent = mapper.readTree(body);
+            JsonNode document = sent.get("query");
+            if (document == null || !document.isTextual()) {
+                return ReplaySafety.UNSAFE;
+            }
+            return GraphQlOperationInspector.replaySafetyOfSent(document.textValue(), sent.get("variables"), idempotency);
+        } catch (IOException | RuntimeException e) {
+            return ReplaySafety.UNSAFE;
+        }
     }
 
     private GraphQlResult read(GraphQlCall call, HttpResult result) {

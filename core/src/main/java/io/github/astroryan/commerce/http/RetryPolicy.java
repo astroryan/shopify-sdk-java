@@ -30,6 +30,13 @@ import java.util.Optional;
  * platform asks for a longer one, the call is not sent again and the caller gets the
  * {@link RateLimitedException} with that wait. The resend after an HTTP 401 and a token refresh is
  * not part of this policy; {@link ApiCallExecutor} does it once.
+ *
+ * <b>What a caller does with a write that failed with kind {@code TRANSPORT} or {@code SERVER}.</b>
+ * Neither says that the write did not arrive: a connection can close after the platform processed
+ * the request and before its answer was read, and the policy cannot tell that case from a
+ * connection that was closed before anything was sent. So the policy sends no write again, and the
+ * caller must not do so blindly either: look the resource up by its ID or by a reference of the
+ * caller's own first, and send the write again only when the platform does not have it.
  */
 public interface RetryPolicy {
 

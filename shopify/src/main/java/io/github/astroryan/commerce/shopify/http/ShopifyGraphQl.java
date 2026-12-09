@@ -56,7 +56,14 @@ public final class ShopifyGraphQl {
             });
     }
 
-    /** A document of the caller's own. Whether it may be sent again is read from the document. */
+    /**
+     * A document of the caller's own. Whether it may be sent again is read from the document and the
+     * variables as they are sent: a query may; a mutation only when each of its root fields carries an
+     * idempotency key in the form the stored schema documents for that field ({@code @idempotent(key: ..)}
+     * for the mutations whose description names the directive, the argument {@code idempotencyKey} for
+     * those that have it). A key inside an input object ({@code subscriptionBillingAttemptCreate}) is not
+     * read from a raw document: send that mutation as a generated operation to have it sent again.
+     */
     public Mono<JsonNode> raw(String document, Map<String, Object> variables) {
         return invoker.invoke(GraphQlCall.raw(store, document, variables))
             .flatMap(result -> Mono.justOrEmpty(result.data()));

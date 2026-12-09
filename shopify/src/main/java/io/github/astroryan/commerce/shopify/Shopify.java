@@ -4,11 +4,14 @@ import io.github.astroryan.commerce.CommerceRuntime;
 import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.auth.AccessTokenProvider;
 import io.github.astroryan.commerce.http.ApiCallExecutor;
+import io.github.astroryan.commerce.http.GraphQlIdempotency;
 import io.github.astroryan.commerce.http.GraphQlInvoker;
 import io.github.astroryan.commerce.http.RequestAuthorizer;
 import io.github.astroryan.commerce.http.RestInvoker;
 import io.github.astroryan.commerce.shopify.admin.ShopifyAdminClient;
+import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminMutations;
 import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminQueries;
+import io.github.astroryan.commerce.shopify.storefront.v2026_10.StorefrontMutations;
 import io.github.astroryan.commerce.shopify.auth.ShopifyAuth;
 import io.github.astroryan.commerce.shopify.http.ShopifyCostThrottle;
 import io.github.astroryan.commerce.shopify.http.ShopifyErrorDecoder;
@@ -84,7 +87,10 @@ public final class Shopify {
             .tokens(tokens)
             .listeners(runtime.listeners())
             .build();
-        this.adminInvoker = new GraphQlInvoker(adminExecutor, runtime.mapper(), urls::adminGraphQl);
+        // A raw mutation may be sent again only for the root fields the stored schema names for a key
+        this.adminInvoker = new GraphQlInvoker(adminExecutor, runtime.mapper(), urls::adminGraphQl,
+            new GraphQlIdempotency(AdminMutations.IDEMPOTENCY_DIRECTIVE, AdminMutations.IDEMPOTENCY_DIRECTIVE_FIELDS,
+                AdminMutations.IDEMPOTENCY_KEY_ARGUMENT, AdminMutations.IDEMPOTENCY_KEY_ARGUMENT_FIELDS));
     }
 
     public static Shopify create(ShopifyApp app, CommerceRuntime runtime) {
@@ -122,7 +128,10 @@ public final class Shopify {
                 .errorDecoder(errorDecoder)
                 .listeners(runtime.listeners())
                 .build(),
-            runtime.mapper(), urls::storefrontGraphQl), runtime.mapper(), store), null);
+            runtime.mapper(), urls::storefrontGraphQl,
+            new GraphQlIdempotency(StorefrontMutations.IDEMPOTENCY_DIRECTIVE, StorefrontMutations.IDEMPOTENCY_DIRECTIVE_FIELDS,
+                StorefrontMutations.IDEMPOTENCY_KEY_ARGUMENT, StorefrontMutations.IDEMPOTENCY_KEY_ARGUMENT_FIELDS)),
+            runtime.mapper(), store), null);
     }
 
     /** The REST Admin API of the store, untyped. */

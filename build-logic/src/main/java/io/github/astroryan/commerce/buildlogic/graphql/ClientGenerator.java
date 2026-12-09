@@ -505,6 +505,9 @@ final class ClientGenerator {
         out.line("");
         out.line("    private " + className + "() {");
         out.line("    }");
+        if (mutation) {
+            idempotencyFields(out, root);
+        }
         for (Member field : root.fields()) {
             operation(out, field, mutation);
         }
@@ -575,9 +578,7 @@ final class ClientGenerator {
         }
         Set<String> reserved = new HashSet<>(OPERATION_RESERVED);
         String directive = options.idempotencyDirective();
-        if (mutation && directive != null && schema.directives.containsKey(directive)
-                && schema.directives.get(directive).locations().contains("FIELD")
-                && field.description() != null && field.description().contains("@" + directive)) {
+        if (mutation && supportsIdempotencyDirective(field)) {
             reserved.add(directive);
             out.line("");
             out.line("        /** Sends {@code @" + directive + "(key: ...)}: with a key the mutation may be sent again when its outcome is unknown. */");
@@ -603,6 +604,45 @@ final class ClientGenerator {
             out.line("        }");
         }
         out.line("    }");
+    }
+
+    /** Whether the schema documents the idempotency directive for this mutation: its description names it. */
+    private boolean supportsIdempotencyDirective(Member field) {
+        String directive = options.idempotencyDirective();
+        return directive != null && schema.directives.containsKey(directive)
+                && schema.directives.get(directive).locations().contains("FIELD")
+                && field.description() != null && field.description().contains("@" + directive);
+    }
+
+    /**
+     * The names of the mutations that take an idempotency key, for the module's judgement of a raw document:
+     * those that document the directive, and those with a scalar argument of the key's name.
+     */
+    private void idempotencyFields(Out out, Type root) {
+        String keyName = options.idempotencyKeyArgument();
+        List<String> byDirective = root.fields().stream().filter(this::supportsIdempotencyDirective).map(Member::name).toList();
+        List<String> byArgument = root.fields().stream()
+                .filter(field -> keyName != null && field.arg(keyName) != null && !field.arg(keyName).type().list()
+                        && schema.type(field.arg(keyName).type()).kind().equals("SCALAR"))
+                .map(Member::name).toList();
+        String directive = options.idempotencyDirective() != null && schema.directives.containsKey(options.idempotencyDirective())
+                ? options.idempotencyDirective() : null;
+        out.line("");
+        out.line("    /** The field directive that carries an idempotency key in its argument {@code key}; null when the schema has none. */");
+        out.line("    public static final String IDEMPOTENCY_DIRECTIVE = " + (directive == null ? "null" : "\"" + directive + "\"") + ";");
+        out.line("");
+        out.line("    /** The name of the argument that carries an idempotency key; null when the client has none. */");
+        out.line("    public static final String IDEMPOTENCY_KEY_ARGUMENT = " + (keyName == null ? "null" : "\"" + keyName + "\"") + ";");
+        out.line("");
+        out.line("    /** The mutations whose description in the schema documents the idempotency directive. */");
+        out.line("    public static final java.util.Set<String> IDEMPOTENCY_DIRECTIVE_FIELDS = " + setOf(byDirective) + ";");
+        out.line("");
+        out.line("    /** The mutations of the schema that have the idempotency key as an argument of their own. */");
+        out.line("    public static final java.util.Set<String> IDEMPOTENCY_KEY_ARGUMENT_FIELDS = " + setOf(byArgument) + ";");
+    }
+
+    private static String setOf(List<String> names) {
+        return "java.util.Set.of(" + names.stream().map(name -> "\"" + name + "\"").collect(Collectors.joining(", ")) + ")";
     }
 
     /** The expression that reads the idempotency key from an argument, or null when the argument holds none. */

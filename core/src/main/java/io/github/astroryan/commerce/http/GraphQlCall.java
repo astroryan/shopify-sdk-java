@@ -12,7 +12,8 @@ import java.util.Objects;
  * @param variables     null for none
  * @param operationName null unless the document holds several operations
  * @param replaySafety  generated operations set it from the schema; null for a raw document, which
- *                      {@link GraphQlOperationInspector} then reads
+ *                      {@link GraphQlOperationInspector} then reads, together with the variables as
+ *                      the {@link GraphQlInvoker} wrote them into the request body
  */
 public record GraphQlCall(StoreRef store, String operation, String document, Map<String, Object> variables,
                           String operationName, ReplaySafety replaySafety) {

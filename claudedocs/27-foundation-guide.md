@@ -406,11 +406,19 @@ final class Cafe24Adapter implements CommerceAdapter {
    only when the call is `SAFE`, since Task `X3`, because Reactor Netty's own retry is switched off and the
    policy is the only place that sends a request twice. A timeout, a refused connection, a 3xx (no redirect is
    followed; the call fails with kind `TRANSPORT`), anything else: never. Do not add a retry anywhere else.
+   **`TRANSPORT` after a write is no proof that the write did not arrive** (re-review of 2026-12-10): a
+   connection can close after the platform processed the request and before the answer was read. The SDK sends
+   no write again, and a caller looks the resource up by its ID or by its own reference (handle, order name,
+   client reference) before sending it again. The Javadoc of `ErrorKind.TRANSPORT` and `RetryPolicy` says so.
 2. **Replay safety** is decided in one place per call kind. Generated REST: by the normaliser (`GET`/`HEAD`
    `SAFE`, else `UNSAFE`); mark a `POST` that only reads with `"x-commerce-replay-safety": "SAFE"` in the rules
    or overrides. Hand-written REST: the `RestCall` default is the same. GraphQL: set it on the `GraphQlCall`;
    only Shopify has idempotency keys, so SHOPLINE global's raw client uses `isMutation(..)` → `UNSAFE`, never
    `GraphQlOperationInspector.replaySafety(..)`. No write of SHOPLINE or Cafe24 is ever replayed after a 5xx.
+   Since the re-review of 2026-12-10 a raw document (`GraphQlCall.raw`) is judged by the body the invoker wrote,
+   with the grammar of the GraphQL specification, and a mutation is safe only for the root fields a
+   `GraphQlIdempotency` names: `new GraphQlInvoker(executor, mapper, endpoint)` names none, Shopify passes the
+   lists its generated `AdminMutations` and `StorefrontMutations` hold from the schema.
 3. **Generated code is never edited** and holds no HTTP logic, credentials or store. Repairs go into
    `NormaliserRules` or the overrides. Specs are committed under `<module>/spec/` with `PROVENANCE.md` and the
    rebuild script; a build never uses the network.

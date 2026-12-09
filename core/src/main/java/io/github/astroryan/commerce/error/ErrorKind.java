@@ -17,6 +17,14 @@ public enum ErrorKind {
     RATE_LIMITED,
     STORE_UNAVAILABLE,
     SERVER,
+    /**
+     * No response arrived: the connection could not be made, was dropped or timed out, or the answer
+     * was a redirect, which is not followed. <b>After a write this is no proof that the write did not
+     * arrive.</b> The request may have reached the platform and been processed before the connection
+     * failed, and the SDK does not send a write again by itself. Before sending it again, look the
+     * resource up by its ID or by a reference of your own (a handle, an order name, a client reference),
+     * as the Javadoc of the writing operation says, and send it again only when it is not there.
+     */
     TRANSPORT,
     /**
      * An operation that is several writes on the platform did the first and not the rest, or cannot

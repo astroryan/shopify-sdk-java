@@ -183,6 +183,16 @@ class GeneratedClientTest {
     }
 
     @Test
+    void theMutationsThatTakeAnIdempotencyKeyAreListedFromTheSchema() {
+        assertEquals("idempotent", FixtureMutations.IDEMPOTENCY_DIRECTIVE);
+        assertEquals("idempotencyKey", FixtureMutations.IDEMPOTENCY_KEY_ARGUMENT);
+        // the one mutation whose description names the directive
+        assertEquals(java.util.Set.of("stockAdjust"), FixtureMutations.IDEMPOTENCY_DIRECTIVE_FIELDS);
+        // the one with the key as its own argument; a key inside an input (charge) is not an argument
+        assertEquals(java.util.Set.of("usageRecord"), FixtureMutations.IDEMPOTENCY_KEY_ARGUMENT_FIELDS);
+    }
+
+    @Test
     void aConnectionOperationAsksForOnePageAtATime() {
         FixtureQueries.ProductsQuery products = FixtureQueries.products().query("x").select(p -> p.id());
 
