@@ -8,23 +8,16 @@ import org.gradle.api.tasks.TaskProvider;
 
 /**
  * The convention plugin {@code commerce.graphql-client}: for every entry of {@code graphQlClients.clients}
- * it registers {@code generateGraphQl<Name>}, and once per module {@code generateGraphQlRuntime}. The
- * generated sources are added to the main source set. Nothing in it belongs to one platform: the schema
- * file, the packages and the platform's conventions are inputs.
+ * it registers {@code generateGraphQl<Name>}. The generated sources are added to the main source set and
+ * are built on the four classes of the core's package {@code io.github.astroryan.commerce.graphql}.
+ * Nothing in it belongs to one platform: the schema file, the package and the platform's conventions are
+ * inputs.
  */
 public class GraphQlClientPlugin implements Plugin<Project> {
 
     @Override
     public void apply(Project project) {
         GraphQlClientsExtension extension = project.getExtensions().create("graphQlClients", GraphQlClientsExtension.class);
-
-        TaskProvider<GenerateGraphQlRuntimeTask> runtime = project.getTasks().register("generateGraphQlRuntime", GenerateGraphQlRuntimeTask.class, task -> {
-            task.setGroup("graphql");
-            task.setDescription("Writes the classes shared by the generated GraphQL clients.");
-            task.getRuntimePackage().set(extension.getRuntimePackage());
-            task.getOutputDirectory().set(project.getLayout().getBuildDirectory().dir("generated/graphql-runtime"));
-        });
-        addToMain(project, runtime);
 
         extension.getClients().all(client -> {
             String suffix = Character.toUpperCase(client.getName().charAt(0)) + client.getName().substring(1);
@@ -33,7 +26,6 @@ public class GraphQlClientPlugin implements Plugin<Project> {
                 task.setDescription("Generates the " + client.getName() + " client from its stored schema.");
                 task.getSchema().set(client.getSchema());
                 task.getPackageName().set(client.getPackageName());
-                task.getRuntimePackage().set(extension.getRuntimePackage());
                 task.getClientName().set(client.getClientName());
                 task.getScalars().set(client.getScalars());
                 task.getIdempotencyDirective().set(client.getIdempotencyDirective());

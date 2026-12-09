@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.github.astroryan.commerce.graphql.Connection;
+import io.github.astroryan.commerce.graphql.Operation;
 import io.github.astroryan.commerce.json.CommerceJson;
 import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminMutations;
 import io.github.astroryan.commerce.shopify.admin.v2026_10.AdminQueries;

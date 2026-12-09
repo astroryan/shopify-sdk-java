@@ -12,7 +12,8 @@ repositories {
 }
 
 dependencies {
-    // What a platform module gets from core
+    // What a platform module gets from core, besides the package io.github.astroryan.commerce.graphql: the
+    // test copies those four sources of the core into src/main/java, so this build needs no core
     api 'com.fasterxml.jackson.core:jackson-databind:2.21.4'
 
     testImplementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.4'
@@ -30,7 +31,6 @@ tasks.named('test') {
 }
 
 graphQlClients {
-    runtimePackage = 'fixture.graphql'
     clients {
         fixture {
             schema = file('spec/schema.json')

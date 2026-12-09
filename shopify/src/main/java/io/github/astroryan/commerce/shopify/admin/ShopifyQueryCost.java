@@ -1,7 +1,7 @@
 package io.github.astroryan.commerce.shopify.admin;
 
-import io.github.astroryan.commerce.shopify.graphql.Operation;
-import io.github.astroryan.commerce.shopify.graphql.Selection;
+import io.github.astroryan.commerce.graphql.Operation;
+import io.github.astroryan.commerce.graphql.Selection;
 
 import java.util.List;
 

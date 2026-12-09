@@ -15,7 +15,6 @@ def shopifyScalars = [
 ]
 
 graphQlClients {
-    runtimePackage = 'io.github.astroryan.commerce.shopify.graphql'
     clients {
         admin {
             schema = file('spec/admin-2026-10.json')

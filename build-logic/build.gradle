@@ -38,6 +38,12 @@ gradlePlugin {
     }
 }
 
+// The four classes generated GraphQL clients are built on are sources of the core. The plugin's test
+// project compiles them without the core, so they are an input of the test.
+def graphQlRuntimeSources = file('../core/src/main/java/io/github/astroryan/commerce/graphql')
+
 tasks.named('test') {
     useJUnitPlatform()
+    inputs.dir(graphQlRuntimeSources).withPropertyName('graphQlRuntimeSources').withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'commerce.graphql.runtime.sources', graphQlRuntimeSources.absolutePath
 }

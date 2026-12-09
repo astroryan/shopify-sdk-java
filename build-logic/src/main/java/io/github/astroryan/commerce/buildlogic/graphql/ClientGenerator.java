@@ -27,7 +27,6 @@ final class ClientGenerator {
 
     /**
      * @param packageName            the package of all generated classes of this client
-     * @param runtimePackage         where {@code Selection}, {@code Arguments}, {@code Operation} and {@code Connection} are
      * @param clientName             the prefix of the operation classes: {@code Admin} gives {@code AdminQueries}
      * @param scalars                the Java type of custom scalars by GraphQL name; the others are {@code String}
      * @param idempotencyDirective   a field directive with a {@code key} argument; a mutation whose description
@@ -35,9 +34,15 @@ final class ClientGenerator {
      * @param idempotencyKeyArgument the name of the argument or input field that holds an idempotency key. Null for none
      * @param userErrorInterface     the interface of the error objects a mutation payload returns. Null for none
      */
-    record Options(String packageName, String runtimePackage, String clientName, Map<String, String> scalars,
+    record Options(String packageName, String clientName, Map<String, String> scalars,
                    String idempotencyDirective, String idempotencyKeyArgument, String userErrorInterface) {
     }
+
+    /**
+     * The package of the core that holds {@code Selection}, {@code Arguments}, {@code Operation} and
+     * {@code Connection}, which every generated client is built on.
+     */
+    static final String RUNTIME_PACKAGE = "io.github.astroryan.commerce.graphql";
 
     record Result(int types, int queries, int mutations, int files) {
     }
@@ -303,7 +308,7 @@ final class ClientGenerator {
     // ---- selections --------------------------------------------------------------------------------------------
 
     private void selection(Out out, Type type, boolean abstractType, String modifiers) {
-        String base = options.runtimePackage();
+        String base = RUNTIME_PACKAGE;
         out.line("    /** The fields to select on {@code " + type.name() + "}. */");
         out.line("    " + modifiers + "class Selection extends " + base + ".Selection<Selection> {");
         out.line("");
@@ -469,7 +474,7 @@ final class ClientGenerator {
         out.line("    }");
         out.line("");
         out.line("    /** The " + what + " with its optional arguments and its selection. */");
-        out.line("    public static final class " + name + " extends " + options.runtimePackage() + ".Operation<" + result + "> {");
+        out.line("    public static final class " + name + " extends " + RUNTIME_PACKAGE + ".Operation<" + result + "> {");
         out.line("");
         out.line("        private " + name + "(" + parameters + ") {");
         out.line("            super(" + mutation + ", \"" + field.name() + "\", " + element + ".class, Shape." + shape + ", "
@@ -621,7 +626,7 @@ final class ClientGenerator {
             out.line("import com.fasterxml.jackson.annotation." + name + ";");
         }
         out.line("import com.fasterxml.jackson.databind.JsonNode;");
-        out.line("import " + options.runtimePackage() + ".Connection;");
+        out.line("import " + RUNTIME_PACKAGE + ".Connection;");
         out.line("");
         out.line("import java.util.List;");
         out.line("import java.util.function.Consumer;");

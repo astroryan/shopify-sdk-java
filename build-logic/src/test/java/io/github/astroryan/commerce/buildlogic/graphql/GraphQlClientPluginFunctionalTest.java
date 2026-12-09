@@ -62,7 +62,7 @@ class GraphQlClientPluginFunctionalTest {
             fragment TypeRef on __Type { %s }
             """.formatted(TYPE_REF);
 
-    private static final String GENERATED = "build/generated/graphql/fixture/fixture/v1/";
+    private static final String RUNTIME_PACKAGE = "io.github.astroryan.commerce.graphql";
 
     private static Path project;
     private static BuildResult firstBuild;
@@ -83,6 +83,16 @@ class GraphQlClientPluginFunctionalTest {
                 }
             }
         }
+        // The classes generated clients are built on: the core's sources themselves, compiled here with
+        // Jackson alone. A dependency of theirs on the rest of the core fails this build.
+        Path runtime = Path.of(System.getProperty("commerce.graphql.runtime.sources"));
+        Path runtimeCopy = project.resolve("src/main/java").resolve(RUNTIME_PACKAGE.replace('.', '/'));
+        Files.createDirectories(runtimeCopy);
+        try (Stream<Path> files = Files.list(runtime)) {
+            for (Path file : files.filter(file -> !file.getFileName().toString().equals("package-info.java")).toList()) {
+                Files.copy(file, runtimeCopy.resolve(file.getFileName()));
+            }
+        }
         ExecutionResult introspection = GraphQL.newGraphQL(UnExecutableSchemaGenerator.makeUnExecutableSchema(
                 new SchemaParser().parse(Files.readString(project.resolve("spec/schema.graphqls"))))).build().execute(INTROSPECTION);
         assertEquals(List.of(), introspection.getErrors());
@@ -94,7 +104,6 @@ class GraphQlClientPluginFunctionalTest {
 
     @Test
     void theSyntheticSchemaGeneratesAndCompilesForJava17() {
-        assertEquals(TaskOutcome.SUCCESS, firstBuild.task(":generateGraphQlRuntime").getOutcome());
         assertEquals(TaskOutcome.SUCCESS, firstBuild.task(":generateGraphQlFixture").getOutcome());
         assertEquals(TaskOutcome.SUCCESS, firstBuild.task(":compileJava").getOutcome());
         assertTrue(firstBuild.getOutput().contains("fixture.v1: 25 types, 9 queries, 5 mutations in 27 files"), firstBuild.getOutput());
@@ -122,7 +131,7 @@ class GraphQlClientPluginFunctionalTest {
 
     @Test
     void aSecondRunGivesByteIdenticalOutput() {
-        BuildResult second = run("generateGraphQlFixture", "generateGraphQlRuntime", "--rerun-tasks");
+        BuildResult second = run("generateGraphQlFixture", "--rerun-tasks");
         Map<String, byte[]> secondOutput = snapshot("build/generated");
 
         assertEquals(TaskOutcome.SUCCESS, second.task(":generateGraphQlFixture").getOutcome());
@@ -140,11 +149,21 @@ class GraphQlClientPluginFunctionalTest {
                 "Job", "Metafield", "Named", "Node", "Option", "OptionInput", "Owner", "PageInfo", "Product", "ProductCreatePayload",
                 "ProductIdentifier", "ProductInput", "ProductStatus", "SearchConnection", "Shop", "StringConnection", "StringEdge",
                 "UserError", "Variant", "VariantEdge", "VariantSortKeys"), classes);
-        assertEquals(List.of("Arguments.java", "Connection.java", "Operation.java", "Selection.java"),
-                firstOutput.keySet().stream().filter(file -> file.startsWith("graphql-runtime/fixture/graphql/"))
-                        .map(file -> file.substring(file.lastIndexOf('/') + 1)).toList());
         String payload = new String(firstOutput.get("graphql/fixture/fixture/v1/ProductCreatePayload.java"), StandardCharsets.UTF_8);
         assertFalse(payload.contains("query"), "a field that returns the query root is left out");
+    }
+
+    @Test
+    void theGeneratedClientIsBuiltOnTheCoresClassesAndThePluginWritesNoCopyOfThem() {
+        // Two modules that apply the plugin (shopify, shopline-global) share one Operation and one Connection type
+        assertTrue(firstOutput.keySet().stream().allMatch(file -> file.startsWith("graphql/fixture/fixture/v1/")),
+                firstOutput.keySet().toString());
+        String queries = new String(firstOutput.get("graphql/fixture/fixture/v1/FixtureQueries.java"), StandardCharsets.UTF_8);
+        String product = new String(firstOutput.get("graphql/fixture/fixture/v1/Product.java"), StandardCharsets.UTF_8);
+
+        assertTrue(queries.contains(" extends " + RUNTIME_PACKAGE + ".Operation<"), queries);
+        assertTrue(queries.contains("import " + RUNTIME_PACKAGE + ".Connection;"), queries);
+        assertTrue(product.contains(" extends " + RUNTIME_PACKAGE + ".Selection<Selection>"), product);
     }
 
     @Test

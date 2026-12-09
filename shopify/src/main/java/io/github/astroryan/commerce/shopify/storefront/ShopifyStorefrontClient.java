@@ -2,8 +2,8 @@ package io.github.astroryan.commerce.shopify.storefront;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.astroryan.commerce.StoreRef;
-import io.github.astroryan.commerce.shopify.graphql.Connection;
-import io.github.astroryan.commerce.shopify.graphql.Operation;
+import io.github.astroryan.commerce.graphql.Connection;
+import io.github.astroryan.commerce.graphql.Operation;
 import io.github.astroryan.commerce.shopify.http.ShopifyGraphQl;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;

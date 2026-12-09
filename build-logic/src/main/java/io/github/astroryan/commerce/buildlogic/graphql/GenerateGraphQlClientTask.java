@@ -29,9 +29,6 @@ public abstract class GenerateGraphQlClientTask extends DefaultTask {
     public abstract Property<String> getPackageName();
 
     @Input
-    public abstract Property<String> getRuntimePackage();
-
-    @Input
     public abstract Property<String> getClientName();
 
     @Input
@@ -61,7 +58,7 @@ public abstract class GenerateGraphQlClientTask extends DefaultTask {
         getFiles().delete(spec -> spec.delete(getOutputDirectory()));
         ClientGenerator.Result result = ClientGenerator.generate(
                 Schema.read(getSchema().get().getAsFile()),
-                new ClientGenerator.Options(getPackageName().get(), getRuntimePackage().get(), getClientName().get(),
+                new ClientGenerator.Options(getPackageName().get(), getClientName().get(),
                         getScalars().get(), getIdempotencyDirective().getOrNull(), getIdempotencyKeyArgument().getOrNull(),
                         getUserErrorInterface().getOrNull()),
                 getOutputDirectory().get().getAsFile().toPath());

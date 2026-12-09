@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import fixture.graphql.Connection;
-import fixture.graphql.Operation;
 import fixture.v1.ChargeInput;
 import fixture.v1.FixtureMutations;
 import fixture.v1.FixtureQueries;
@@ -18,6 +16,8 @@ import fixture.v1.ProductInput;
 import fixture.v1.ProductStatus;
 import fixture.v1.Shop;
 import fixture.v1.VariantSortKeys;
+import io.github.astroryan.commerce.graphql.Connection;
+import io.github.astroryan.commerce.graphql.Operation;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

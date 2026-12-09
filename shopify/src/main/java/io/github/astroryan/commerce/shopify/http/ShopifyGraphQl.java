@@ -7,10 +7,10 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.error.FieldError;
+import io.github.astroryan.commerce.graphql.Operation;
 import io.github.astroryan.commerce.http.GraphQlCall;
 import io.github.astroryan.commerce.http.GraphQlInvoker;
 import io.github.astroryan.commerce.http.ReplaySafety;
-import io.github.astroryan.commerce.shopify.graphql.Operation;
 import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;

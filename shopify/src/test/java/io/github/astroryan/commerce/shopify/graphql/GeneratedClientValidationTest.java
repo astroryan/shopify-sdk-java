@@ -10,6 +10,9 @@ import graphql.schema.GraphQLSchema;
 import graphql.schema.idl.SchemaParser;
 import graphql.schema.idl.TypeDefinitionRegistry;
 import graphql.schema.idl.UnExecutableSchemaGenerator;
+import io.github.astroryan.commerce.graphql.Arguments;
+import io.github.astroryan.commerce.graphql.Operation;
+import io.github.astroryan.commerce.graphql.Selection;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
