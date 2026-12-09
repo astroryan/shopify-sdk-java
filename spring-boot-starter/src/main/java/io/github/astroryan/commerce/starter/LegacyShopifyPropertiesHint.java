@@ -36,7 +36,7 @@ public class LegacyShopifyPropertiesHint implements ApplicationListener<Applicat
         Set<String> legacy = legacyKeys(event.getApplicationContext().getEnvironment());
         if (!legacy.isEmpty()) {
             log.warn("The configuration has {} of the 1.x starter: {}. Version 2.0 does not read them. Its keys "
-                    + "are under commerce.shopify (shopify.api-key is commerce.shopify.client-id, shopify.api-secret is "
+                    + "are under commerce.shopify (shopify.api-key is commerce.shopify.client-id, shopify.api-secret-key is "
                     + "commerce.shopify.client-secret); without them no bean of the Commerce SDK for Shopify is registered.",
                 legacy.size() == 1 ? "a property" : legacy.size() + " properties", String.join(", ", legacy));
         }

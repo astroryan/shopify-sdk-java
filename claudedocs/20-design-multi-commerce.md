@@ -777,6 +777,20 @@ been checked against a store.**
 - "—" means the platform has no such value and the common field is `null`. "refused" means a value in a
   request fails with a `ValidationException` before anything is sent.
 
+**Revised again on 2026-12-09 by Task `X2`**, which applied the owner's decisions on `51-owner-questions.md`
+(`22-owner-decisions.md`; the detail is `53-decisions-applied.md`). The rules that now hold on all four
+platforms, each pinned by the contract kit:
+
+- Nothing moves money and nothing writes to a customer unless the request asks: `CancelOrder.refund` and every
+  `notifyCustomer` that is not set mean "no", and the adapter sends that "no" where the platform has a switch.
+- An order list without a filter is newest first by the time of creation where the platform can sort (not
+  inside a date window of Cafe24, and on SHOPLINE global inside each of the six parts only).
+- `UnsupportedCapabilityException` is for a whole operation or a filter. A value of a request that the platform
+  cannot take is a `ValidationException` with the field.
+- A price in another currency than the store's is refused before the write, on Shopify too.
+- `get` of one resource is empty when it is missing; the levels of a missing variant fail with `NOT_FOUND`.
+- `StoreInfo.timeZone` is `null` where the platform has none.
+
 ### 5.4 Product and variant
 
 | Common field | Type | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
@@ -799,7 +813,7 @@ been checked against a store.**
 | `productId` | String | `product.id` | `product_id` | parent | parent `product_no` |
 | `sku` | String | `sku` (written as `inventoryItem.sku`) | `sku` | `sku` | `custom_variant_code` |
 | `barcode` | String | `barcode` (deprecated in 2026-10) | `barcode` | `barcode` on read; refused on a write (`gtin` is in the extension) | — (refused) |
-| `price` | Money | `price`, with the currency of `product.priceRangeV2.minVariantPrice` °; the currency is not sent and not checked on a write | `price`: a text without a currency; the currency is the store's (`GET /merchants/shop.json`, once per store) | `price_sale` when its `dollars` is above zero, else `price` (the product's with `same_price`) ° | product `price` + `additional_amount`; written as the difference |
+| `price` | Money | `price`, with the currency of `product.priceRangeV2.minVariantPrice` °; on a write the currency is not sent, and it must be the shop's (`shop { currencyCode }`, read once per store with the first write of a price), else the price is refused | `price`: a text without a currency; the currency is the store's (`GET /merchants/shop.json`, once per store) | `price_sale` when its `dollars` is above zero, else `price` (the product's with `same_price`) ° | product `price` + `additional_amount`; written as the difference |
 | `compareAtPrice` | Money | `compareAtPrice` | `compare_at_price` | `price` when `price_sale` is above zero, else `null`; written the same way ° | — (refused) |
 | `optionValues` | List<OptionValue(name, value)> | `selectedOptions` | `option1`…`option5` with the product's option names; a variant is therefore read from its product | `variant_option_ids` resolved in the same response; refused on an update | `options[{name, value}]`; refused on a write |
 | `inventoryQuantity` | Integer | `inventoryQuantity` | `inventory_quantity` (read only) | `quantity` | `quantity` of the variant in `embed=variants` |
@@ -888,17 +902,21 @@ Extensions (all read only): `ShopifyOrder` (`displayFinancialStatus`, `displayFu
 `receivers`), `Cafe24OrderLine` (`orderStatus`, `statusCode`, `claimCode`, `shippingCode`, `trackingNo`).
 
 `OrderQuery` filters: `createdAfter`, `createdBefore`, `updatedAfter`, `updatedBefore`, `status`,
-`pageSize`, `cursor`. `cancel(orderId, CancelOrder(reason, restock, notifyCustomer))`. How each platform reads,
-lists and cancels:
+`pageSize`, `cursor`. `cancel(orderId, CancelOrder(reason, restock, notifyCustomer, refund))`; `refund` and
+`notifyCustomer` that are not set mean "no". `inventory().get` of a variant that does not exist fails with
+`NOT_FOUND` on all four. How each platform reads, lists and cancels:
 
 | | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
 | `createdAfter`, `createdBefore` | search terms `created_at:>='…'`, `created_at:<='…'` ° | `created_at_min`, `created_at_max` (UTC) ° | `created_after`, `created_before` (UTC) ° | `start_date`, `end_date` in Seoul time, in windows of three months less a day, each counted first ° |
 | `updatedAfter`, `updatedBefore` | `updated_at:` terms ° | `updated_at_min`, `updated_at_max` ° | `updated_after`, `updated_before` ° | unsupported: an order has no time of change |
 | `status` | `status:open`, `closed`, `cancelled` | `status`: OPEN→`open`, CANCELLED→`cancelled`; CLOSED is unsupported | Search Orders with `statuses[]`: OPEN→`pending`, `confirmed`; CLOSED→`completed`; CANCELLED→`cancelled`, `removed` ° | unsupported: the search filters by item codes |
-| no filter | no search term: the stored schema gives `status` no default ° | `status=any`, asked once for each of the six combinations of `fulfillment_status` (`unshipped`, `partial`, `shipped`) and `hidden_order` (`false`, `true`), whose documented defaults would leave orders out ° | Get Orders, newest first | every window back to 2003 |
+| no filter | no search term: the stored schema gives `status` no default ° | `status=any`, asked once for each of the six combinations of `fulfillment_status` (`unshipped`, `partial`, `shipped`) and `hidden_order` (`false`, `true`), whose documented defaults would leave orders out ° | Get Orders | every window back to `Cafe24App.ordersSince`, or to 2003 when the app names none |
+| order of a list | `sortKey: CREATED_AT, reverse: true`: newest first (Shopify's default is `PROCESSED_AT`, oldest first) | `sort_condition=order_at:desc` in each of the six parts: a page is newest first, the list as a whole is not ° | newest first (`sort_by` default `desc`) ° | the windows newest first; inside a window Cafe24's own order, because its search has no sort parameter |
 | `get` | `order(id)` | `GET orders.json?ids=&status=any`, one combination after the other until the order is found (there is no operation for one order) ° | `GET /orders/{id}` | `GET /orders/{id}` with `embed=items,receivers,buyer` |
-| `cancel` | `orderCancel` with `restock` and `reason` (one of Shopify's six names, else `OTHER` with the text as `staffNote`); no refund; the order of `jobResult`, else one read ° | `POST orders/{id}/cancel.json` (`cancel_reason`, `restock`, `email`); the refund follows the payment channel's default ° | `cancelOrder`, then `getOrder`; the platform refunds and restocks by default, `restock = false` is refused ° | `POST /orders/{id}/cancellation` (`status=canceled`, `payment_gateway_cancel=F`, `recover_inventory`), then a read; no refund at the payment gateway ° |
+| `cancel` | `orderCancel` with `restock` and `reason` (one of Shopify's six names, else `OTHER` with the text as `staffNote`); the order of `jobResult`, else one read ° | `POST orders/{id}/cancel.json` (`cancel_reason`, `restock`, `email`, `refund_type`) ° | `cancelOrder`, then `getOrder`; the platform restocks, `restock = false` is refused ° | `POST /orders/{id}/cancellation` (`status=canceled`, `payment_gateway_cancel`, `recover_inventory`), then a read ° |
+| `cancel`: refund | always sent: `refundMethod.originalPaymentMethodsRefund` = `true` only with `refund = true` (the deprecated `refund` argument is not used); an authorized payment is voided either way ° | always sent: `refund_type` = `OriginalPayment Refund` with `refund = true`, else `Manual`, which moves no money; the API has no value for "no refund", and without the field a PayPal payment is refunded ° | always sent: `refund_order` = `true` only with `refund = true` (the platform's default is `true`) ° | always sent: `payment_gateway_cancel` = `T` only with `refund = true` ° |
+| `cancel`: message to the customer | always sent: `notifyCustomer` = `true` only when asked | always sent: `email` = `true` only when asked ° | always sent: `mail_notify` = `true` only when asked (the platform's default is `true`) ° | no switch: `notifyCustomer = true` is refused |
 
 ### 5.7 Fulfillment
 
@@ -913,7 +931,8 @@ notifyCustomer)`.
 | `id` | `id` | `id` | the order ID | `shipping_code` |
 | tracking | `trackingInfo[0]` (`number`, `company`, `url`) | read from `tracking_info_list[0]`, else the single fields; written as `tracking_info_list` with one entry ° | written as `tracking_number`, `tracking_url`, `delivery_provider_name`; read from `delivery_data` ° | `tracking_no`; the carrier is the code of the extension; `trackingCompany` and `trackingUrl` are `null` on read, and `trackingUrl` is refused on a write |
 | `updateTracking` | `fulfillmentTrackingInfoUpdate`, which replaces the whole tracking info: the fulfillment is read first when a field is unset ° | `POST …/update_tracking.json`; a tracking number is required; `notifyCustomer = true` is refused | `PATCH /orders/{id}`; `notifyCustomer = true` is refused | `PUT /orders/{id}/shipments/{code}`; **requires the extension's code and a tracking number**; `notifyCustomer = true` is refused |
-| line selection | yes; a quantity is optional | yes; a quantity is required and the line ID is a whole number ° | no: `lines` is refused (unsupported) | whole order items (`order_item_code[]`): a quantity is refused |
+| line selection | yes; a quantity is optional | yes; a quantity is required and the line ID is a whole number ° | no: `lines` is refused (a `ValidationException` on `lines`) | whole order items (`order_item_code[]`): a quantity is refused |
+| message to the customer on `create` | always sent: `notifyCustomer` = `true` only when asked | always sent: `notify_customer` = `true` only when asked ° | always sent: `mail_notify` = `true` only when asked ° | no switch: `notifyCustomer = true` is refused |
 | status | `SUCCESS`→FULFILLED, any other→UNKNOWN | `success`→FULFILLED, any other→UNKNOWN ° | `pending`→UNFULFILLED; `shipping`, `shipped`, `arrived`, `collected`→FULFILLED; any other→UNKNOWN ° | `standby`→UNFULFILLED; `shipping`, `shipped`→FULFILLED; mixed→PARTIALLY_FULFILLED ° |
 
 Extensions: `ShopifyFulfillment` (read only: `status`, `displayStatus`), `ShoplineGlobalFulfillment` (read only:
@@ -940,12 +959,13 @@ reads as UNKNOWN on every platform, with the raw value in the extension.
 Cafe24: `get` is one request, `GET /customersprivacy/{member_id}`, which carries the personal data and the
 fields of `Cafe24Customer`, and needs the scope `mall.read_privacy`; `list` is `GET /customersprivacy` by
 `since_member_id` and returns general members only (the default of `member_authority` °); `create` and `update`
-are unsupported. SHOPLINE Asia sends its welcome message for a created customer °.
+are unsupported. SHOPLINE Asia's welcome message for a created customer is switched off
+(`send_notification = false`) unless the request carries `ShoplineAsiaCustomer.sendWelcome = true` °.
 
 Extensions: `ShopifyCustomer` (`tags`, `note`; read only: `numberOfOrders`, `amountSpent`),
 `ShoplineGlobalCustomer` (`note`, `tags`, `acceptsMarketing`; read only: `state`, `ordersCount`, `totalSpent`,
 `currency`), `ShoplineAsiaCustomer` (**`phoneCountryCode`, required on an update that sets `phone`**, `tags`,
-`memo`, `member`; read only: `mobilePhoneVerified`, `membershipTierId`, `creditBalance`, `memberPointBalance`,
+`memo`, `member`, `sendWelcome` (create only); read only: `mobilePhoneVerified`, `membershipTierId`, `creditBalance`, `memberPointBalance`,
 `blacklisted`, `localeCode`, `refUserId`), `Cafe24Customer` (read only: `groupNo`, `totalPoints`,
 `availablePoints`, `availableCredits`, `memberAuthentication`).
 
@@ -957,7 +977,7 @@ Extensions: `ShopifyCustomer` (`tags`, `note`; read only: `numberOfOrders`, `amo
 | `ORDER_UPDATED` | `orders/updated` | `orders/updated` (`orders/update` is also read) ° | `order/update`, `order_delivery/status_update` | 90024, 90025, 90064 |
 | `ORDER_PAID` | `orders/paid` | `orders/paid` ° | `order_payment/complete` | — |
 | `ORDER_CANCELLED` | `orders/cancelled` | `orders/cancelled` ° | `order/cancel` | 90026 |
-| `ORDER_FULFILLED` | `orders/fulfilled` | `orders/fulfilled` ° | — (cannot be subscribed to) | — |
+| `ORDER_FULFILLED` | `orders/fulfilled` | `orders/fulfilled` ° | — (`subscribe` refuses the topic: a `ValidationException` on `topic`) | — |
 | `PRODUCT_CREATED` / `_UPDATED` / `_DELETED` | `products/create`, `/update`, `/delete` | `products/create`, `/update`, `/delete` ° | `product/create`, `/update`, `/remove` | 90001, 90002, 90003 |
 | `CUSTOMER_CREATED` / `_UPDATED` / `_DELETED` | `customers/create`, `/update`, `/delete` | `customers/create`, `/update`, `/delete` ° | `user/…` on merchant webhooks (what `subscribe` uses), `customer/…` on app webhooks: `create`, `update`, `remove` ° | 90032, 90080, 90147 |
 | `INVENTORY_UPDATED` | `inventory_levels/update` | `inventory_levels/update` ° | `product/inventory_update`: mapped on a delivery; it cannot be subscribed to with Create Webhook ° | 90075 |
@@ -967,7 +987,8 @@ Every other topic arrives with `unifiedTopic() == UNKNOWN` and its raw `topic()`
 `webhookSubscriptionCreate` (`WebhookSubscription.platformTopic` is the enum name, `ORDERS_CREATE`; a delivery
 names `orders/create`); SHOPLINE global by `POST webhooks.json` with the pinned `api_version`; SHOPLINE Asia
 by `POST /webhooks` with one topic (the address must already answer the verification handshake; a webhook made
-natively with several topics lists as one subscription per topic; the list shows at most 49 webhooks); Cafe24
+natively with several topics lists as one subscription per topic; the list is read 50 webhooks a request by
+`page`, the one list of the adapter that pages so); Cafe24
 is configured in the Developer Center only, so `subscribe`, `unsubscribe` and `list` are unsupported there and
 the native client offers the reception switch and the delivery log.
 
@@ -986,43 +1007,47 @@ request. Calling an unsupported operation returns a `Mono` or `Flux` that fails 
 OAuth scope is not a capability question: it surfaces as `PERMISSION` at call time.
 
 Y = supported; N = unsupported; Y¹ = supported with a required extension field; Y² = supported with a limit named
-in `describe`. The table is the four capability tables of the code at the end of Task `X1`
+in `describe`. The table is the four capability tables of the code at the end of Task `X2`
 (`ShopifyCommerceClient.CAPABILITIES`, `ShoplineGlobalCapabilities.TABLE`,
-`ShoplineAsiaCommerceClient.CAPABILITIES`, `Cafe24Capabilities.TABLE`); `50-cross-platform-review.md` has every
-note in full.
+`ShoplineAsiaCommerceClient.CAPABILITIES`, `Cafe24Capabilities.TABLE`); `53-decisions-applied.md` has the notes
+that changed in full, `50-cross-platform-review.md` the others.
 
 | Capability | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
 | - | - | - | - | - |
 | `PRODUCT_GET` | Y² (first 250 variants, 20 images) | Y | Y | Y |
 | `PRODUCT_LIST` | Y² (20 a page; 10 variants, 3 images each) | Y | Y | Y |
-| `PRODUCT_CREATE` | Y² (the price's currency is not checked) | Y² (store currency; 5 options) | Y² (one variant, no options) | Y¹ `Cafe24Product.supplyPrice` (at most one variant) |
+| `PRODUCT_CREATE` | Y² (store currency) | Y² (store currency; 5 options) | Y² (one variant, no options; store currency) | Y¹ `Cafe24Product.supplyPrice` (at most one variant) |
 | `PRODUCT_UPDATE`, `_DELETE` | Y | Y | Y | Y |
 | `VARIANT_LIST`, `VARIANT_GET` | Y | Y² (read from the product) | Y² (read from the product) | Y |
-| `VARIANT_CREATE` | Y | Y | Y² (one to three option values) | N (variants come from the product's options) |
-| `VARIANT_UPDATE` | Y | Y | Y² (no barcode, no option values) | Y |
+| `VARIANT_CREATE` | Y² (store currency) | Y | Y² (one to three option values) | N (variants come from the product's options) |
+| `VARIANT_UPDATE` | Y² (store currency) | Y | Y² (no barcode, no option values) | Y |
 | `VARIANT_DELETE` | Y | Y | Y | Y |
 | `INVENTORY_GET` | Y² (first 50 locations) | Y | Y² (one level, the total) | Y² (one level, no locations) |
 | `INVENTORY_SET`, `INVENTORY_ADJUST` | Y² (`locationId` required) | Y² (`locationId` required) | Y² (a `locationId` is rejected) | Y² (a `locationId` is rejected) |
 | `LOCATION_LIST` | Y | Y | Y | N |
 | `ORDER_GET` | Y² (first 100 lines) | Y² (one to six requests) | Y | Y |
-| `ORDER_LIST` | Y² (20 a page; 5 lines each) | Y² (`CLOSED` cannot be filtered; six parts) | Y | Y² (`updatedAfter`, `updatedBefore`, `status` unsupported; date windows back to 2003) |
-| `ORDER_CANCEL` | Y² (no refund) | Y² (refund by the channel's default) | Y² (refunds and restocks) | Y² (no refund at the payment gateway) |
+| `ORDER_LIST` | Y² (20 a page; 5 lines each; newest first; 60 days without `read_all_orders`) | Y² (`CLOSED` cannot be filtered; six parts, newest first inside each) | Y | Y² (`updatedAfter`, `updatedBefore`, `status` unsupported; date windows back to `ordersSince` or 2003; not sorted inside a window) |
+| `ORDER_CANCEL` | Y² (refund only when asked) | Y² (refund only when asked, else `Manual`) | Y² (refund only when asked; always restocks) | Y² (payment gateway cancel only when asked; no notification) |
 | `FULFILLMENT_LIST` | Y² (first 10) | Y | Y² (one per order) | Y |
 | `FULFILLMENT_CREATE` | Y² (one location) | Y² (a line needs a quantity) | Y² (whole order only; two requests with tracking data) | Y¹ `Cafe24Fulfillment.shippingCompanyCode` |
 | `FULFILLMENT_UPDATE_TRACKING` | Y | Y² (number required; no notification) | Y² (no notification) | Y¹ `Cafe24Fulfillment.shippingCompanyCode` |
 | `CUSTOMER_GET` | Y | Y | Y | Y² (scope `mall.read_privacy`) |
 | `CUSTOMER_LIST` | Y² (199 a page) | Y | Y | Y² (scope `mall.read_privacy`) |
-| `CUSTOMER_CREATE` | Y² (`fullName` cannot be set) | Y² (`fullName` not alone) | Y² (one name field; welcome message) | N |
+| `CUSTOMER_CREATE` | Y² (`fullName` cannot be set) | Y² (`fullName` not alone) | Y² (one name field; welcome message only with `sendWelcome`) | N |
 | `CUSTOMER_UPDATE` | Y² (no `fullName`, no `defaultAddress`) | Y² (no `fullName` alone, no `defaultAddress`) | Y² (a phone needs its country code; no `defaultAddress`) | N |
 | `CUSTOMER_DELETE` | Y | Y | Y | Y |
-| `WEBHOOK_LIST` | Y | Y | Y² (at most 49 webhooks) | N |
-| `WEBHOOK_SUBSCRIBE` | Y | Y | Y² (handshake; three topics cannot be subscribed to) | N |
+| `WEBHOOK_LIST` | Y | Y | Y² (one subscription per topic of a webhook) | N |
+| `WEBHOOK_SUBSCRIBE` | Y | Y | Y² (handshake; three topics are rejected) | N |
 | `WEBHOOK_UNSUBSCRIBE` | Y | Y | Y | N |
-| `STORE_GET` | Y | Y | Y² (the time zone is the country's) | Y |
+| `STORE_GET` | Y | Y | Y² (no time zone unless the application configures one) | Y |
 
 A filter that a platform cannot apply on its server fails with `UnsupportedCapabilityException` naming the
 filter. The adapter never filters on the client and never ignores a filter silently: both would return wrong
-pages without telling the caller.
+pages without telling the caller. Every other restricted case of a Y² row (a second variant, a line, a topic, a
+location, a currency) is a value of the request and fails with a `ValidationException` that names the field.
+
+Cafe24 only: `cafe24.adapter(shopNo)` gives an adapter whose clients work on one shop of a mall, also for the
+operations that take only IDs; `cafe24.adapter()` stays on shop 1.
 
 ### 5.11 The caller's view
 

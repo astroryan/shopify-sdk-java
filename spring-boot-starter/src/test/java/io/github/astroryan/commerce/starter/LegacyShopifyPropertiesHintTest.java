@@ -62,10 +62,10 @@ class LegacyShopifyPropertiesHintTest {
     @Test
     @DisplayName("Should log one hint that names the legacy keys and the new ones, and no value")
     void logsOneHintForLegacyKeys() {
-        try (ConfigurableApplicationContext context = start("shopify.api-key=legacy-key-value", "shopify.api-secret=legacy-secret-value",
-            "shopify.webhook.enabled=true")) {
+        try (ConfigurableApplicationContext context = start("shopify.api-key=legacy-key-value",
+            "shopify.api-secret-key=legacy-secret-value", "shopify.webhook.enabled=true")) {
             assertThat(warnings()).hasSize(1);
-            assertThat(warnings().get(0)).contains("3 properties", "shopify.api-key", "shopify.api-secret", "shopify.webhook.enabled",
+            assertThat(warnings().get(0)).contains("3 properties", "shopify.api-key, shopify.api-secret-key, shopify.webhook.enabled",
                     "commerce.shopify.client-id", "commerce.shopify.client-secret")
                 .doesNotContain("legacy-key-value", "legacy-secret-value");
             // The old keys still configure nothing: the hint is all the SDK does with them

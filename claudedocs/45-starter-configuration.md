@@ -128,6 +128,7 @@ For stores at `*.shoplineapp.com`; the store ID is the merchant ID.
 | `redirect-uri` | text | no | As entered in the app's API Keys page |
 | `application-id` | text | no | The ID of the app in the Developer Center (not the client ID). Answers the webhook subscription handshake |
 | `unsigned-webhook-merchant-id` | text | no | Only for an integration by staff token: the merchant whose webhooks arrive unsigned. **Such deliveries are accepted without any proof of origin** |
+| `time-zone` | zone ID (`Asia/Taipei`) | no | The time zone of the stores, for the unified store information. The platform's API names none: without the key `StoreInfo.timeZone` is `null` |
 
 An integration by staff token needs the first key alone; an app adds its credentials:
 
@@ -156,6 +157,7 @@ The store ID is the mall ID.
 | `redirect-uri` | text | no | The callback URL registered for the app |
 | `webhook-key` | text | no | The webhook verification key of the Developer Center. **Without it every webhook delivery is refused** |
 | `front-api-key` | text | no | The Front API key; without it the Front API is called as unauthenticated |
+| `orders-since` | time (`2019-03-01T00:00:00Z`) | no | A moment before which no mall of the app has an order. An order list without `createdAfter` stops there; without the key it counts back to 2003, one request per three months |
 
 ```yaml
 commerce:
@@ -299,8 +301,12 @@ TokenStore tokenStore(TransactionTemplate tx, StoreTokenDao dao) {   // dao: the
 
 ## 8. Keys of the 1.x starter
 
-The `shopify.*` keys of `shopify-spring-sdk` 1.x are gone. They are ignored without a message: an application
-that still sets only them starts without any bean of the SDK.
+The `shopify.*` keys of `shopify-spring-sdk` 1.x are gone. An application that still sets only them starts
+without any bean of the SDK. Since Task `X2` the starter says so once at start-up, at `WARN`, from
+`LegacyShopifyPropertiesHint` (an application listener of `META-INF/spring.factories`, not a bean): the message
+names every property under `shopify.` that a property source of the application holds, never a value, and the
+two new keys of the credentials. Environment variables such as `SHOPIFY_API_KEY` are not looked at, because
+Shopify's own tools set variables of that form.
 
 | 1.x key | 2.0 |
 | - | - |
