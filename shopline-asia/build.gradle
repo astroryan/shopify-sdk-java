@@ -1,6 +1,16 @@
+import com.fasterxml.jackson.core.JsonPointer
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ArrayNode
+import com.fasterxml.jackson.databind.node.ObjectNode
+import io.github.astroryan.commerce.buildlogic.openapi.NormaliserRules
+import io.github.astroryan.commerce.buildlogic.openapi.SpecException
+import io.github.astroryan.commerce.buildlogic.openapi.Specs
+
 plugins {
     id 'commerce.publish'
     id 'commerce.live-test'
+    id 'commerce.openapi-client'
 }
 
 description = 'Commerce SDK for SHOPLINE Asia (*.shoplineapp.com)'
@@ -9,4 +19,321 @@ dependencies {
     api project(':core')
 
     testImplementation testFixtures(project(':core'))
+}
+
+/**
+ * What the specification assembled from SHOPLINE Asia's reference pages (spec/PROVENANCE.md) needs before
+ * the common rules run. Each rule repairs a defect that is in the committed file; the file itself is never
+ * edited by hand.
+ */
+class ShoplineAsiaRules implements NormaliserRules {
+
+    /** Keys that describe a schema without changing the generated type. */
+    private static final Set<String> ANNOTATIONS = ['description', 'example', 'nullable', 'title', 'deprecated', 'default'] as Set
+
+    private final File operationIds
+    private final Set<String> unsendable
+    private final String server
+
+    /**
+     * @param operationIds a JSON object: "METHOD /path" to the operationId, one entry per operation
+     * @param unsendable   operations left out of the client, as "METHOD /path": the generated client sends
+     *                     JSON only, and these take a multipart upload
+     * @param server       when set, only the operations of this server stay: the Storefront section of the
+     *                     documentation mixes two hosts, and a generated client has one
+     */
+    ShoplineAsiaRules(File operationIds, List<String> unsendable, String server = null) {
+        this.operationIds = operationIds
+        this.unsendable = unsendable as Set
+        this.server = server
+    }
+
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    File getOperationIds() {
+        operationIds
+    }
+
+    @Input
+    Set<String> getUnsendable() {
+        unsendable
+    }
+
+    @Input
+    @Optional
+    String getServer() {
+        server
+    }
+
+    @Override
+    void apply(ObjectNode spec) {
+        copyPartialReferences(spec)
+        nameOperations(spec)
+        removeUnsendable(spec)
+        keepOperationsOfServer(spec)
+        Set<JsonNode> parameters = Collections.newSetFromMap(new IdentityHashMap<JsonNode, Boolean>())
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            Specs.elements(operation.get('parameters')).each { parameters.add(it.get('schema')) }
+            // 'Multipass Linking' and 'private': the client has one class per tag, so the first tag stays
+            if (operation.path('tags').size() > 1) {
+                JsonNode first = operation.get('tags').get(0)
+                operation.putArray('tags').add(first)
+            }
+            // Three deletes answer "OK" as text/plain: the generated method then completes without a value
+            Specs.fields(operation.get('responses')).each { response ->
+                JsonNode content = response.value.get('content')
+                if (response.key.startsWith('2') && content != null && !content.fieldNames().any { it.contains('json') }) {
+                    ((ObjectNode) response.value).remove('content')
+                }
+            }
+        }
+        shortenRequestBodyNames(spec)
+        Specs.forEachSchema(spec) { ObjectNode schema ->
+            useReferenceDirectly(schema)
+            // The generator writes a class without fields for alternatives, which cannot read a string or a
+            // number. Without them the value is read as it comes (Object, or a map).
+            schema.remove('oneOf')
+            schema.remove('anyOf')
+            repairEnum(schema)
+            moveDottedRequired(schema)
+            keyedProperties(schema)
+            dropDuplicateId(schema)
+            // No page says how large an integer is, and Money.cents goes up to 99999999900: a field is read
+            // as long. A parameter (per_page, limit) stays an int.
+            if (schema.path('type').asText() == 'integer' && !schema.has('format') && !parameters.contains(schema)) {
+                schema.put('format', 'int64')
+            }
+            if (schema.path('type').asText() == 'array' && !schema.has('items')) {
+                schema.putObject('items')
+            }
+        }
+    }
+
+    /** The fragments have no operationId. Fails when the table and the specification do not match. */
+    private void nameOperations(ObjectNode spec) {
+        JsonNode names = new ObjectMapper().readTree(operationIds)
+        List<String> defects = []
+        Set<String> seen = []
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            String key = "${method.toUpperCase(Locale.ROOT)} ${path}"
+            seen.add(key)
+            if (names.hasNonNull(key)) {
+                operation.put('operationId', names.get(key).asText())
+            } else {
+                defects.add("${key} (page ${operation.path('x-shopline-page').asText()}) has no name")
+            }
+        }
+        names.fieldNames().each { String key ->
+            if (!seen.contains(key)) {
+                defects.add("${key} is named but is not in the specification")
+            }
+        }
+        if (!defects.isEmpty()) {
+            throw new SpecException("${operationIds.name} does not match the specification:\n  " + defects.join('\n  '))
+        }
+    }
+
+    private void removeUnsendable(ObjectNode spec) {
+        unsendable.each { String key ->
+            String method = key.tokenize(' ')[0].toLowerCase(Locale.ROOT)
+            String path = key.tokenize(' ')[1]
+            if (!(spec.path('paths').path(path).get(method) instanceof ObjectNode)) {
+                throw new SpecException("${key} is listed as left out but is not in the specification")
+            }
+            ((ObjectNode) spec.get('paths').get(path)).remove(method)
+        }
+    }
+
+    /** An operation is on the server it names itself, otherwise on the server of the document. */
+    private void keepOperationsOfServer(ObjectNode spec) {
+        if (server == null) {
+            return
+        }
+        String ofDocument = spec.path('servers').path(0).path('url').asText()
+        Specs.fields(spec.get('paths')).each { path ->
+            Specs.fields(path.value).each { operation ->
+                String ofOperation = operation.value.path('servers').path(0).path('url').asText(ofDocument)
+                if (ofOperation != server) {
+                    ((ObjectNode) path.value).remove(operation.key)
+                }
+            }
+            if (path.value.isEmpty()) {
+                ((ObjectNode) spec.get('paths')).remove(path.key)
+            }
+        }
+        if (spec.path('paths').isEmpty()) {
+            throw new SpecException("No operation is on the server ${server}")
+        }
+    }
+
+    /**
+     * components.requestBodies are named 'CreateProductBody'; the common rules add 'Body' to the name of a
+     * request body, which would give the class CreateProductBodyBody.
+     */
+    private void shortenRequestBodyNames(ObjectNode spec) {
+        JsonNode bodies = spec.path('components').get('requestBodies')
+        if (!(bodies instanceof ObjectNode)) {
+            return
+        }
+        String prefix = '#/components/requestBodies/'
+        Specs.fields(bodies).each { body ->
+            if (body.key.endsWith('Body')) {
+                ((ObjectNode) bodies).remove(body.key)
+                ((ObjectNode) bodies).set(body.key[0..-5], body.value)
+            }
+        }
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            String ref = operation.path('requestBody').path('$ref').asText('')
+            if (ref.startsWith(prefix) && ref.endsWith('Body')) {
+                ((ObjectNode) operation.get('requestBody')).put('$ref', ref[0..-5])
+            }
+        }
+    }
+
+    /**
+     * 'allOf: [{$ref: Money}, {description: ...}]' is how the pages attach a description to a reference.
+     * Left alone, every such property becomes a class of its own with the fields of Money. The schema
+     * becomes its one typed member.
+     */
+    private void useReferenceDirectly(ObjectNode schema) {
+        // 'required' counts as a description here: generated code never enforces it
+        Closure<Boolean> describesOnly = { JsonNode node, String except ->
+            node.fieldNames().every { it == except || it == 'required' || ANNOTATIONS.contains(it) }
+        }
+        // More than once: the copy of a partial reference can be such a schema inside such a schema
+        while (schema.get('allOf') instanceof ArrayNode) {
+            List<JsonNode> typed = Specs.elements(schema.get('allOf')).findAll { !describesOnly(it, null) }
+            if (typed.size() != 1 || !describesOnly(schema, 'allOf')) {
+                return
+            }
+            JsonNode only = typed[0].deepCopy()
+            schema.removeAll()
+            schema.setAll((ObjectNode) only)
+        }
+    }
+
+    /**
+     * The pages also point into the middle of a component: '#/components/schemas/AddonProduct/properties/sku',
+     * '#/components/requestBodies/CreateMetafieldBody/content/application~1json/schema'. The generator
+     * resolves only references to a whole component, so the others are replaced by a copy of their target.
+     */
+    private void copyPartialReferences(ObjectNode spec) {
+        for (int pass = 0; pass < 10; pass++) {
+            List<String> unresolved = []
+            if (!copyPartialReferences(spec, spec, unresolved)) {
+                return
+            }
+            if (!unresolved.isEmpty()) {
+                throw new SpecException('References without a target:\n  ' + unresolved.join('\n  '))
+            }
+        }
+        throw new SpecException('References into components that refer to each other in a circle')
+    }
+
+    private boolean copyPartialReferences(ObjectNode spec, JsonNode node, List<String> unresolved) {
+        boolean copied = false
+        if (node instanceof ObjectNode && node.path('$ref').isTextual()) {
+            String ref = node.get('$ref').asText()
+            if (!(ref ==~ '#/components/(schemas|requestBodies)/[^/]+')) {
+                JsonNode target = spec.at(JsonPointer.compile(ref.substring(1)))
+                if (target instanceof ObjectNode) {
+                    ((ObjectNode) node).removeAll()
+                    ((ObjectNode) node).setAll((ObjectNode) target.deepCopy())
+                    copied = true
+                } else {
+                    unresolved.add(ref)
+                }
+            }
+        }
+        // toList: a copy may be put into the node that is being walked
+        node.toList().each { JsonNode child -> copied = copyPartialReferences(spec, child, unresolved) || copied }
+        copied
+    }
+
+    /** The staff list documents 'id' and '_id' side by side; both become the Java field 'id'. */
+    private void dropDuplicateId(ObjectNode schema) {
+        JsonNode properties = schema.get('properties')
+        if (properties instanceof ObjectNode && properties.has('id') && properties.has('_id')) {
+            ((ObjectNode) properties).remove('_id')
+        }
+    }
+
+    private void repairEnum(ObjectNode schema) {
+        if (!(schema.get('enum') instanceof ArrayNode)) {
+            return
+        }
+        List<JsonNode> values = Specs.elements(schema.get('enum'))
+        // [1, 3] on an integer, [true, false] on a boolean, and a search parameter whose enum lists
+        // {"not": "male"} next to "male": the plain type is generated
+        if (schema.path('type').asText() != 'string' || values.any { it.isContainerNode() }) {
+            schema.remove('enum')
+            return
+        }
+        ArrayNode repaired = schema.putArray('enum')
+        values.each { JsonNode value ->
+            if (values.size() == 1 && value.asText() ==~ /[a-z0-9_]+( [a-z0-9_]+)+/) {
+                // ['fixed_amount discount_percentage discount_amount']: three values written as one
+                value.asText().split(' ').each { repaired.add(it) }
+            } else if (value.isTextual()) {
+                repaired.add(value)
+            }
+            // a null among the values is dropped: every generated field can be null already
+        }
+    }
+
+    /** required: ['product.price'] on the body of Create Product means 'price' is required in 'product'. */
+    private void moveDottedRequired(ObjectNode schema) {
+        if (!(schema.get('required') instanceof ArrayNode)) {
+            return
+        }
+        ArrayNode kept = schema.arrayNode()
+        Specs.elements(schema.get('required')).each { JsonNode name ->
+            List<String> parts = name.asText().tokenize('.')
+            if (parts.size() == 1) {
+                kept.add(name)
+                return
+            }
+            JsonNode owner = schema
+            parts.init().each { owner = owner.path('properties').path(it) }
+            if (owner instanceof ObjectNode && !owner.has('$ref')) {
+                owner.withArrayProperty('required').add(parts.last())
+            }
+        }
+        schema.set('required', kept)
+    }
+
+    /** A property written '{promotion_id}' stands for any key: the object is a map. */
+    private void keyedProperties(ObjectNode schema) {
+        Specs.fields(schema.get('properties')).each { property ->
+            if (property.key ==~ /\{.*\}/) {
+                ((ObjectNode) schema.get('properties')).remove(property.key)
+                schema.set('additionalProperties', property.value)
+            }
+        }
+    }
+}
+
+openApiClients {
+    openApi {
+        spec = file('spec/openapi.json')
+        overrides = file('spec/overrides.json')
+        rules = new ShoplineAsiaRules(file('spec/operation-ids.json'), ['POST /media'])
+        packageName = 'io.github.astroryan.commerce.shoplineasia.openapi'
+        clientName = 'ShoplineAsiaOpenApi'
+    }
+    // The Storefront section of the documentation: 7 operations of the storefront host ...
+    storefront {
+        spec = file('spec/storefront.json')
+        rules = new ShoplineAsiaRules(file('spec/storefront-operation-ids.json'), [],
+                'https://{handle}.shoplineapp.com/storefront-api/v1')
+        packageName = 'io.github.astroryan.commerce.shoplineasia.storefront'
+        clientName = 'ShoplineAsiaStorefrontApi'
+    }
+    // ... and 8 that manage storefront tokens and OAuth applications on the Open API host, with its token
+    storefrontAdmin {
+        spec = file('spec/storefront.json')
+        rules = new ShoplineAsiaRules(file('spec/storefront-operation-ids.json'), [], 'https://open.shopline.io/v1')
+        packageName = 'io.github.astroryan.commerce.shoplineasia.storefront.admin'
+        clientName = 'ShoplineAsiaStorefrontAdminApi'
+    }
 }
