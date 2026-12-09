@@ -111,7 +111,7 @@ class ShopifyAutoConfigurationRegistrationTest {
     @DisplayName("Should leave the application's ObjectMapper alone and read Shopify with the mapper of the runtime")
     void keepsTheSdkMapperApartFromTheApplicationsMapper() throws Exception {
         try (ConfigurableApplicationContext context = start(ConsumerApplication.class, REQUIRED_PROPERTIES)) {
-            // The one ObjectMapper bean is Spring Boot's, with Spring Boot's defaults; the SDK adds none (review finding 8)
+            // The one ObjectMapper bean is Spring Boot's, with Spring Boot's defaults; the SDK adds none
             Map<String, ObjectMapper> mappers = context.getBeansOfType(ObjectMapper.class);
             assertThat(mappers).containsOnlyKeys("jacksonObjectMapper");
 

@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /**
  * A mutation that Shopify refuses answers HTTP 200 with the reason in its payload. Every generated
  * mutation that has such a field selects it and fails with it: a caller cannot take a refused write
- * for a successful one (review findings 3 and 4, formerly held per service by hand).
+ * for a successful one. The legacy services held this per service method, by hand.
  */
 class MutationUserErrorsTest {
 

@@ -53,7 +53,7 @@ module is named.
 | WR | `webhook/ShopifyWebhookReceiveContractTest` | The kit's `WebhookReceiveContract` and Shopify's own cases, over bytes |
 | TH, ED | `http/ShopifyThrottleTest`, `http/ShopifyErrorDecoderTest` | Cost bucket, REST bucket, error kinds and waits |
 | CS:*x* | `contract/ShopifyContractTests`, fixture directory `src/test/resources/contract/x` | A scenario of the contract kit; its request files are the recorded-request half |
-| ST-REG, ST-BIND, ST-SCH, ST-WH | module `spring-boot-starter`: `ShopifyAutoConfigurationRegistrationTest`, `ShopifyPropertiesBindingTest`, `ShopifySessionSchedulingTest`, `WebhookControllerTest` | Review findings 2, 6, 7, 8 with the new prefix and types |
+| ST-REG, ST-BIND, ST-SCH, ST-WH | module `spring-boot-starter`: `ShopifyAutoConfigurationRegistrationTest`, `ShopifyPropertiesBindingTest`, `ShopifySessionSchedulingTest`, `WebhookControllerTest` | Review findings 2, 6 and 7 and the separation of the SDK's mapper, with the new prefix and types |
 | core | module `core`: the class named | The rule is the core's since Task T1a |
 
 ## Unit tests (117)
@@ -114,7 +114,7 @@ module is named.
 | Should read camelCase GraphQL fields that have no @JsonProperty | R | FD `everyAdminFixtureIsReadByTheOperationOfItsRootField` |
 | Should write REST request classes with snake_case names | D | **D-rest** |
 | An application replaces the SDK mapper on purpose with a bean of the same name and qualifier | D | **D-bean**: there is no SDK mapper bean and no qualifier to replace |
-| Auto-configured: services use the SDK mapper, the application keeps Spring Boot's mapper | R | ST-REG `keepsTheSdkMapperApartFromTheApplicationsMapper` (review finding 8) |
+| Auto-configured: services use the SDK mapper, the application keeps Spring Boot's mapper | R | ST-REG `keepsTheSdkMapperApartFromTheApplicationsMapper` |
 | Component-scanned: services use the SDK mapper, the application keeps Spring Boot's mapper | D | **D-bean**: the `shopify` module has no Spring component left to scan (`git grep org.springframework -- shopify/src/main` finds nothing) |
 
 ### `model.Api202610DtoDeserializationTest` (9), `model.ConnectionDeserializationTest` (2): R 11
@@ -453,7 +453,7 @@ Not part of the 117 and 125, but touched by the same change. All are kept on the
 
 | Test class | Before | After | Note |
 | - | - | - | - |
-| `ShopifyAutoConfigurationRegistrationTest` | 9 | 9 | Same nine cases. "Should read Shopify responses with a mapper that tolerates unknown fields and enum values" is now `keepsTheSdkMapperApartFromTheApplicationsMapper` and also holds review finding 8; the unknown enum value is `UNKNOWN_TO_SDK` instead of null. The missing-property message names `commerce.shopify.client-id` and `client-secret`; `host-name` and `api-version` are no properties any more |
+| `ShopifyAutoConfigurationRegistrationTest` | 9 | 9 | Same nine cases. "Should read Shopify responses with a mapper that tolerates unknown fields and enum values" is now `keepsTheSdkMapperApartFromTheApplicationsMapper` and also holds that the application's `ObjectMapper` is Spring Boot's own; the unknown enum value is `UNKNOWN_TO_SDK` instead of null. The missing-property message names `commerce.shopify.client-id` and `client-secret`; `host-name` and `api-version` are no properties any more |
 | `ShopifyPropertiesBindingTest` | 3 | 3 | The three cases bound `shopify.api-version`, which does not exist any more (one version per release). They now bind what `ShopifyApp` takes: scopes, redirect URI and grant; relaxed names; the defaults |
 | `WebhookControllerTest` | 6 | 7 | Same six cases, plus `answersServerErrorWhenAHandlerFails`. **Two differences to say plainly.** (1) The tests call the controller method with the bytes instead of going through `MockMvc`: with the `shopify` module's Spring dependencies removed, Spring MVC is not on the starter's test classpath, and `spring-boot-starter/build.gradle` is not this Task's to edit (report `40`, "Needed from the starter Task"). The binding `@RequestBody byte[]` itself is therefore not exercised. (2) The case "a body sent in another charset" still verifies over the real bytes and refuses the signature of the re-encoded text, but no longer asserts that the JSON is then decoded with the declared charset: the verifier of phase A reads JSON from the bytes as Jackson detects it (UTF-8, which is what Shopify sends) |
 | `ShopifySessionSchedulingTest` | — | 3 | The three Spring cases of `SessionCleanupSchedulingTest`, moved here with the auto-configuration (review finding 6) |
