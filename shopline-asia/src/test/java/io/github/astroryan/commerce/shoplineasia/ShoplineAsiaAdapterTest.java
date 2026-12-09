@@ -510,6 +510,21 @@ class ShoplineAsiaAdapterTest {
         assertThat(((CommerceException) failure).kind()).isEqualTo(ErrorKind.UNSUPPORTED);
     }
 
+    @Test
+    @DisplayName("A list that ignores previous_id and answers with the same page again fails instead of never ending")
+    void anIgnoredCursorEndsTheList() {
+        merchant("en", "TWD", "TW");
+        String firstPage = "{\"items\": [{\"id\": \"p3\", \"variations\": []}, {\"id\": \"p2\", \"variations\": []}]}";
+        answer(firstPage);
+        answer(firstPage);
+
+        Throwable failure = failure(() -> client.products().listAll(ProductQuery.builder().pageSize(2).build()));
+
+        assertThat(failure).isInstanceOf(CommerceException.class).hasMessageContaining("previous_id=p2");
+        assertThat(((CommerceException) failure).kind()).isEqualTo(ErrorKind.UNSUPPORTED);
+        assertThat(server.getRequestCount()).isEqualTo(3);
+    }
+
     // --- the store, the table, registration ---
 
     @Test
