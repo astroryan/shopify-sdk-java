@@ -171,6 +171,33 @@ final class ShoplineAsiaProductMapper {
         return values;
     }
 
+    /**
+     * The options of a variation by their dimension on the platform: the type of each of its variant
+     * options ({@code color}, {@code size}, {@code custom_1} to {@code custom_3}) with the option's
+     * value in the language. Unlike {@link Variant#optionValues()} this says which dimension a value
+     * belongs to in the platform's own terms, whatever the option is titled.
+     *
+     * @return null when it cannot be said: the variation names an option the product does not list,
+     *         an option has no type or no value in the language, or two of its options have one type
+     */
+    Map<String, String> optionsByType(io.github.astroryan.commerce.shoplineasia.openapi.model.Product product,
+                                      ProductVariation variation, String language) {
+        if (variation.getVariantOptionIds() == null || product.getVariantOptions() == null) {
+            return null;
+        }
+        Map<String, String> byType = new LinkedHashMap<>();
+        for (String id : variation.getVariantOptionIds()) {
+            GiftVariantOptionsItem option = product.getVariantOptions().stream()
+                .filter(candidate -> id != null && id.equals(candidate.getId())).findFirst().orElse(null);
+            String type = option == null ? null : option.getTypeRaw();
+            String value = option == null ? null : support.text(option.getNameTranslations(), language);
+            if (type == null || value == null || byType.put(type, value) != null) {
+                return null;
+            }
+        }
+        return byType;
+    }
+
     /** The title at the option's index; the option's type ({@code color}, {@code size}) when there is none. */
     private String optionName(io.github.astroryan.commerce.shoplineasia.openapi.model.Product product,
                               GiftVariantOptionsItem option, String language) {

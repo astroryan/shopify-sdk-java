@@ -19,6 +19,7 @@ import io.github.astroryan.commerce.shoplineasia.openapi.api.ProductsApi.UpdateP
 import io.github.astroryan.commerce.shoplineasia.openapi.model.CreateProductVariationBody;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.CreateProductVariationBodyVariantOptionsItem;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.GiftVariantOptionsItemType;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.ProductVariation;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateProductBody;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateProductPriceBody;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateProductVariationBody;
@@ -26,8 +27,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Variants of a SHOPLINE Asia product: its variations, or the product itself when it has none.
@@ -76,9 +79,10 @@ final class ShoplineAsiaVariantOperations implements VariantOperations {
      * {@code color} or {@code size} for an option of that name and {@code custom_1} to
      * {@code custom_3}, in the order of the request, for any other name. The value is written in
      * the store's default language. The answer is the whole product; the new variation is the one
-     * with the option values of the request. When the answer does not show which variation that is,
-     * the call fails with kind {@code PARTIAL_WRITE} and {@code resourceId()} = the product: the
-     * variation was created, and it is not reported as another one.
+     * whose options are those of the request, type by type, and which has the request's SKU when
+     * there is one. When the answer does not show for certain which variation that is, the call
+     * fails with kind {@code PARTIAL_WRITE} and {@code resourceId()} = the product: the variation
+     * was created, and it is not reported as another one.
      */
     @Override
     public Mono<Variant> create(String productId, CreateVariant request) {
@@ -114,40 +118,56 @@ final class ShoplineAsiaVariantOperations implements VariantOperations {
                 }
                 return support.api.products()
                     .createProductVariation(CreateProductVariationRequest.builder().productId(productId).body(body.build()).build())
-                    .map(product -> created(productId, request, mapper.variants(product, facts.defaultLanguage())));
+                    .map(product -> created(productId, request, types, product, facts.defaultLanguage()));
             });
         });
     }
 
     /**
      * The variation a create made, among the variations of the product the platform answered with.
-     * It is the one variation with the option values of the request, in the order of the request or
-     * in any order, or else the one variation with the SKU of the request. When neither names
-     * exactly one, the variation exists and cannot be told from the others: the call fails with kind
-     * {@code PARTIAL_WRITE} and the product's ID, and never reports another variation as the new one.
+     *
+     * <p>It is identified by what was sent, in the platform's own terms: the one variation whose
+     * options are, dimension by dimension, those of the request: for each variant option type that
+     * was sent ({@code color}, {@code size}, {@code custom_1} ..) the value that was sent in the
+     * store's default language, and no other option. The display values alone do not identify it:
+     * another variation can have the same values on the other dimensions ("Red / Blue" and
+     * "Blue / Red").
+     *
+     * <p>When the request has a SKU, it is a second, independent identifier, and the two must
+     * agree: the variation the options name must carry that SKU. The SKU never identifies a
+     * variation by itself.
+     *
+     * <p>In every other case (no variation or several with those options, an answer whose options
+     * cannot be read, a variation with the options and another SKU) the variation exists and cannot
+     * be told from the others for certain: the call fails with kind {@code PARTIAL_WRITE} and the
+     * product's ID, and never reports another variation as the new one.
      */
-    private Variant created(String productId, CreateVariant request, List<Variant> variants) {
-        List<String> wanted = request.optionValues().stream().map(OptionValue::value).toList();
-        List<Variant> sameValues = variants.stream()
-            .filter(variant -> variant.optionValues().stream().map(OptionValue::value).toList().equals(wanted)).toList();
-        if (sameValues.size() != 1) {
-            List<String> sorted = wanted.stream().sorted().toList();
-            sameValues = variants.stream().filter(variant -> variant.optionValues().stream().map(OptionValue::value)
-                .sorted().toList().equals(sorted)).toList();
+    private Variant created(String productId, CreateVariant request, List<String> types,
+                            io.github.astroryan.commerce.shoplineasia.openapi.model.Product product, String language) {
+        Map<String, String> sent = new LinkedHashMap<>();
+        for (int i = 0; i < types.size(); i++) {
+            sent.put(types.get(i), request.optionValues().get(i).value());
         }
-        if (sameValues.size() == 1) {
-            return sameValues.get(0);
-        }
-        List<Variant> sameSku = request.sku() == null ? List.of()
-            : variants.stream().filter(variant -> request.sku().equals(variant.sku())).toList();
-        if (sameSku.size() == 1) {
-            return sameSku.get(0);
+        List<ProductVariation> variations = product.getVariations() == null ? List.of() : product.getVariations();
+        List<ProductVariation> sameOptions = variations.stream()
+            .filter(variation -> sent.equals(mapper.optionsByType(product, variation, language))).toList();
+        String problem;
+        if (sameOptions.size() != 1) {
+            problem = (sameOptions.isEmpty() ? "none" : sameOptions.size()) + " of the product's " + variations.size()
+                + " variations has the options " + sent + " (the platform may return other values than were sent)";
+        } else if (request.sku() != null && !request.sku().equals(sameOptions.get(0).getSku())) {
+            problem = "the variation with the options " + sent + " (" + sameOptions.get(0).getId() + ") has the SKU "
+                + sameOptions.get(0).getSku() + ", not the SKU " + request.sku() + " that was sent, so it may be another one";
+        } else {
+            Variant created = find(mapper.variants(product, language), sameOptions.get(0).getId());
+            if (created != null) {
+                return created;
+            }
+            problem = "the answer has no variation with the ID " + sameOptions.get(0).getId();
         }
         throw CommerceException.builder(ErrorKind.PARTIAL_WRITE, "The variation was created on product " + productId
-                + ", but it cannot be told from the product's " + variants.size() + " variations: none, or more than one, has "
-                + "the option values " + wanted + (request.sku() != null ? " or the SKU " + request.sku() : "")
-                + " (the platform may return the values translated). Its ID is unknown. Read the product's variants "
-                + "before anything else: creating it again would add a second variation")
+                + ", but it cannot be told from the others for certain: " + problem + ". Its ID is unknown. Read the "
+                + "product's variants before anything else: creating it again would add a second variation")
             .store(support.store).resourceId(productId).build();
     }
 

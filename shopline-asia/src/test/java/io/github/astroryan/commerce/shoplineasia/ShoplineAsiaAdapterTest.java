@@ -387,19 +387,103 @@ class ShoplineAsiaAdapterTest {
             .formatted(labelOfNew, twd(900), skuOfNew, twd(900), twd(900));
     }
 
+    // Corrected by the re-review of 2026-12-10: this test held that a variation whose option value is not the
+    // one that was sent is still the new one when it alone has the request's SKU. The options and the SKU are
+    // two identifiers, and when they do not agree the variation is not identified
     @Test
-    @DisplayName("A created variation is the one with the request's option values, or else the one with its SKU, never just the last")
-    void aCreatedVariationIsIdentifiedByItsOptionValuesOrItsSku() {
+    @DisplayName("A created variation is the one with the request's options and its SKU together, never just the last or the one with the SKU")
+    void aCreatedVariationIsIdentifiedByItsOptionsAndItsSkuTogether() {
         CreateVariant large = CreateVariant.builder().sku("shirt-l").price(Money.of("900", "TWD"))
             .optionValues(List.of(new OptionValue("Size", "L"))).build();
         merchant("zh-hant", "TWD", "TW");
         // The new variation is not the last one of the answer
         answer(productWithThreeVariations("L", "shirt-l"));
-        // The platform shows the value translated: the SKU of the request still names the variation
+        // The platform shows another value than was sent: the SKU alone does not name the variation
         answer(productWithThreeVariations("大", "shirt-l"));
+        // The options name a variation that has another SKU than was sent
+        answer(productWithThreeVariations("L", "shirt-xl"));
 
         assertThat(client.variants().create("p1", large).block(TIMEOUT).id()).isEqualTo("v-l");
-        assertThat(client.variants().create("p1", large).block(TIMEOUT).id()).isEqualTo("v-l");
+        for (int i = 0; i < 2; i++) {
+            assertThat(failure(() -> client.variants().create("p1", large))).isInstanceOfSatisfying(CommerceException.class, partial -> {
+                assertThat(partial.kind()).isEqualTo(ErrorKind.PARTIAL_WRITE);
+                assertThat(partial.resourceId()).isEqualTo("p1");
+            });
+        }
+        // Without a SKU in the request the options alone identify it
+        answer(productWithThreeVariations("L", "whatever-the-platform-gave"));
+        assertThat(client.variants().create("p1", CreateVariant.builder().price(Money.of("900", "TWD"))
+            .optionValues(List.of(new OptionValue("Size", "L"))).build()).block(TIMEOUT).id()).isEqualTo("v-l");
+    }
+
+    /** Two variations with the same two display values on opposite dimensions; the option IDs of each in the order given. */
+    private static String productWithMirroredVariations(String optionIdsOfOld, String optionIdsOfNew, String skuOfOld, String skuOfNew) {
+        return """
+            {"id": "p1", "field_titles": [{"index": 0, "key": "color", "label": "Outside"}, {"index": 1, "key": "custom_1", "label": "Inside"}],
+             "variant_options": [
+               {"id": "out-red", "index": 0, "type": "color", "name_translations": {"zh-hant": "Red"}},
+               {"id": "out-blue", "index": 0, "type": "color", "name_translations": {"zh-hant": "Blue"}},
+               {"id": "in-red", "index": 1, "type": "custom_1", "name_translations": {"zh-hant": "Red"}},
+               {"id": "in-blue", "index": 1, "type": "custom_1", "name_translations": {"zh-hant": "Blue"}}],
+             "variations": [
+               {"id": "v-old", "sku": "%s", "price": %s, "variant_option_ids": [%s]},
+               {"id": "v-new", "sku": "%s", "price": %s, "variant_option_ids": [%s]}]}"""
+            .formatted(skuOfOld, twd(900), optionIdsOfOld, skuOfNew, twd(900), optionIdsOfNew);
+    }
+
+    // Re-review of 2026-12-10: the display values were compared without their dimension, so the older variation
+    // "Red outside, Blue inside" was reported as the new "Blue outside, Red inside" when the platform listed
+    // its option IDs in the order of the request's values
+    @Test
+    @DisplayName("A created variation is told from one with the same values on the opposite options")
+    void aCreatedVariationIsToldFromOneWithTheSameValuesOnTheOtherDimensions() throws InterruptedException {
+        // New: Blue outside (color), Red inside (custom_1). Old: Red outside, Blue inside
+        CreateVariant blueOutside = CreateVariant.builder().sku("jacket-blue-red").price(Money.of("900", "TWD"))
+            .optionValues(List.of(new OptionValue("Color", "Blue"), new OptionValue("Inside", "Red"))).build();
+        merchant("zh-hant", "TWD", "TW");
+        // The old variation's option IDs arrive in the order of the request's values, the new one's reversed
+        answer(productWithMirroredVariations("\"in-blue\", \"out-red\"", "\"in-red\", \"out-blue\"", "jacket-red-blue", "jacket-blue-red"));
+        // The same without a SKU in the request and with the IDs in the platform's own order
+        answer(productWithMirroredVariations("\"out-red\", \"in-blue\"", "\"out-blue\", \"in-red\"", "jacket-red-blue", "other"));
+
+        Variant created = client.variants().create("p1", blueOutside).block(TIMEOUT);
+        assertThat(created.id()).isEqualTo("v-new");
+        assertThat(created.optionValues()).containsExactlyInAnyOrder(new OptionValue("Outside", "Blue"), new OptionValue("Inside", "Red"));
+        assertThat(client.variants().create("p1", CreateVariant.builder().price(Money.of("900", "TWD"))
+            .optionValues(blueOutside.optionValues()).build()).block(TIMEOUT).id()).isEqualTo("v-new");
+
+        // What was sent names the dimensions by the platform's types
+        sent();
+        assertThat(body(sent()).path("variant_options"))
+            .isEqualTo(json("[{\"type\":\"color\",\"name_translations\":{\"zh-hant\":\"Blue\"}},"
+                + "{\"type\":\"custom_1\",\"name_translations\":{\"zh-hant\":\"Red\"}}]"));
+    }
+
+    @Test
+    @DisplayName("A created variation whose options and SKU name two different variations is a partial write with the product's ID")
+    void aConflictOfOptionsAndSkuIsAPartialWrite() {
+        CreateVariant blueOutside = CreateVariant.builder().sku("jacket-blue-red").price(Money.of("900", "TWD"))
+            .optionValues(List.of(new OptionValue("Color", "Blue"), new OptionValue("Inside", "Red"))).build();
+        merchant("zh-hant", "TWD", "TW");
+        // The options name v-new, the SKU that was sent is on v-old
+        answer(productWithMirroredVariations("\"out-red\", \"in-blue\"", "\"out-blue\", \"in-red\"", "jacket-blue-red", "jacket-red-blue"));
+        // Both variations have the options that were sent (the platform listed one option twice): none is chosen
+        answer(productWithMirroredVariations("\"out-blue\", \"in-red\"", "\"out-blue\", \"in-red\"", "jacket-blue-red", "jacket-blue-red"));
+        // A variation with an option the product does not list cannot be read, so it is not the one
+        answer(productWithMirroredVariations("\"out-red\", \"in-blue\"", "\"out-blue\", \"gone\"", "x", "jacket-blue-red"));
+        // One more dimension than was sent is another variation
+        answer(productWithMirroredVariations("\"out-red\", \"in-blue\"", "\"out-blue\"", "x", "jacket-blue-red"));
+
+        for (int i = 0; i < 4; i++) {
+            Throwable failure = failure(() -> client.variants().create("p1", blueOutside));
+            assertThat(failure).as("answer %d", i).isInstanceOfSatisfying(CommerceException.class, partial -> {
+                assertThat(partial.kind()).isEqualTo(ErrorKind.PARTIAL_WRITE);
+                assertThat(partial.resourceId()).isEqualTo("p1");
+                assertThat(partial.store()).isEqualTo(STORE);
+            });
+            assertThat(failure).hasMessageContaining("was created on product p1").hasMessageContaining("Its ID is unknown");
+        }
+        assertThat(server.getRequestCount()).isEqualTo(5);
     }
 
     @Test
