@@ -1,0 +1,19 @@
+{
+  "paths": {
+    "/products/search": {
+      "post": {
+        "x-commerce-replay-safety": "SAFE"
+      }
+    },
+    "/products/locked_inventory_count": {
+      "post": {
+        "x-commerce-replay-safety": "SAFE"
+      }
+    },
+    "/orders/{order_id}/app_metafields/{metafield_id}": {
+      "delete": {
+        "tags": ["Order App Metafields"]
+      }
+    }
+  }
+}
