@@ -18,6 +18,7 @@ import io.github.astroryan.commerce.http.RequestAuthorizer;
 import io.github.astroryan.commerce.http.RestCall;
 import io.github.astroryan.commerce.http.RestInvoker;
 import io.github.astroryan.commerce.http.RestResponse;
+import io.github.astroryan.commerce.spi.CommerceAdapter;
 import reactor.core.publisher.Mono;
 
 import java.time.Clock;
@@ -55,8 +56,9 @@ public final class Cafe24 {
     private final ApiCallExecutor admin;
     private final ApiCallExecutor front;
     private final ApiCallExecutor customer;
+    private final Cafe24Adapter adapter;
 
-    private Cafe24(Cafe24App app, CommerceRuntime runtime, String baseUrl) {
+    private Cafe24(Cafe24App app, CommerceRuntime runtime, String baseUrl, Clock clock) {
         this.app = Objects.requireNonNull(app, "app");
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.urls = new Cafe24Urls(baseUrl);
@@ -66,10 +68,11 @@ public final class Cafe24 {
         this.admin = executor(Cafe24Authorizer.admin()).tokens(tokens).build();
         this.front = executor(Cafe24Authorizer.front(app)).build();
         this.customer = executor(Cafe24Authorizer.customer()).build();
+        this.adapter = new Cafe24Adapter(this, runtime, clock);
     }
 
     public static Cafe24 create(Cafe24App app, CommerceRuntime runtime) {
-        return new Cafe24(app, runtime, null);
+        return new Cafe24(app, runtime, null, Clock.systemUTC());
     }
 
     /**
@@ -77,7 +80,20 @@ public final class Cafe24 {
      *                authorization included, go to it plus the path Cafe24 documents (a mock server)
      */
     public static Cafe24 create(Cafe24App app, CommerceRuntime runtime, String baseUrl) {
-        return new Cafe24(app, runtime, Objects.requireNonNull(baseUrl, "baseUrl"));
+        return new Cafe24(app, runtime, Objects.requireNonNull(baseUrl, "baseUrl"), Clock.systemUTC());
+    }
+
+    /** For tests: {@code clock} is the adapter's "now", the end of an order search without {@code createdBefore}. */
+    static Cafe24 create(Cafe24App app, CommerceRuntime runtime, String baseUrl, Clock clock) {
+        return new Cafe24(app, runtime, baseUrl, clock);
+    }
+
+    /**
+     * The adapter of this platform for {@code Commerce.of(..)}: the unified API of a mall on its
+     * Admin client. Always the same object; it keeps the shops of each mall it has read.
+     */
+    public CommerceAdapter adapter() {
+        return adapter;
     }
 
     // One executor per API: it holds the throttle of every mall for that API

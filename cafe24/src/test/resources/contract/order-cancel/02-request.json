@@ -1,0 +1,10 @@
+{
+ "headers": {
+  "X-Cafe24-Api-Version": "2026-09-01"
+ },
+ "method": "GET",
+ "path": "/api/v2/admin/orders/20190805-0000011",
+ "query": {
+  "embed": "items,receivers,buyer"
+ }
+}

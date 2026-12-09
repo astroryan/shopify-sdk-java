@@ -1,0 +1,3 @@
+Written by cafe24/spec/tools/contract_fixtures.py from cafe24/spec/admin-2026-09-01.json. No response was recorded from a mall.
+01-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getOrdersCount); changed: count: the number of orders of the next response
+02-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getOrders); changed: order_id and order_date of each order; "items" added: the example of getOrdersByOrderIdItems

@@ -1,0 +1,17 @@
+{
+ "body": {
+  "request": {
+   "description": "<p>sdk-contract</p>",
+   "display": "T",
+   "price": "11000.00",
+   "product_name": "sdk-contract-product",
+   "selling": "T",
+   "supply_price": "9000.00"
+  }
+ },
+ "headers": {
+  "X-Cafe24-Api-Version": "2026-09-01"
+ },
+ "method": "POST",
+ "path": "/api/v2/admin/products"
+}

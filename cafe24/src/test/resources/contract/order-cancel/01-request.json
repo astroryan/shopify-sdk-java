@@ -1,0 +1,15 @@
+{
+ "body": {
+  "request": {
+   "payment_gateway_cancel": "F",
+   "reason": "sdk-contract-cancel",
+   "recover_inventory": "T",
+   "status": "canceled"
+  }
+ },
+ "headers": {
+  "X-Cafe24-Api-Version": "2026-09-01"
+ },
+ "method": "POST",
+ "path": "/api/v2/admin/orders/20190805-0000011/cancellation"
+}

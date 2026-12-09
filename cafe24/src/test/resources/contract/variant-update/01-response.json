@@ -1,0 +1,71 @@
+{
+ "body": {
+  "shops": [
+   {
+    "active": "T",
+    "base_domain": "sampleid.cafe24.com",
+    "business_country_code": "KR",
+    "channel": "",
+    "currency_code": "KRW",
+    "currency_name": "South Korean Won (KRW)",
+    "date_format": "YYYY-MM-DD",
+    "default": "T",
+    "is_https_active": "T",
+    "language_code": "ko_KR",
+    "language_name": "Korean",
+    "mobile_skin_no": 2,
+    "pc_skin_no": 1,
+    "primary_domain": "samplemall.com",
+    "reference_currency_code": "",
+    "reference_currency_name": null,
+    "shop_name": "My Shop",
+    "shop_no": 1,
+    "site_connect": "T",
+    "slave_domain": [
+     "sampledomain1.com",
+     "ko.sampledomain1.com"
+    ],
+    "time_format": "hh:mm:ss",
+    "timezone": "Asia/Seoul",
+    "timezone_name": "(UTC+09:00) Seoul",
+    "unit_system": "metric",
+    "use_reference_currency": "F",
+    "use_translation": "F",
+    "weight_unit": "kg"
+   },
+   {
+    "active": "T",
+    "base_domain": "sampleid.cafe24.com/shop2",
+    "business_country_code": "KR",
+    "channel": "",
+    "currency_code": "USD",
+    "currency_name": "United States Dollar (USD)",
+    "date_format": "MM-DD-YYYY",
+    "default": "F",
+    "is_https_active": "T",
+    "language_code": "en_US",
+    "language_name": "English",
+    "mobile_skin_no": 4,
+    "pc_skin_no": 3,
+    "primary_domain": "en.samplemall.com",
+    "reference_currency_code": "",
+    "reference_currency_name": null,
+    "shop_name": "My Shop USA",
+    "shop_no": 2,
+    "site_connect": "T",
+    "slave_domain": [
+     "sampledomain2.com",
+     "en.sampledomain2.com"
+    ],
+    "time_format": "hh:mm:ss",
+    "timezone": "America/Los_Angeles",
+    "timezone_name": "(UTC-08:00) Pacific Time (US & Canada)",
+    "unit_system": "imperial",
+    "use_reference_currency": "F",
+    "use_translation": "T",
+    "weight_unit": "lb"
+   }
+  ]
+ },
+ "status": 200
+}

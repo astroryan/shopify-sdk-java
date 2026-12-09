@@ -1,0 +1,236 @@
+{
+ "body": {
+  "product": {
+   "additional_information": [
+    {
+     "key": "custom_option1",
+     "name": "gift option",
+     "value": "Yes"
+    }
+   ],
+   "additional_price": "0.00",
+   "adult_certification": "F",
+   "approve_status": "C",
+   "brand_code": "B0000000",
+   "buy_group_list": [
+    8,
+    9
+   ],
+   "buy_limit_by_product": "T",
+   "buy_limit_type": "F",
+   "buy_member_id_list": [
+    "sampleid",
+    "testid"
+   ],
+   "buy_unit": 1,
+   "buy_unit_type": "O",
+   "category": [
+    {
+     "category_no": 27,
+     "new": "T",
+     "recommend": "F"
+    },
+    {
+     "category_no": 28,
+     "new": "F",
+     "recommend": "T"
+    }
+   ],
+   "classification_code": "C000000A",
+   "clearance_category_code": "ACAB0000",
+   "clearance_category_eng": "Necklaces",
+   "clearance_category_kor": "주얼리 > 목걸이",
+   "cloth_fabric": null,
+   "country_hscode": {
+    "CHN": "43031020",
+    "JPN": "430310011"
+   },
+   "created_date": "2018-01-18T11:19:27+09:00",
+   "cultural_tax_deduction": "F",
+   "custom_product_code": "",
+   "description": "<p>sdk-contract</p>",
+   "detail_image": "https://{domain}/web/product/big/201711/20_shop1_750339.png",
+   "display": "T",
+   "eng_product_name": "iPhone Ten",
+   "english_product_material": null,
+   "except_member_points": "F",
+   "exchange_info": "Sample exchange info. You have to exchange.",
+   "exchange_info_by_product": "T",
+   "expiration_date": {
+    "end_date": "2017-09-14",
+    "start_date": "2017-09-08"
+   },
+   "exposure_group_list": [
+    8,
+    9
+   ],
+   "exposure_limit_type": "M",
+   "has_option": "F",
+   "hscode": "4303101990",
+   "icon": null,
+   "icon_show_period": {
+    "end_date": "2017-11-02T16:00:00+09:00",
+    "start_date": "2017-10-30T09:00:00+09:00"
+   },
+   "image_upload_type": "A",
+   "internal_product_name": "Sample Internal product name",
+   "list_icon": {
+    "new_icon": true,
+    "recommend_icon": true,
+    "soldout_icon": true
+   },
+   "list_image": "https://{domain}/web/product/medium/201711/20_shop1_750339.png",
+   "made_date": "",
+   "made_in_code": "KR",
+   "main": [
+    3,
+    2
+   ],
+   "manufacturer_code": "M0000000",
+   "margin_rate": "10.00",
+   "market_sync": "F",
+   "maximum_quantity": 0,
+   "minimum_quantity": 1,
+   "mobile_description": "Sample Mobile Description.",
+   "model_name": "A1865",
+   "naverpay_type": "C",
+   "option_type": "T",
+   "order_quantity_limit_type": "O",
+   "origin_classification": "F",
+   "origin_place_code": 1798,
+   "origin_place_no": 1798,
+   "origin_place_value": "",
+   "payment_info": "Sample payment info. You have to Pay.",
+   "payment_info_by_product": "T",
+   "points_amount": [
+    {
+     "payment_method": "cash",
+     "points_rate": "0.00%"
+    },
+    {
+     "payment_method": "mileage",
+     "points_rate": "0.00%"
+    }
+   ],
+   "points_by_product": "T",
+   "points_setting_by_payment": "C",
+   "prepaid_shipping_fee": "B",
+   "price": "11000.00",
+   "price_content": null,
+   "price_excluding_tax": "1000.00",
+   "product_code": "P00000BB",
+   "product_condition": "U",
+   "product_material": "",
+   "product_name": "sdk-contract-product",
+   "product_no": 28,
+   "product_shipping_type": "D",
+   "product_tag": [
+    "edu",
+    "sample"
+   ],
+   "product_tax_type_text": null,
+   "product_used_month": 2,
+   "product_volume": {
+    "product_height": "5.5cm",
+    "product_length": "7cm",
+    "product_width": "3cm",
+    "use_product_volume": "T"
+   },
+   "product_weight": "0.10",
+   "project_no": [
+    31,
+    32
+   ],
+   "relational_product": [
+    {
+     "interrelated": "T",
+     "product_no": 17
+    },
+    {
+     "interrelated": "F",
+     "product_no": 19
+    }
+   ],
+   "release_date": "",
+   "repurchase_restriction": "F",
+   "retail_price": "0.00",
+   "select_one_by_option": "F",
+   "selling": "T",
+   "separated_mobile_description": "T",
+   "service_info": "Sample service info. You have to service.",
+   "service_info_by_product": "T",
+   "set_product_type": null,
+   "shipping_area": "All around World",
+   "shipping_calculation": "M",
+   "shipping_fee_by_product": "T",
+   "shipping_fee_type": "W",
+   "shipping_info": "Sample shipping info. You have to ship.",
+   "shipping_info_by_product": "T",
+   "shipping_method": "01",
+   "shipping_period": {
+    "maximum": 7,
+    "minimum": 3
+   },
+   "shipping_rates": [
+    {
+     "shipping_fee": "100.00",
+     "shipping_rates_max": "1.00",
+     "shipping_rates_min": "0.00"
+    },
+    {
+     "shipping_fee": "200.00",
+     "shipping_rates_max": "2.00",
+     "shipping_rates_min": "1.00"
+    }
+   ],
+   "shipping_scope": "A",
+   "shop_no": 1,
+   "simple_description": "This is Product Description.",
+   "single_purchase": "F",
+   "single_purchase_restriction": "F",
+   "size_guide": {
+    "default": "Male",
+    "description": null,
+    "type": "default",
+    "use": "T"
+   },
+   "small_image": "https://{domain}/web/product/small/201711/20_shop1_750339.png",
+   "sold_out": "F",
+   "soldout_message": "Sold out",
+   "summary_description": "This is Product Summary.",
+   "supplier_code": "S000000A",
+   "supply_price": "9000.00",
+   "supply_product_name": "iphone A1865 fdd lte",
+   "tax_calculation": "M",
+   "tax_rate": 10,
+   "tax_type": "A",
+   "tiny_image": "https://{domain}/web/product/tiny/201711/20_shop1_750339.png",
+   "translated_additional_description": "This is a translated additional description of product.",
+   "translated_description": "This is a translated description of product.",
+   "trend_code": "T0000000",
+   "updated_date": "2018-01-19T11:19:27+09:00",
+   "use_kakaopay": "T",
+   "use_naverpay": "T",
+   "variants": [
+    {
+     "additional_amount": "0.00",
+     "custom_variant_code": "",
+     "display": "T",
+     "display_order": 1,
+     "display_soldout": "T",
+     "image": "https://{domain}/web/product/medium/202402/b51c97e46192e6e2b97732cf196829ed.jpg",
+     "important_inventory": "A",
+     "inventory_control_type": "A",
+     "options": null,
+     "quantity": 0,
+     "safety_inventory": 7,
+     "selling": "T",
+     "shop_no": 1,
+     "use_inventory": "F",
+     "variant_code": "P00000BB000A"
+    }
+   ]
+  }
+ },
+ "status": 200
+}

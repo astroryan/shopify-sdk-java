@@ -1,0 +1,13 @@
+{
+ "body": {
+  "request": {
+   "shipping_company_code": "0001",
+   "tracking_no": "sdk-contract-101080904"
+  }
+ },
+ "headers": {
+  "X-Cafe24-Api-Version": "2026-09-01"
+ },
+ "method": "PUT",
+ "path": "/api/v2/admin/orders/20180627-0000017/shipments/D-20180627-0000017-00"
+}

@@ -1,0 +1,16 @@
+{
+ "body": {
+  "inventory": {
+   "display_soldout": "F",
+   "important_inventory": "A",
+   "inventory_control_type": "B",
+   "origin_code": "W00000BT",
+   "quantity": 5,
+   "safety_inventory": 0,
+   "shop_no": 1,
+   "use_inventory": "T",
+   "variant_code": "P00000BB000A"
+  }
+ },
+ "status": 200
+}
