@@ -1,0 +1,83 @@
+package io.github.astroryan.commerce.cafe24;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The credentials of one Cafe24 app, from the Cafe24 Developer Center. One app serves every mall
+ * that installed it.
+ *
+ * @param scopes      the Admin scopes the app asks for, without the {@code mall.} prefix:
+ *                    {@code read_product}, {@code write_order}
+ * @param redirectUri the callback URL registered for the app; null when the application never runs
+ *                    the authorization flow itself
+ * @param webhookKey  the webhook verification key; null when the application receives no webhooks
+ * @param frontApiKey the Front API key; null to call the Front API with the client ID alone, which
+ *                    Cafe24 counts as unauthenticated and limits more strictly
+ */
+public record Cafe24App(String clientId, String clientSecret, List<String> scopes, String redirectUri,
+                        String webhookKey, String frontApiKey) {
+
+    public Cafe24App {
+        Objects.requireNonNull(clientId, "clientId");
+        Objects.requireNonNull(clientSecret, "clientSecret");
+        scopes = scopes != null ? List.copyOf(scopes) : List.of();
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** Never prints a secret or a key. */
+    @Override
+    public String toString() {
+        return "Cafe24App[clientId=" + clientId + ", scopes=" + scopes + "]";
+    }
+
+    public static final class Builder {
+
+        private String clientId;
+        private String clientSecret;
+        private List<String> scopes;
+        private String redirectUri;
+        private String webhookKey;
+        private String frontApiKey;
+
+        private Builder() {
+        }
+
+        public Builder clientId(String clientId) {
+            this.clientId = clientId;
+            return this;
+        }
+
+        public Builder clientSecret(String clientSecret) {
+            this.clientSecret = clientSecret;
+            return this;
+        }
+
+        public Builder scopes(String... scopes) {
+            this.scopes = List.of(scopes);
+            return this;
+        }
+
+        public Builder redirectUri(String redirectUri) {
+            this.redirectUri = redirectUri;
+            return this;
+        }
+
+        public Builder webhookKey(String webhookKey) {
+            this.webhookKey = webhookKey;
+            return this;
+        }
+
+        public Builder frontApiKey(String frontApiKey) {
+            this.frontApiKey = frontApiKey;
+            return this;
+        }
+
+        public Cafe24App build() {
+            return new Cafe24App(clientId, clientSecret, scopes, redirectUri, webhookKey, frontApiKey);
+        }
+    }
+}
