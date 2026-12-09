@@ -10,7 +10,7 @@ examples of the stored specification where it has one, and written by hand where
 
 | Part | Where | Size |
 | - | - | - |
-| Adapter: the 29 unified operations on the generated Admin REST client | `shopline-global/…/shoplineglobal/adapter/` (16 classes; one is public, `ShoplineGlobalAdapter`) | 29 of 29 supported |
+| Adapter: the 29 unified operations on the generated Admin REST client | `shopline-global/…/shoplineglobal/adapter/` (17 classes; one is public, `ShoplineGlobalAdapter`) | 29 of 29 supported |
 | Extension classes | `…/shoplineglobal/ext/` (5 records and `ShoplineGlobalExtensionTypes`, named in `META-INF/services`) | section 4 |
 | `ShoplineGlobal.adapter()` | the entry class; one adapter per entry | — |
 | Storefront GraphQL client (`SG-GEN` step 2) | generated into `…/shoplineglobal/storefront/v20260901/` by `commerce.graphql-client`; `ShoplineGlobalStorefront` in `…/graphql/`; `ShoplineGlobal.storefront(store, token)` | 317 types, 61 queries, 52 mutations |
@@ -265,7 +265,7 @@ both times successfully. Counts from the result files:
 
 | # | Design or guide says | Built | Why |
 | - | - | - | - |
-| 1 | Adapter classes package-private in the module's root package (guide 4.4, rule 8) | Package `shoplineglobal.adapter` as design 9.2 names it; `ShoplineGlobalAdapter` is public with a public constructor ("made by `ShoplineGlobal.adapter()`"), the other 15 classes are package-private | The two texts cannot both hold: a class in `adapter/` that the entry class constructs must be public. The root package keeps only the entry and the app |
+| 1 | Adapter classes package-private in the module's root package (guide 4.4, rule 8) | Package `shoplineglobal.adapter` as design 9.2 names it; `ShoplineGlobalAdapter` is public with a public constructor ("made by `ShoplineGlobal.adapter()`"), the other 16 classes are package-private | The two texts cannot both hold: a class in `adapter/` that the entry class constructs must be public. The root package keeps only the entry and the app |
 | 2 | Variant `price` = `price` (5.4) | `Money(price, the store's currency)`; the store is read once per store (section 3) | The platform sends no currency with a product price. The guide (4.4) names the shop currency as the per-store state an adapter keeps; the design says it only for Cafe24 |
 | 3 | `VARIANT_LIST`, `VARIANT_GET` by the variant operations (report 31, 10.2) | Read from the product | Only the product has the option names the unified variant needs (section 3) |
 | 4 | Extensions: `ShoplineGlobalProduct`, `ShoplineGlobalOrder`, `ShoplineGlobalCustomer` (5.4, 5.6, 5.8) | Also `ShoplineGlobalVariant` and `ShoplineGlobalFulfillment`; `rawStatus` on the product | The variant extension carries `inventory_item_id` (needed to drop to the native inventory calls) and the stock tracking switch; the fulfillment one carries the raw status, as rule 5 of the guide asks (a cancelled shipment reads as `UNKNOWN`) |
@@ -419,7 +419,7 @@ The items of report `31`, section 9, stand. New with the adapter; each is one co
    failure. Not changed now: it is a rule for all 446 operations.
 4. **The currency read** (deviation 2): accept one hidden read per store, or give the currency in configuration
    (`ShoplineGlobalApp` or per store)? With many stores the read is one request each per application start.
-5. **The public adapter class** (deviation 1): keep `adapter/` with one public class, or move the sixteen classes
+5. **The public adapter class** (deviation 1): keep `adapter/` with one public class, or move the seventeen classes
    into the root package as the guide says?
 6. **The line total** (deviation 7): computed, or `null` because the platform has no such field?
 7. **Inventory costs two requests per call.** A map from variant to inventory item in the adapter would halve it,
