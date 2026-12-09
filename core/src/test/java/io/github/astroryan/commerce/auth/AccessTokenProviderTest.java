@@ -250,6 +250,132 @@ class AccessTokenProviderTest {
         assertThat(events).extracting(TokenEvent::outcome).containsExactly(TokenEvent.Outcome.NOT_SAVED);
     }
 
+    /**
+     * A store over a database whose write the test lets happen or fail. Like a store may, it lets
+     * the callers that arrive while a refresh runs share that run.
+     */
+    private static final class StoreWithAControlledCommit extends InMemoryTokenStore {
+        final Sinks.Empty<Void> commit = Sinks.empty();
+        final AtomicInteger runs = new AtomicInteger();
+        private Mono<StoreToken> running;
+
+        @Override
+        public synchronized Mono<StoreToken> refreshExclusively(StoreRef store, StoreToken seen,
+                                                                Function<StoreToken, Mono<StoreToken>> refresher) {
+            if (running == null) {
+                runs.incrementAndGet();
+                running = refresher.apply(seen)
+                    .flatMap(fresh -> commit.asMono().then(save(store, fresh)).thenReturn(fresh))
+                    .cache();
+            }
+            return running;
+        }
+    }
+
+    // Re-review of 2026-12-10: each subscriber had its own view of the rotation, so the outcome and the
+    // notification depended on which subscriber the store's shared run happened to belong to
+    @Test
+    @DisplayName("Two callers of one refresh get the same token, and the listener hears REFRESHED once, after the commit")
+    void twoCallersOfOneRefreshShareItsOutcome() throws Exception {
+        StoreWithAControlledCommit database = new StoreWithAControlledCommit();
+        database.save(STORE, token("old", Duration.ofMinutes(1))).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+        AccessTokenProvider provider = new AccessTokenProvider(database, refresher(platform.asMono()), List.of(listener), CLOCK);
+
+        CompletableFuture<StoreToken> first = provider.token(STORE).toFuture();
+        CompletableFuture<StoreToken> second = provider.token(STORE).toFuture();
+
+        // The platform rotates the pair; the store has not written it yet
+        platform.tryEmitValue(token("new", Duration.ofHours(2)));
+        assertThat(first).isNotDone();
+        assertThat(second).isNotDone();
+        assertThat(events).isEmpty();
+
+        database.commit.tryEmitEmpty();
+
+        assertThat(first.get(10, TimeUnit.SECONDS).accessToken()).isEqualTo("access-new");
+        assertThat(second.get(10, TimeUnit.SECONDS)).isSameAs(first.get());
+        assertThat(refreshes).hasValue(1);
+        assertThat(database.runs).hasValue(1);
+        assertThat(events).extracting(TokenEvent::outcome).containsExactly(TokenEvent.Outcome.REFRESHED);
+    }
+
+    @Test
+    @DisplayName("A commit that fails is TOKEN_NOT_SAVED for every caller of the refresh, and the listener hears NOT_SAVED once")
+    void aCommitFailureIsTheSameErrorForEveryCaller() {
+        StoreWithAControlledCommit database = new StoreWithAControlledCommit();
+        database.save(STORE, token("old", Duration.ofMinutes(1))).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+        AccessTokenProvider provider = new AccessTokenProvider(database, refresher(platform.asMono()), List.of(listener), CLOCK);
+        IllegalStateException databaseDown = new IllegalStateException("database down");
+
+        CompletableFuture<StoreToken> first = provider.token(STORE).toFuture();
+        CompletableFuture<StoreToken> second = provider.refreshRejected(STORE, token("old", Duration.ofMinutes(1))).toFuture();
+        CompletableFuture<StoreToken> third = provider.refreshNow(STORE).toFuture();
+        platform.tryEmitValue(token("new", Duration.ofHours(2)));
+        database.commit.tryEmitError(databaseDown);
+
+        List<Throwable> failures = new ArrayList<>();
+        for (CompletableFuture<StoreToken> caller : List.of(first, second, third)) {
+            assertThatThrownBy(() -> caller.get(10, TimeUnit.SECONDS)).satisfies(error -> failures.add(error.getCause()));
+        }
+        assertThat(failures).allSatisfy(failure -> {
+            assertThat(failure).isInstanceOf(CommerceException.class).hasCause(databaseDown);
+            assertThat(((CommerceException) failure).kind()).isEqualTo(ErrorKind.TOKEN_NOT_SAVED);
+        });
+        assertThat(failures.get(1)).isSameAs(failures.get(0));
+        assertThat(failures.get(2)).isSameAs(failures.get(0));
+        assertThat(refreshes).hasValue(1);
+        assertThat(events).extracting(TokenEvent::outcome).containsExactly(TokenEvent.Outcome.NOT_SAVED);
+    }
+
+    @Test
+    @DisplayName("A refresh whose first caller cancels still ends, is stored, and is reported once to the listener and to the caller that waits")
+    void aRefreshOutlivesTheCallerThatStartedIt() throws Exception {
+        store.save(STORE, token("old", Duration.ofMinutes(1))).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+        AccessTokenProvider provider = provider(refresher(platform.asMono()));
+
+        reactor.core.Disposable initiator = provider.token(STORE).subscribe();
+        CompletableFuture<StoreToken> waiter = provider.token(STORE).toFuture();
+        initiator.dispose();
+        platform.tryEmitValue(token("new", Duration.ofHours(2)));
+
+        assertThat(waiter.get(10, TimeUnit.SECONDS).accessToken()).isEqualTo("access-new");
+        assertThat(store.load(STORE).block().accessToken()).isEqualTo("access-new");
+        assertThat(refreshes).hasValue(1);
+        assertThat(events).extracting(TokenEvent::outcome).containsExactly(TokenEvent.Outcome.REFRESHED);
+    }
+
+    @Test
+    @DisplayName("A refresh whose only caller cancels is still stored and reported")
+    void aRefreshWithoutAnyCallerLeftIsStillReported() {
+        store.save(STORE, token("old", Duration.ofMinutes(1))).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+
+        provider(refresher(platform.asMono())).token(STORE).subscribe().dispose();
+        platform.tryEmitValue(token("new", Duration.ofHours(2)));
+
+        assertThat(store.load(STORE).block().accessToken()).isEqualTo("access-new");
+        assertThat(events).extracting(TokenEvent::outcome).containsExactly(TokenEvent.Outcome.REFRESHED);
+    }
+
+    @Test
+    @DisplayName("A caller that arrives after a refresh ended starts a new one; an old outcome is not handed out again")
+    void anEndedRefreshIsNotReused() {
+        StoreToken old = token("old", Duration.ofMinutes(1));
+        store.save(STORE, old).block();
+        CommerceException unavailable = CommerceException.builder(ErrorKind.SERVER, "HTTP 503").httpStatus(503).build();
+        AtomicInteger attempt = new AtomicInteger();
+        AccessTokenProvider provider = provider(refresher(Mono.defer(() -> attempt.getAndIncrement() == 0
+            ? Mono.error(unavailable) : Mono.just(token("new", Duration.ofHours(2))))));
+
+        StepVerifier.create(provider.token(STORE)).expectErrorSatisfies(error -> assertThat(error).isSameAs(unavailable)).verify(TIMEOUT);
+        // The same provider, the same token seen: the failure of the first refresh is not the answer
+        assertThat(provider.token(STORE).block(TIMEOUT).accessToken()).isEqualTo("access-new");
+        assertThat(refreshes).hasValue(2);
+    }
+
     @Test
     @DisplayName("A token store that fails before the platform was asked passes its failure on unchanged")
     void aStoreFailureBeforeTheRefreshIsPassedOn() {

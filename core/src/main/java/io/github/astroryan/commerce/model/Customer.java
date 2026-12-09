@@ -18,6 +18,12 @@ public record Customer(StoreRef store, String id, String email, String phone, St
                        String lastName, Address defaultAddress, Instant createdAt, Instant updatedAt,
                        Extensions<CustomerExtension> extensions) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public Customer {
         extensions = extensions == null ? Extensions.none() : extensions;
     }

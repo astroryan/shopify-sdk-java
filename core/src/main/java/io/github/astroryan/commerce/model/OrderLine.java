@@ -15,6 +15,12 @@ import java.util.Optional;
 public record OrderLine(String id, String productId, String variantId, String sku, String title, Integer quantity,
                         Money unitPrice, Money total, Extensions<OrderLineExtension> extensions) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public OrderLine {
         extensions = extensions == null ? Extensions.none() : extensions;
     }

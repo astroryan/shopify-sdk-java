@@ -13,6 +13,12 @@ import io.github.astroryan.commerce.extension.RequestScopeExtension;
 public record AdjustInventory(String locationId, Integer delta, Extensions<InventoryExtension> extensions,
                               Extensions<RequestScopeExtension> scope) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public AdjustInventory {
         extensions = extensions == null ? Extensions.none() : extensions;
         scope = scope == null ? Extensions.none() : scope;

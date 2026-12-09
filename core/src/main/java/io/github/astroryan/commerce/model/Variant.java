@@ -18,6 +18,12 @@ public record Variant(StoreRef store, String id, String productId, String sku, S
                       Money compareAtPrice, List<OptionValue> optionValues, Integer inventoryQuantity,
                       Extensions<VariantExtension> extensions) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public Variant {
         optionValues = optionValues == null ? List.of() : List.copyOf(optionValues);
         extensions = extensions == null ? Extensions.none() : extensions;

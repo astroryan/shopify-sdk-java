@@ -19,6 +19,12 @@ public record CreateFulfillment(List<FulfillmentLine> lines, String trackingNumb
                                 Extensions<FulfillmentExtension> extensions,
                                 Extensions<RequestScopeExtension> scope) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public CreateFulfillment {
         lines = lines == null ? List.of() : List.copyOf(lines);
         extensions = extensions == null ? Extensions.none() : extensions;

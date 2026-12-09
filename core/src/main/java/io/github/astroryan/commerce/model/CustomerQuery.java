@@ -12,6 +12,12 @@ import io.github.astroryan.commerce.extension.RequestScopeExtension;
  */
 public record CustomerQuery(Integer pageSize, String cursor, Extensions<RequestScopeExtension> scope) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public CustomerQuery {
         scope = scope == null ? Extensions.none() : scope;
     }

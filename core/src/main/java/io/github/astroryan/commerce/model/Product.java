@@ -19,6 +19,12 @@ public record Product(StoreRef store, String id, String title, String descriptio
                       List<Variant> variants, List<Image> images, Instant createdAt, Instant updatedAt,
                       Extensions<ProductExtension> extensions) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public Product {
         tags = tags == null ? List.of() : List.copyOf(tags);
         options = options == null ? List.of() : List.copyOf(options);

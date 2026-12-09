@@ -2,6 +2,7 @@ package io.github.astroryan.commerce.extension;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.model.DiagnosticText;
 
 import java.util.Objects;
 
@@ -16,5 +17,11 @@ public record OpaqueExtension(Platform platform, JsonNode json)
     public OpaqueExtension {
         Objects.requireNonNull(platform, "platform");
         Objects.requireNonNull(json, "json");
+    }
+
+    /** The JSON with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
     }
 }

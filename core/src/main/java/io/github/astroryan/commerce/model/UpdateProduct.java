@@ -14,6 +14,12 @@ public record UpdateProduct(String title, String descriptionHtml, String handle,
                             List<String> tags, Extensions<ProductExtension> extensions,
                             Extensions<RequestScopeExtension> scope) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public UpdateProduct {
         tags = tags == null ? null : List.copyOf(tags);
         extensions = extensions == null ? Extensions.none() : extensions;

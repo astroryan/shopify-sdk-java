@@ -10,7 +10,9 @@ import reactor.core.publisher.Mono;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -18,7 +20,9 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * A token that expires within {@link TokenRefresher#refreshAhead()} is refreshed before it is
  * handed out. All refreshes go through {@link TokenStore#refreshExclusively}, so two callers that
- * find the same token expiring cause one refresh.
+ * find the same token expiring cause one refresh. Within this provider they share one operation:
+ * it is not cancelled when a caller cancels, {@link CommerceListener#onTokenRefresh} hears its
+ * outcome once, and all of them get the same token or the same error.
  *
  * A refresh whose result the token store cannot save fails with kind {@code TOKEN_NOT_SAVED}: the
  * platform has rotated the pair, so the stored one may be unusable. That is another failure than a
@@ -34,6 +38,8 @@ public final class AccessTokenProvider {
     private final TokenRefresher refresher;
     private final List<CommerceListener> listeners;
     private final Clock clock;
+    // The refreshes that are running, each shared by every caller that arrives meanwhile
+    private final Map<Refresh, Mono<StoreToken>> refreshes = new ConcurrentHashMap<>();
 
     public AccessTokenProvider(TokenStore tokenStore, TokenRefresher refresher, List<CommerceListener> listeners) {
         this(tokenStore, refresher, listeners, Clock.systemUTC());
@@ -76,10 +82,23 @@ public final class AccessTokenProvider {
             .switchIfEmpty(Mono.error(() -> reauthorizationRequired(store, "No token is stored for " + store)));
     }
 
+    /**
+     * One refresh for all callers that found the same token of a store expiring or rejected. The
+     * operation belongs to none of them: it runs to its end when the caller that started it
+     * cancels, it tells the listeners its outcome once, and every caller that waits for it gets the
+     * same token or the same error.
+     */
     private Mono<StoreToken> refresh(StoreRef store, StoreToken seen) {
+        return Mono.defer(() -> refreshes.computeIfAbsent(new Refresh(store, seen), key -> refreshOnce(store, seen)
+            // Before the outcome reaches a caller, so that a caller who asks again starts a new refresh
+            .doOnTerminate(() -> refreshes.remove(key))
+            .cache()));
+    }
+
+    private Mono<StoreToken> refreshOnce(StoreRef store, StoreToken seen) {
         return Mono.defer(() -> {
-            // What the platform answered this caller's refresh with; null while it has not, and for
-            // a caller that shares another one's refresh
+            // What the platform answered the refresh with; null while it has not, and when the store
+            // let this operation share the run of another
             AtomicReference<StoreToken> rotated = new AtomicReference<>();
             return tokenStore
                 .refreshExclusively(store, seen, current -> refresher.refresh(store, current)
@@ -89,9 +108,11 @@ public final class AccessTokenProvider {
                 // The platform rotated the pair and the store did not take it
                 .onErrorMap(error -> rotated.get() != null, error -> {
                     notify(store, TokenEvent.Outcome.NOT_SAVED);
+                    // The store's own message is not repeated here: a database error can quote the row it
+                    // could not write, which is the new token pair. It stays in the cause
                     return CommerceException.builder(ErrorKind.TOKEN_NOT_SAVED, "The token of " + store
-                            + " was refreshed, but the token store failed to save the new one: " + error
-                            + ". The stored token may no longer work; the merchant may have to authorize the app again")
+                            + " was refreshed, but the token store failed to save the new one (" + error.getClass().getName()
+                            + "). The stored token may no longer work; the merchant may have to authorize the app again")
                         .store(store).cause(error).build();
                 })
                 // After the store accepted the new pair, so the listener hears of each stored refresh
@@ -103,6 +124,10 @@ public final class AccessTokenProvider {
                 })
                 .switchIfEmpty(Mono.error(() -> reauthorizationRequired(store, "The token of " + store + " was deleted")));
         });
+    }
+
+    /** The key of a running refresh: callers that saw another token of the store do not share it. */
+    private record Refresh(StoreRef store, StoreToken seen) {
     }
 
     private void notify(StoreRef store, TokenEvent.Outcome outcome) {

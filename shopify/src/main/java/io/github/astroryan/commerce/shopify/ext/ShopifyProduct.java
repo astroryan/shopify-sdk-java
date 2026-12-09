@@ -3,6 +3,7 @@ package io.github.astroryan.commerce.shopify.ext;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.extension.ProductExtension;
+import io.github.astroryan.commerce.model.DiagnosticText;
 
 /**
  * What a Shopify product has beyond the unified fields. On create and update a field that is null is
@@ -26,6 +27,12 @@ public record ShopifyProduct(String productType, String templateSuffix, String s
     @JsonIgnore
     public Platform platform() {
         return Platform.SHOPIFY;
+    }
+
+    /** The record's text with {@code onlineStoreUrl} cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
     }
 
     public static Builder builder() {

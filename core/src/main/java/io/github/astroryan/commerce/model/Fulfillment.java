@@ -19,6 +19,12 @@ public record Fulfillment(StoreRef store, String id, String orderId, Fulfillment
                           String trackingCompany, String trackingUrl, List<FulfillmentLine> lines, Instant createdAt,
                           Extensions<FulfillmentExtension> extensions) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public Fulfillment {
         lines = lines == null ? List.of() : List.copyOf(lines);
         extensions = extensions == null ? Extensions.none() : extensions;

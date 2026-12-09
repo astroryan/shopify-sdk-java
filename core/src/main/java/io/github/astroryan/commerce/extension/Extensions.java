@@ -3,6 +3,7 @@ package io.github.astroryan.commerce.extension;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.model.DiagnosticText;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -129,8 +130,9 @@ public final class Extensions<X extends PlatformExtension> {
         return byPlatform.hashCode();
     }
 
+    /** The extensions by platform, with the addresses in their text cut down to scheme, host and path. */
     @Override
     public String toString() {
-        return byPlatform.toString();
+        return DiagnosticText.withoutUrlSecrets(byPlatform.toString());
     }
 }

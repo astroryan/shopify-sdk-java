@@ -15,6 +15,12 @@ import java.util.Optional;
 public record InventoryLevel(String productId, String variantId, String locationId, Integer available, Boolean tracked,
                              Extensions<InventoryExtension> extensions) {
 
+    /** The record's text with the addresses in it cut down to scheme, host and path ({@link DiagnosticText}). */
+    @Override
+    public String toString() {
+        return DiagnosticText.of(this);
+    }
+
     public InventoryLevel {
         extensions = extensions == null ? Extensions.none() : extensions;
     }

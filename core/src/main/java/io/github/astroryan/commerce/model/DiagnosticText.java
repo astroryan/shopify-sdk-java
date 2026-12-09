@@ -1,5 +1,6 @@
-package io.github.astroryan.commerce.observe;
+package io.github.astroryan.commerce.model;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -11,8 +12,8 @@ import java.util.regex.Pattern;
  * carry a key there, and an address can carry a user and a password before its host; none of that
  * belongs in a log.
  *
- * Every record of {@code io.github.astroryan.commerce.model} prints itself with {@link #of}, and a
- * platform's extension record that holds an address does the same.
+ * Every record of this package prints itself with {@link #of} (a test walks the package and fails
+ * for one that does not), and a platform's extension record that holds an address does the same.
  */
 public final class DiagnosticText {
 
@@ -40,8 +41,12 @@ public final class DiagnosticText {
         for (int i = 0; i < components.length; i++) {
             Object value;
             try {
-                value = components[i].getAccessor().invoke(record);
+                Method accessor = components[i].getAccessor();
+                // A record that is not public can print itself too
+                accessor.trySetAccessible();
+                value = accessor.invoke(record);
             } catch (ReflectiveOperationException | RuntimeException e) {
+                // No value rather than a failure in a log statement
                 value = "?";
             }
             text.append(i == 0 ? "" : ", ").append(components[i].getName()).append('=')
