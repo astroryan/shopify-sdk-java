@@ -19,9 +19,10 @@ import java.util.Optional;
  *       would create a second product;</li>
  *   <li>a connection failure, a timeout and everything else: never.</li>
  * </ul>
- * A call is sent again at most three times, and no wait is longer than 30 seconds. The resend
- * after an HTTP 401 and a token refresh is not part of this policy; {@link ApiCallExecutor} does
- * it once.
+ * A call is sent again at most three times, and no wait is longer than 30 seconds: when the
+ * platform asks for a longer one, the call is not sent again and the caller gets the
+ * {@link RateLimitedException} with that wait. The resend after an HTTP 401 and a token refresh is
+ * not part of this policy; {@link ApiCallExecutor} does it once.
  */
 public interface RetryPolicy {
 
@@ -38,9 +39,11 @@ public interface RetryPolicy {
         }
         Duration delay = failure instanceof RateLimitedException limited ? limited.retryAfter() : null;
         if (delay == null) {
-            delay = BASE_RETRY_DELAY.multipliedBy(1L << retries);
+            return Optional.of(BASE_RETRY_DELAY.multipliedBy(1L << retries));
         }
-        return Optional.of(delay.compareTo(MAX_RETRY_DELAY) > 0 ? MAX_RETRY_DELAY : delay);
+        // A wait the platform asks for is never cut short: a resend before it is over reaches a
+        // platform that still blocks, and on some (Cafe24) lengthens the block
+        return delay.compareTo(MAX_RETRY_DELAY) > 0 ? Optional.empty() : Optional.of(delay);
     };
 
     /**

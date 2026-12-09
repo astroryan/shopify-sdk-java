@@ -67,9 +67,23 @@ class RestClientRetryPolicyTest {
     }
 
     @Test
-    @DisplayName("A wait is never longer than 30 seconds")
-    void delayIsCapped() {
-        assertRetriedAfter("POST", response(429, "600"), Duration.ofSeconds(30));
+    @DisplayName("HTTP 429 with a Retry-After of up to 30 seconds: sent again after exactly that wait")
+    void waitsUpToTheLongestWait() {
+        assertRetriedAfter("POST", response(429, "30"), Duration.ofSeconds(30));
+    }
+
+    @Test
+    @DisplayName("HTTP 429 with a Retry-After beyond 30 seconds: not sent again, and never earlier than the platform asks")
+    void aWaitBeyondTheLongestIsNotCutShort() {
+        for (String method : new String[] {"POST", "GET"}) {
+            StepVerifier.withVirtualTime(request(method, 1, response(429, "600")))
+                .expectSubscription()
+                // The caller gets the wait and decides; a resend after 30 seconds would reach a platform that still blocks
+                .expectErrorSatisfies(error -> assertThat(((RateLimitedException) error).retryAfter())
+                    .isEqualTo(Duration.ofSeconds(600)))
+                .verify(Duration.ofSeconds(5));
+            assertThat(transport.calls).as("sends of a %s", method).hasSize(1);
+        }
     }
 
     @Test

@@ -111,11 +111,17 @@ class GraphQLRetryPolicyTest {
     }
 
     @Test
-    @DisplayName("A wait is never longer than 30 seconds")
-    void delayIsCapped() {
-        assertRetriedAfter(request(1, tooManyRequests(Map.of("Retry-After", "120")), NOT_REPLAY_SAFE), Duration.ofSeconds(30));
+    @DisplayName("A wait beyond 30 seconds is not cut short: the request is not sent again")
+    void aWaitBeyondTheLongestIsNotRetried() {
+        assertRetriedAfter(request(1, tooManyRequests(Map.of("Retry-After", "30")), NOT_REPLAY_SAFE), Duration.ofSeconds(30));
+
+        StepVerifier.withVirtualTime(request(1, tooManyRequests(Map.of("Retry-After", "120")), NOT_REPLAY_SAFE))
+            .expectSubscription()
+            .expectError(RateLimitedException.class)
+            .verify(Duration.ofSeconds(5));
+        assertThat(calls()).isEqualTo(1);
         assertThat(RetryPolicy.STANDARD.retryDelay(decode(STORE, throttled(Duration.ofMinutes(5))), NOT_REPLAY_SAFE, 0))
-            .contains(Duration.ofSeconds(30));
+            .isEmpty();
     }
 
     @Test
