@@ -183,6 +183,8 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
             CreateFulfillment.builder().lines(List.of(new FulfillmentLine("line-a", 1))).build()));
         assertInvalid("topic", client.webhooks().subscribe(WebhookTopic.UNKNOWN, URI.create("https://app.example/webhooks")));
         assertInvalid("subscriptionId", client.webhooks().unsubscribe("not-a-number"));
+        assertInvalid("address", client.webhooks().subscribe(WebhookTopic.ORDER_CREATED, null));
+        assertInvalid("topic", client.webhooks().subscribe(null, URI.create("https://app.example/webhooks")));
 
         // A filter the server cannot apply is not a wrong request: it is something the platform does not support
         assertThatThrownBy(() -> client.orders().list(OrderQuery.builder().status(OrderStatus.CLOSED).build()).block(TIMEOUT))

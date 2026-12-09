@@ -125,7 +125,8 @@ class ShopifyAdminClientTest {
         Product product = admin.execute(AdminQueries.product(PRODUCT_ID)).block();
 
         assertThat(product.title()).isEqualTo("Draft");
-        assertThat(mock.server.getRequestCount()).isEqualTo(2);
+        // The description: this number was 3 in one full build of 2026-12-09, and nothing recorded what the third request was
+        assertThat(mock.server.getRequestCount()).as(() -> "the requests that arrived:" + mock.describeRecordedRequests()).isEqualTo(2);
         assertThat(System.nanoTime() - start).isGreaterThanOrEqualTo(400_000_000L);
     }
 

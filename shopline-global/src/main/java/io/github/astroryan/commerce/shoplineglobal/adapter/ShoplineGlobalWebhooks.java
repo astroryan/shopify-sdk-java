@@ -44,10 +44,13 @@ final class ShoplineGlobalWebhooks implements WebhookSubscriptionOperations {
     @Override
     public Mono<WebhookSubscription> subscribe(WebhookTopic topic, URI address) {
         return context.mono(Capability.WEBHOOK_SUBSCRIBE, () -> {
-            String platformTopic = ShoplineGlobalWebhookTopics.platformTopic(topic);
+            String platformTopic = topic == null ? null : ShoplineGlobalWebhookTopics.platformTopic(topic);
             if (platformTopic == null) {
                 throw context.invalid("topic", topic + " has no topic on SHOPLINE global; subscribe to a topic of the"
                     + " platform's own with webhook() of the native client");
+            }
+            if (address == null) {
+                throw context.invalid("address", "is required");
             }
             SubscribeToAWebhookBody body = SubscribeToAWebhookBody.builder().webhook(SubscribeToAWebhookBodyWebhook.builder()
                 .topic(platformTopic).address(address.toString()).apiVersion(ShoplineGlobal.API_VERSION).build()).build();

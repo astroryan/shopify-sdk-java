@@ -88,6 +88,26 @@ public final class MockShopify implements AutoCloseable {
         }
     }
 
+    /**
+     * The recorded requests that no test has taken yet, each with its number on its connection, for the message of
+     * a failed assertion on how many requests arrived: it shows what the unexpected one was and whether it came on
+     * the connection of the others.
+     */
+    public String describeRecordedRequests() {
+        StringBuilder all = new StringBuilder();
+        try {
+            for (RecordedRequest request = server.takeRequest(0, TimeUnit.MILLISECONDS); request != null;
+                 request = server.takeRequest(0, TimeUnit.MILLISECONDS)) {
+                all.append(System.lineSeparator()).append(request.getRequestLine()).append(" (request ")
+                    .append(request.getSequenceNumber()).append(" of its connection, ").append(request.getHeader("User-Agent"))
+                    .append(") ").append(request.getBody().readUtf8());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return all.toString();
+    }
+
     /** The JSON body of the next recorded request. */
     public JsonNode takeJson() {
         try {
