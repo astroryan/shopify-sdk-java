@@ -1,0 +1,20 @@
+{"status": 200, "body": {
+  "id": "64ed73a1060e20052140d5fe", "status": "active", "retail_status": "active",
+  "title_translations": {"zh-hant": "sdk-contract-product"}, "description_translations": {"zh-hant": "<p>sdk-contract</p>"},
+  "price": {"cents": 1000, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$1,000", "dollars": 1000},
+  "price_sale": {"cents": 0, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$0", "dollars": 0},
+  "same_price": false, "quantity": 0, "total_orderable_quantity": 0, "unlimited_quantity": false,
+  "sku": "sdk-contract-sku", "barcode": null,
+  "field_titles": [{"index": 0, "key": "color", "label": "Color", "name_translations": {"en": "Color", "zh-hant": "顏色"}}],
+  "variant_options": [
+    {"id": "64ed73a1060e20052140d601", "index": 0, "media": {}, "name_translations": {"zh-hant": "sdk-contract-red"}, "type": "color"}],
+  "variations": [
+    {"id": "64ed73a1060e20052140d602", "barcode": null, "barcode_type": "Code 128",
+     "fields_translations": {"zh-hant": ["sdk-contract-red"]}, "gtin": null, "location_id": null, "media": {}, "mpn": null,
+     "preorder_limit": -1,
+     "price": {"cents": 1200, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$1,200", "dollars": 1200},
+     "price_sale": {"cents": 0, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$0", "dollars": 0},
+     "quantity": 0, "sku": "sdk-contract-sku-red", "total_orderable_quantity": 0, "unlimited_quantity": null,
+     "variant_option_ids": ["64ed73a1060e20052140d601"], "weight": 0}],
+  "tags": [], "out_of_stock_orderable": false, "locked_inventory_count": 0,
+  "created_at": "2026-12-09T03:00:00.000Z", "updated_at": "2026-12-09T03:00:05.000Z"}}

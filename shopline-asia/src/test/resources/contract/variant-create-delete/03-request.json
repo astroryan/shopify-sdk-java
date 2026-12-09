@@ -1,0 +1,3 @@
+{"method": "POST", "path": "/v1/products/64ed73a1060e20052140d5fe/variations",
+ "body": {"sku": "sdk-contract-sku-red", "price": 1200,
+          "variant_options": [{"name_translations": {"zh-hant": "sdk-contract-red"}, "type": "color"}]}}

@@ -1,0 +1,2 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_warehouses-1 2026-12-09
+   The fields and example values of the Warehouse schema; the second warehouse is written by hand.

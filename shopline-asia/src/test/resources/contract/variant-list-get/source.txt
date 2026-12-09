@@ -1,0 +1,7 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples 2026-12-09
+   The product of the payload example of product/remove (two option types, variations, TWD), shortened: one
+   variant option and the second variation's ID, SKU, GTIN and quantity are written by hand, "status" is "active",
+   and of the renditions of the image only "original" is kept.
+03 as 02

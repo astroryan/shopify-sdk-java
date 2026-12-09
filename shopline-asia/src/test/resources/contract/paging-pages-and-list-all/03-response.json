@@ -1,0 +1,8 @@
+{"status": 200, "body": {"items": [
+  {"id": "657fea3f0abede003dde88c1", "status": "active", "title_translations": {"zh-hant": "商品一"},
+   "price": {"cents": 100, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 100, "label": "NT$100"},
+   "price_sale": {"cents": 0, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 0, "label": "NT$0"},
+   "same_price": false, "quantity": 5, "unlimited_quantity": false, "sku": "seed-1", "field_titles": [],
+   "variant_options": [], "variations": [], "tags": [],
+   "created_at": "2023-12-18T08:41:00.956Z", "updated_at": "2023-12-18T08:41:00.956Z"}],
+  "pagination": {"current_page": 1, "per_page": 2, "total_count": 3, "total_pages": 2}}}

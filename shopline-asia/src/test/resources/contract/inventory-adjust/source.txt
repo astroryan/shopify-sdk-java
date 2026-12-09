@@ -1,0 +1,11 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples 2026-12-09
+   The product of the payload example of product/create (no variations), shortened, TWD; values by hand.
+03 as 02
+04 docs https://open-api.docs.shoplineapp.com/reference/put_products-id-update-quantity-1 2026-12-09
+   The four fields of the 200 answer with their example form; values written by hand.
+05 as 04: "replace": false adds the quantity of the request to the current one, as the page describes
+06 as 05
+07 as 02, with the new quantity
+08 docs https://open-api.docs.shoplineapp.com/reference/delete_products-id-1 2026-12-09  the 200 example

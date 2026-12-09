@@ -1,0 +1,17 @@
+{"status": 200, "body": {
+  "id": "651150e49e161b00408e40bf", "status": "active", "retail_status": "active",
+  "title_translations": {"en": "open api create test product", "zh-hant": "test related product"},
+  "price": {"cents": 1000, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 1000, "label": "NT$1,000"},
+  "price_sale": {"cents": 689, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 689, "label": "NT$689"},
+  "same_price": true, "quantity": 100, "total_orderable_quantity": 98, "unlimited_quantity": false,
+  "sku": "sku_123345", "out_of_stock_orderable": false, "locked_inventory_count": 2,
+  "field_titles": [{"index": 0, "key": "color", "label": "Color", "name_translations": {"en": "Color", "zh-hant": "顏色"}}],
+  "variant_options": [
+    {"id": "651150e49e161b00408e40bb", "index": 0, "media": {}, "name_translations": {"en": "green", "zh-hant": "綠"}, "type": "color"}],
+  "variations": [
+    {"id": "651150e3bd2c470021204875", "barcode": null, "gtin": "83079472", "location_id": "LaB123", "media": {},
+     "price": {"cents": 1000, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 1000, "label": "NT$1,000"},
+     "price_sale": {"cents": 689, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 689, "label": "NT$689"},
+     "quantity": 100, "locked_inventory_count": 2, "sku": "green_l1", "total_orderable_quantity": 98,
+     "unlimited_quantity": null, "variant_option_ids": ["651150e49e161b00408e40bb"], "weight": 0}],
+  "tags": ["shopline", "123", "abc"], "created_at": "2023-09-25T09:20:36.437Z", "updated_at": "2023-09-26T07:22:36.773Z"}}

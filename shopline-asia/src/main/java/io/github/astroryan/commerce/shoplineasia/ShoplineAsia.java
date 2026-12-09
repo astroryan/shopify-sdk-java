@@ -17,6 +17,7 @@ import io.github.astroryan.commerce.shoplineasia.storefront.ShoplineAsiaStorefro
 import io.github.astroryan.commerce.shoplineasia.storefront.ShoplineAsiaStorefrontInvoker;
 import io.github.astroryan.commerce.shoplineasia.storefront.admin.ShoplineAsiaStorefrontAdminApi;
 import io.github.astroryan.commerce.shoplineasia.webhook.ShoplineAsiaWebhookVerifier;
+import io.github.astroryan.commerce.spi.CommerceAdapter;
 import reactor.core.publisher.Mono;
 
 import java.util.Locale;
@@ -53,6 +54,7 @@ public final class ShoplineAsia {
     private final String storefrontHost;
     private final ShoplineAsiaAuth auth;
     private final ShoplineAsiaWebhookVerifier webhookVerifier;
+    private final ShoplineAsiaAdapter adapter;
 
     /**
      * @param storefrontHost replaces {@code https://{handle}.shoplineapp.com} for every store; null in production
@@ -80,6 +82,8 @@ public final class ShoplineAsia {
             .tokens(new AccessTokenProvider(runtime.tokenStore(), auth, runtime.listeners()))
             .listeners(runtime.listeners())
             .build();
+        // One adapter: it keeps the default language of each store
+        this.adapter = new ShoplineAsiaAdapter(this, runtime);
     }
 
     public static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime) {
@@ -141,6 +145,11 @@ public final class ShoplineAsia {
 
     public ShoplineAsiaWebhookVerifier webhookVerifier() {
         return webhookVerifier;
+    }
+
+    /** The adapter of this platform for {@code Commerce.of(..)}. */
+    public CommerceAdapter adapter() {
+        return adapter;
     }
 
     /**

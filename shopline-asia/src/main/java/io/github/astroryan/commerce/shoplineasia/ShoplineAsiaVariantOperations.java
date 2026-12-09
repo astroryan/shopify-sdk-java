@@ -1,0 +1,227 @@
+package io.github.astroryan.commerce.shoplineasia;
+
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.api.Capability;
+import io.github.astroryan.commerce.api.VariantOperations;
+import io.github.astroryan.commerce.extension.Extensions;
+import io.github.astroryan.commerce.model.CreateVariant;
+import io.github.astroryan.commerce.model.OptionValue;
+import io.github.astroryan.commerce.model.UpdateVariant;
+import io.github.astroryan.commerce.model.Variant;
+import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaVariant;
+import io.github.astroryan.commerce.shoplineasia.openapi.api.ProductsApi.CreateProductVariationRequest;
+import io.github.astroryan.commerce.shoplineasia.openapi.api.ProductsApi.DeleteProductVariationRequest;
+import io.github.astroryan.commerce.shoplineasia.openapi.api.ProductsApi.UpdateProductPriceRequest;
+import io.github.astroryan.commerce.shoplineasia.openapi.api.ProductsApi.UpdateProductRequest;
+import io.github.astroryan.commerce.shoplineasia.openapi.api.ProductsApi.UpdateProductVariationRequest;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.CreateProductVariationBody;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.CreateProductVariationBodyVariantOptionsItem;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.GiftVariantOptionsItemType;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateProductBody;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateProductPriceBody;
+import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateProductVariationBody;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Variants of a SHOPLINE Asia product: its variations, or the product itself when it has none.
+ * The platform has no request for one variation or for the variations of a product, so reading
+ * reads the product.
+ *
+ * <p><b>The variant of a product without variations has the product's ID.</b> Updating it writes
+ * the product's own SKU and prices; it cannot be deleted. The adapter recognises it by the ID
+ * alone and does not read the product first: passing the product's ID as the variant ID of a
+ * product that has variations changes the product's own values, which with {@code same_price}
+ * are the prices of all its variations.
+ *
+ * <p>No write is sent again after a server error or a lost connection; reading the variants shows
+ * whether it was processed.
+ */
+final class ShoplineAsiaVariantOperations implements VariantOperations {
+
+    private static final int MOST_OPTIONS = 3;
+
+    private final ShoplineAsiaSupport support;
+    private final ShoplineAsiaProductMapper mapper;
+    private final ShoplineAsiaProductOperations products;
+
+    ShoplineAsiaVariantOperations(ShoplineAsiaSupport support, ShoplineAsiaProductMapper mapper,
+                                  ShoplineAsiaProductOperations products) {
+        this.support = support;
+        this.mapper = mapper;
+        this.products = products;
+    }
+
+    @Override
+    public Flux<Variant> list(String productId) {
+        return support.callMany(Capability.VARIANT_LIST, () -> support.facts().flatMapMany(facts ->
+            products.read(productId).flatMapIterable(product -> mapper.variants(product, facts.defaultLanguage()))));
+    }
+
+    @Override
+    public Mono<Variant> get(String productId, String variantId) {
+        return support.call(Capability.VARIANT_GET, () -> support.facts().flatMap(facts ->
+            ShoplineAsiaSupport.emptyWhenMissing(products.read(productId))
+                .flatMap(product -> Mono.justOrEmpty(find(mapper.variants(product, facts.defaultLanguage()), variantId)))));
+    }
+
+    /**
+     * Adds a variation. Each option value becomes a variant option of the platform, whose type is
+     * {@code color} or {@code size} for an option of that name and {@code custom_1} to
+     * {@code custom_3}, in the order of the request, for any other name. The value is written in
+     * the store's default language. The answer is the whole product; the new variation is the one
+     * with the option values of the request, or the last one when no such variation is found.
+     */
+    @Override
+    public Mono<Variant> create(String productId, CreateVariant request) {
+        return support.call(Capability.VARIANT_CREATE, () -> {
+            ShoplineAsiaVariant extension = request.extensions()
+                .select(Platform.SHOPLINE_ASIA, ShoplineAsiaVariant.class, support.ignored).orElse(null);
+            request.scope().reportIgnored(Platform.SHOPLINE_ASIA, support.ignored);
+            if (request.optionValues().isEmpty() || request.optionValues().size() > MOST_OPTIONS) {
+                throw support.invalid("optionValues", "a variation needs one to three option values");
+            }
+            if (request.price() == null) {
+                throw support.invalid("price", "is required: SHOPLINE Asia creates no variation without a price");
+            }
+            refuseUnwritable(request.barcode(), extension);
+            List<String> types = optionTypes(request.optionValues());
+
+            return support.facts().flatMap(facts -> {
+                ShoplineAsiaProductMapper.Prices prices = mapper.pricesToWrite("", request.price(),
+                    request.compareAtPrice(), extension, facts);
+                List<CreateProductVariationBodyVariantOptionsItem> options = new ArrayList<>();
+                for (int i = 0; i < types.size(); i++) {
+                    options.add(CreateProductVariationBodyVariantOptionsItem.builder()
+                        .type(GiftVariantOptionsItemType.fromValue(types.get(i)))
+                        .nameTranslations(support.translatable("optionValues[" + i + "].value", facts.defaultLanguage(),
+                            request.optionValues().get(i).value(), null))
+                        .build());
+                }
+                CreateProductVariationBody.Builder body = CreateProductVariationBody.builder().sku(request.sku())
+                    .price(prices.price()).priceSale(prices.priceSale()).variantOptions(options);
+                if (extension != null) {
+                    body.memberPrice(extension.memberPrice()).retailPrice(extension.retailPrice()).cost(extension.cost())
+                        .gtin(extension.gtin()).preorderLimit(extension.preorderLimit());
+                }
+                return support.api.products()
+                    .createProductVariation(CreateProductVariationRequest.builder().productId(productId).body(body.build()).build())
+                    .map(product -> {
+                        List<Variant> variants = mapper.variants(product, facts.defaultLanguage());
+                        List<String> wanted = request.optionValues().stream().map(OptionValue::value).toList();
+                        return variants.stream()
+                            .filter(variant -> variant.optionValues().stream().map(OptionValue::value).toList().equals(wanted))
+                            .findFirst().orElse(variants.get(variants.size() - 1));
+                    });
+            });
+        });
+    }
+
+    /**
+     * A variation: one write, then the product is read to return the variant with its option
+     * values, which the answer to the write does not have (two requests; when the read fails the
+     * change is made all the same). A product without variations: the SKU and the codes are
+     * written with Update Product and the prices with Update Product Price, so a request that
+     * changes both kinds is refused before anything is sent; send two updates.
+     */
+    @Override
+    public Mono<Variant> update(String productId, String variantId, UpdateVariant request) {
+        return support.call(Capability.VARIANT_UPDATE, () -> {
+            ShoplineAsiaVariant extension = request.extensions()
+                .select(Platform.SHOPLINE_ASIA, ShoplineAsiaVariant.class, support.ignored).orElse(null);
+            request.scope().reportIgnored(Platform.SHOPLINE_ASIA, support.ignored);
+            if (request.optionValues() != null) {
+                throw support.invalid("optionValues", "the option values of a variation cannot be changed; delete it and "
+                    + "create another");
+            }
+            boolean isProduct = variantId != null && variantId.equals(productId);
+            refuseUnwritable(request.barcode(), isProduct ? null : extension);
+            boolean changesPrices = request.price() != null || request.compareAtPrice() != null || (extension != null
+                && (extension.priceSale() != null || extension.memberPrice() != null || extension.retailPrice() != null
+                || extension.cost() != null));
+            boolean changesOther = request.sku() != null || (extension != null
+                && (extension.gtin() != null || extension.mpn() != null || extension.preorderLimit() != null));
+            if (isProduct && changesPrices && changesOther) {
+                throw support.invalid("price", "a product without variations takes its prices and its SKU, GTIN, MPN and "
+                    + "preorder limit in two different requests; send two updates");
+            }
+
+            return support.facts().flatMap(facts -> {
+                ShoplineAsiaProductMapper.Prices prices = mapper.pricesToWrite("", request.price(),
+                    request.compareAtPrice(), extension, facts);
+                if (!isProduct) {
+                    UpdateProductVariationBody.Builder body = UpdateProductVariationBody.builder().sku(request.sku())
+                        .price(prices.price()).priceSale(prices.priceSale());
+                    if (extension != null) {
+                        body.memberPrice(extension.memberPrice()).retailPrice(extension.retailPrice())
+                            .cost(extension.cost()).gtin(extension.gtin()).preorderLimit(extension.preorderLimit());
+                    }
+                    return support.api.products()
+                        .updateProductVariation(UpdateProductVariationRequest.builder().productId(productId).id(variantId)
+                            .body(body.build()).build())
+                        .then(products.read(productId))
+                        .flatMap(product -> Mono.justOrEmpty(find(mapper.variants(product, facts.defaultLanguage()), variantId)))
+                        .switchIfEmpty(Mono.error(() -> support.notFound("variation " + variantId + " of product " + productId)));
+                }
+                if (changesPrices) {
+                    UpdateProductPriceBody.Builder body = UpdateProductPriceBody.builder().price(prices.price())
+                        .priceSale(prices.priceSale()).memberPrice(extension == null ? null : extension.memberPrice())
+                        .retailPrice(extension == null ? null : extension.retailPrice())
+                        .cost(extension == null ? null : extension.cost());
+                    return support.api.products()
+                        .updateProductPrice(UpdateProductPriceRequest.builder().productId(productId).body(body.build()).build())
+                        .map(product -> mapper.variants(product, facts.defaultLanguage()).get(0));
+                }
+                UpdateProductBody.Builder body = UpdateProductBody.builder().sku(request.sku());
+                if (extension != null) {
+                    body.gtin(extension.gtin()).mpn(extension.mpn()).preorderLimit(extension.preorderLimit());
+                }
+                return support.api.products()
+                    .updateProduct(UpdateProductRequest.builder().id(productId).body(body.build()).build())
+                    .map(product -> mapper.variants(product, facts.defaultLanguage()).get(0));
+            });
+        });
+    }
+
+    @Override
+    public Mono<Void> delete(String productId, String variantId) {
+        return support.call(Capability.VARIANT_DELETE, () -> {
+            if (variantId != null && variantId.equals(productId)) {
+                throw support.invalid("variantId", "this is the product itself, which has no variations; delete the product");
+            }
+            return support.api.products()
+                .deleteProductVariation(DeleteProductVariationRequest.builder().productId(productId).id(variantId).build())
+                .then();
+        });
+    }
+
+    /** Null when the product has no such variant. */
+    static Variant find(List<Variant> variants, String variantId) {
+        return variants.stream().filter(variant -> variant.id().equals(variantId)).findFirst().orElse(null);
+    }
+
+    private void refuseUnwritable(String barcode, ShoplineAsiaVariant extension) {
+        if (barcode != null) {
+            throw support.invalid("barcode", "the Open API cannot write a barcode; "
+                + Extensions.fieldName(ShoplineAsiaVariant.class, "gtin") + " is the writable code");
+        }
+        if (extension != null && extension.mpn() != null) {
+            throw support.invalid(Extensions.fieldName(ShoplineAsiaVariant.class, "mpn"),
+                "can be written on a product without variations only");
+        }
+    }
+
+    private static List<String> optionTypes(List<OptionValue> values) {
+        List<String> types = new ArrayList<>();
+        int custom = 0;
+        for (OptionValue value : values) {
+            String name = value.name() == null ? "" : value.name().toLowerCase(Locale.ROOT);
+            types.add(name.equals("color") || name.equals("size") ? name : "custom_" + ++custom);
+        }
+        return types;
+    }
+}

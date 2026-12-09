@@ -1,0 +1,6 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_products-1 2026-12-09
+   The envelope of Get Products; three products in the shape of the payload example of product/create
+   (https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples), shortened, written by hand.
+   The request asks for 50, the most this SDK asks for; the platform states no maximum for this list.
