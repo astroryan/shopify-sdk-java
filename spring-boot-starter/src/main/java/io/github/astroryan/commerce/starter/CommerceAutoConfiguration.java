@@ -40,6 +40,7 @@ import org.springframework.context.annotation.Configuration;
     "io.github.astroryan.commerce.starter.shoplineasia.ShoplineAsiaAutoConfiguration",
     "io.github.astroryan.commerce.starter.cafe24.Cafe24AutoConfiguration"})
 @ConditionalOnCommercePlatform
+@EnableConfigurationProperties(CommerceHttpProperties.class)
 public class CommerceAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(CommerceAutoConfiguration.class);
@@ -62,8 +63,10 @@ public class CommerceAutoConfiguration {
     /** The one runtime of the application, on its {@link TokenStore} and reporting to every {@link CommerceListener} bean. */
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    public CommerceRuntime commerceRuntime(TokenStore tokenStore, ObjectProvider<CommerceListener> listeners) {
-        CommerceRuntime.Builder runtime = CommerceRuntime.builder().tokenStore(tokenStore);
+    public CommerceRuntime commerceRuntime(TokenStore tokenStore, ObjectProvider<CommerceListener> listeners,
+                                           CommerceHttpProperties http) {
+        CommerceRuntime.Builder runtime = CommerceRuntime.builder().tokenStore(tokenStore)
+            .maxResponseBytes(http.getMaxResponseSize().toBytes());
         listeners.orderedStream().forEach(runtime::listener);
         return runtime.build();
     }
@@ -114,8 +117,9 @@ public class CommerceAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         WebhookController commerceWebhookController(ObjectProvider<PlatformWebhookVerifier> verifiers,
-                                                    ObjectProvider<WebhookHandler> handlers) {
-            return new WebhookController(verifiers.orderedStream().toList(), handlers.orderedStream().toList());
+                                                    ObjectProvider<WebhookHandler> handlers, WebhookProperties properties) {
+            return new WebhookController(verifiers.orderedStream().toList(), handlers.orderedStream().toList(),
+                properties.getMaxBodySize().toBytes());
         }
     }
 }

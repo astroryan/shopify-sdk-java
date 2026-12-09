@@ -185,6 +185,88 @@ class WebhookControllerTest {
         assertThat(handled).isEmpty();
     }
 
+    /** A request whose body is sent in chunks: it declares no length, and counts what is read of it. */
+    private static final class ChunkedRequest extends org.springframework.mock.web.MockHttpServletRequest {
+
+        private final byte[] body;
+        final java.util.concurrent.atomic.AtomicLong read = new java.util.concurrent.atomic.AtomicLong();
+
+        ChunkedRequest(byte[] body) {
+            super("POST", "/webhooks/shopify");
+            this.body = body;
+            addHeader("Transfer-Encoding", "chunked");
+        }
+
+        @Override
+        public int getContentLength() {
+            return -1;
+        }
+
+        @Override
+        public long getContentLengthLong() {
+            return -1;
+        }
+
+        @Override
+        public jakarta.servlet.ServletInputStream getInputStream() {
+            java.io.ByteArrayInputStream source = new java.io.ByteArrayInputStream(body);
+            return new org.springframework.mock.web.DelegatingServletInputStream(source) {
+                @Override
+                public int read() throws java.io.IOException {
+                    int next = super.read();
+                    if (next >= 0) {
+                        read.incrementAndGet();
+                    }
+                    return next;
+                }
+
+                @Override
+                public int read(byte[] buffer, int offset, int length) throws java.io.IOException {
+                    int count = source.read(buffer, offset, length);
+                    if (count > 0) {
+                        read.addAndGet(count);
+                    }
+                    return count;
+                }
+            };
+        }
+    }
+
+    @Test
+    @DisplayName("Should answer 413 to a body over the limit without reading it, whether it declares its length or comes in chunks")
+    void refusesABodyOverTheLimitBeforeBufferingIt() throws Exception {
+        PlatformWebhookVerifier shopify =
+            new PlatformWebhookVerifier(Platform.SHOPIFY, new ShopifyWebhookVerifier(CLIENT_SECRET, CommerceJson.mapper()));
+        WebhookController controller = new WebhookController(List.of(shopify), List.of(handled::add), 1000);
+        MockMvc limited = MockMvcBuilders.standaloneSetup(controller).build();
+        byte[] large = new byte[5_000_000];
+        Arrays.fill(large, (byte) 'x');
+
+        // Declared: refused on the Content-Length alone. Signed correctly, so only the size can be the reason
+        assertThat(deliver(limited, Arrays.copyOf(large, 1001), "application/json", sign(Arrays.copyOf(large, 1001), CLIENT_SECRET)))
+            .isEqualTo(413);
+
+        // Chunked: no length is declared, and of 5 MB no more than the limit and one byte is taken from the stream
+        ChunkedRequest chunked = new ChunkedRequest(large);
+        chunked.addHeader("X-Shopify-Hmac-SHA256", sign(large, CLIENT_SECRET));
+        chunked.addHeader("X-Shopify-Topic", "orders/create");
+        chunked.addHeader("X-Shopify-Shop-Domain", "snowdevil.myshopify.com");
+        assertThat(controller.receive("shopify", chunked).getStatusCode().value()).isEqualTo(413);
+        assertThat(chunked.read.get()).isEqualTo(1001);
+
+        // A chunked body within the limit is read and verified as any other
+        byte[] small = ASCII_PAYLOAD.getBytes(StandardCharsets.UTF_8);
+        ChunkedRequest accepted = new ChunkedRequest(small);
+        accepted.addHeader("X-Shopify-Hmac-SHA256", sign(small, CLIENT_SECRET));
+        accepted.addHeader("X-Shopify-Topic", "orders/create");
+        accepted.addHeader("X-Shopify-Shop-Domain", "snowdevil.myshopify.com");
+        assertThat(controller.receive("shopify", accepted).getStatusCode().value()).isEqualTo(200);
+
+        assertThat(handled).hasSize(1);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new WebhookController(List.of(shopify), List.of(), 0))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     @DisplayName("Should have one POST endpoint for deliveries and none that skips verification")
     void hasNoUnverifiedEndpoint() {

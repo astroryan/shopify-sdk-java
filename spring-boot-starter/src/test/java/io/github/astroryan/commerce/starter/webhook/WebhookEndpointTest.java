@@ -11,6 +11,7 @@ import io.github.astroryan.commerce.starter.shopify.ShopifyAutoConfiguration;
 import io.github.astroryan.commerce.starter.shoplineasia.ShoplineAsiaAutoConfiguration;
 import io.github.astroryan.commerce.starter.shoplineglobal.ShoplineGlobalAutoConfiguration;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -273,6 +274,133 @@ class WebhookEndpointTest {
             assertThat(saved.accessToken()).isEqualTo("installation-token");
             assertThat(handled(context)).hasSize(1);
         });
+    }
+
+    /** A handler written for deliveries that nothing authenticated. */
+    static class UnsignedAwareHandler extends RecordingHandler {
+        @Override
+        public boolean acceptsUnsigned() {
+            return true;
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class UnsignedHandlerOfTheApplication {
+        @Bean
+        UnsignedAwareHandler unsignedAwareHandler() {
+            return new UnsignedAwareHandler();
+        }
+    }
+
+    @Test
+    @DisplayName("SHOPLINE Asia, unsigned mode on: a forged token event for a known merchant changes nothing in the token store")
+    void shoplineAsiaUnsignedTokenEventsChangeNoCredential() throws Exception {
+        // The integration by staff token: deliveries for this merchant are accepted without a signature
+        allPlatforms().withUserConfiguration(UnsignedHandlerOfTheApplication.class)
+            .withPropertyValues("commerce.shopline-asia.unsigned-webhook-merchant-id=" + ASIA_MERCHANT).run(context -> {
+                MockMvc mvc = mockMvc(context);
+                TokenStore tokens = context.getBean(TokenStore.class);
+                StoreRef merchant = StoreRef.of(Platform.SHOPLINE_ASIA, ASIA_MERCHANT);
+                StoreToken merchants = StoreToken.nonExpiring("the-merchants-staff-token");
+                tokens.save(merchant, merchants).block();
+                // All an attacker needs: the endpoint's address and the merchant ID. No signature, no timestamp
+                String forgedCreate = "{\"event\":\"AccessToken\",\"merchant_id\":\"" + ASIA_MERCHANT
+                    + "\",\"resource\":{\"scopes\":\"products orders\",\"token\":\"attackers-token\"},"
+                    + "\"topic\":\"access_token/app_installation_token_create\",\"trace_id\":\"forged-1\"}";
+                String forgedRevoke = forgedCreate.replace("attackers-token", "the-merchants-staff-token")
+                    .replace("app_installation_token_create", "app_installation_token_revoke");
+
+                for (String forged : List.of(forgedCreate, forgedRevoke)) {
+                    int status = mvc.perform(post("/webhooks/shopline-asia").content(utf8(forged)).contentType("application/json"))
+                        .andReturn().getResponse().getStatus();
+                    assertThat(status).as("the unsigned delivery is accepted as such").isEqualTo(200);
+                    assertThat(tokens.load(merchant).block()).as("the stored token after %s", forged).isEqualTo(merchants);
+                }
+
+                // The application's ordinary handler never saw them; the one written for unsigned deliveries did,
+                // and each says that nothing authenticated it
+                assertThat(context.getBean("recordingHandler", RecordingHandler.class).handled).isEmpty();
+                List<VerifiedWebhook> unsigned = context.getBean(UnsignedAwareHandler.class).handled;
+                assertThat(unsigned).hasSize(2).allSatisfy(webhook ->
+                    assertThat(webhook.assurance()).isEqualTo(WebhookAssurance.UNSIGNED));
+
+                // A signed delivery still reaches every handler, as SIGNED_BODY
+                assertThat(mvc.perform(shoplineAsiaDelivery(ASIA_ORDER, shoplineAsiaSignature(ASIA_ORDER))).andReturn().getResponse()
+                    .getStatus()).isEqualTo(200);
+                assertThat(context.getBean("recordingHandler", RecordingHandler.class).handled).hasSize(1)
+                    .allSatisfy(webhook -> assertThat(webhook.assurance()).isEqualTo(WebhookAssurance.SIGNED_BODY));
+                assertThat(unsigned).hasSize(3);
+            });
+    }
+
+    @Test
+    @DisplayName("SHOPLINE Asia: a signed revocation deletes the token it names and leaves another one")
+    void shoplineAsiaSignedRevocationDeletesOnlyTheTokenItNames() throws Exception {
+        allPlatforms().run(context -> {
+            MockMvc mvc = mockMvc(context);
+            TokenStore tokens = context.getBean(TokenStore.class);
+            StoreRef merchant = StoreRef.of(Platform.SHOPLINE_ASIA, ASIA_MERCHANT);
+            tokens.save(merchant, StoreToken.nonExpiring("current-token")).block();
+            String revokeOlder = "{\"event\":\"AccessToken\",\"merchant_id\":\"" + ASIA_MERCHANT
+                + "\",\"resource\":{\"token\":\"older-token\"},"
+                + "\"topic\":\"access_token/app_installation_token_revoke\",\"trace_id\":\"trace-3\"}";
+
+            assertThat(mvc.perform(shoplineAsiaDelivery(revokeOlder, shoplineAsiaSignature(revokeOlder))).andReturn().getResponse()
+                .getStatus()).isEqualTo(200);
+            assertThat(tokens.load(merchant).block().accessToken()).isEqualTo("current-token");
+
+            String revokeCurrent = revokeOlder.replace("older-token", "current-token");
+            assertThat(mvc.perform(shoplineAsiaDelivery(revokeCurrent, shoplineAsiaSignature(revokeCurrent))).andReturn().getResponse()
+                .getStatus()).isEqualTo(200);
+            assertThat(tokens.load(merchant).block()).isNull();
+        });
+    }
+
+    @Test
+    @DisplayName("Each platform's delivery says how it was authenticated: signed body, or shared key only for Cafe24")
+    void deliveriesSayHowTheyWereAuthenticated() throws Exception {
+        allPlatforms().run(context -> {
+            MockMvc mvc = mockMvc(context);
+            byte[] shopify = utf8(SHOPIFY_ORDER);
+            byte[] global = utf8(GLOBAL_ORDER);
+
+            mvc.perform(shopifyDelivery(shopify, shopify));
+            mvc.perform(shoplineGlobalDelivery(global, Base64.getEncoder().encodeToString(hmac(GLOBAL_SECRET, global))));
+            mvc.perform(shoplineAsiaDelivery(ASIA_ORDER, shoplineAsiaSignature(ASIA_ORDER)));
+            mvc.perform(cafe24Delivery(CAFE24_ORDER, CAFE24_KEY));
+
+            assertThat(handled(context)).extracting(VerifiedWebhook::platform, VerifiedWebhook::assurance).containsExactly(
+                org.assertj.core.groups.Tuple.tuple(Platform.SHOPIFY, WebhookAssurance.SIGNED_BODY),
+                org.assertj.core.groups.Tuple.tuple(Platform.SHOPLINE_GLOBAL, WebhookAssurance.SIGNED_BODY),
+                org.assertj.core.groups.Tuple.tuple(Platform.SHOPLINE_ASIA, WebhookAssurance.SIGNED_BODY),
+                org.assertj.core.groups.Tuple.tuple(Platform.CAFE24, WebhookAssurance.SHARED_KEY));
+        });
+    }
+
+    @Test
+    @DisplayName("Should answer 413 to a body over commerce.webhook.max-body-size before verifying it, and accept one at the limit")
+    void refusesABodyOverTheConfiguredLimit() throws Exception {
+        byte[] atLimit = utf8("{\"id\":1,\"note\":\"" + "x".repeat(1024 - 18) + "\"}");
+        assertThat(atLimit).hasSize(1024);
+        byte[] overLimit = utf8("{\"id\":1,\"note\":\"" + "x".repeat(1024 - 17) + "\"}");
+
+        allPlatforms().withPropertyValues("commerce.webhook.max-body-size=1KB").run(context -> {
+            MockMvc mvc = mockMvc(context);
+
+            assertThat(mvc.perform(shopifyDelivery(atLimit, atLimit)).andReturn().getResponse().getStatus()).isEqualTo(200);
+            // Correctly signed, and still refused: the size is checked first
+            assertThat(mvc.perform(shopifyDelivery(overLimit, overLimit)).andReturn().getResponse().getStatus()).isEqualTo(413);
+            assertThat(mvc.perform(cafe24Delivery("x".repeat(100_000), CAFE24_KEY)).andReturn().getResponse().getStatus()).isEqualTo(413);
+            assertThat(handled(context)).hasSize(1);
+        });
+    }
+
+    @Test
+    @DisplayName("Cafe24: should refuse to start with a blank webhook key instead of accepting a blank X-API-Key")
+    void cafe24WithABlankKeyDoesNotStart() {
+        runner.withPropertyValues("commerce.cafe24.client-id=cafe24-id", "commerce.cafe24.client-secret=cafe24-secret",
+            "commerce.cafe24.webhook-key=").run(context ->
+            assertThat(context).hasFailed().getFailure().rootCause().hasMessageContaining("webhook key"));
     }
 
     @Test

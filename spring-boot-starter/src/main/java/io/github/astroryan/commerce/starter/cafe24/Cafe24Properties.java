@@ -15,7 +15,8 @@ import java.util.List;
  * @param clientSecret {@code commerce.cafe24.client-secret}
  * @param scopes       {@code commerce.cafe24.scopes}: the Admin scopes without the {@code mall.} prefix
  * @param redirectUri  {@code commerce.cafe24.redirect-uri}: the callback URL registered for the app
- * @param webhookKey   {@code commerce.cafe24.webhook-key}; without it no webhook is accepted
+ * @param webhookKey   {@code commerce.cafe24.webhook-key}; without it no webhook is accepted. A key that is
+ *                     set but blank stops the application: it would match a delivery with a blank key
  * @param frontApiKey  {@code commerce.cafe24.front-api-key}; optional
  * @param ordersSince  {@code commerce.cafe24.orders-since}: a moment before which no mall of the app has an
  *                     order ({@code 2019-03-01T00:00:00Z}); optional. An order list without {@code createdAfter}

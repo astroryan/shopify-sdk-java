@@ -73,6 +73,11 @@ public class ShoplineAsiaAutoConfiguration {
      * Saves the app installation token that SHOPLINE Asia sends by webhook, and deletes it on
      * revocation, before the application's handlers see the delivery. When the token store fails,
      * the endpoint answers 500 and the platform delivers again.
+     *
+     * <p>It acts on signed deliveries only. An unsigned delivery, which the endpoint accepts for
+     * {@code commerce.shopline-asia.unsigned-webhook-merchant-id}, never reaches it (it does not
+     * declare {@code acceptsUnsigned}), and {@code acceptInstallationToken} ignores one anyway: a
+     * request anyone can send must not replace or delete a merchant's token.
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
