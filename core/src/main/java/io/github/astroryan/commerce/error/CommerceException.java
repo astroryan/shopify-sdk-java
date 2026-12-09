@@ -21,6 +21,7 @@ public class CommerceException extends RuntimeException {
     private final String requestId;
     private final List<FieldError> fieldErrors;
     private final String rawBody;
+    private final String resourceId;
 
     protected CommerceException(Builder builder) {
         super(builder.message, builder.cause);
@@ -32,6 +33,7 @@ public class CommerceException extends RuntimeException {
         this.requestId = builder.requestId;
         this.fieldErrors = List.copyOf(builder.fieldErrors);
         this.rawBody = builder.rawBody;
+        this.resourceId = builder.resourceId;
     }
 
     public static Builder builder(ErrorKind kind, String message) {
@@ -77,6 +79,15 @@ public class CommerceException extends RuntimeException {
     }
 
     /**
+     * The platform's ID of a resource the failed operation did write, or null. Set for kind
+     * {@code PARTIAL_WRITE}: the product that was created when a later step of the same operation
+     * failed, so that the caller can read it instead of creating it again.
+     */
+    public String resourceId() {
+        return resourceId;
+    }
+
+    /**
      * Collects the parts of a {@link CommerceException}. {@link #build()} returns the subclass that
      * belongs to the kind, so an {@code ErrorDecoder} only has to choose the kind.
      */
@@ -92,6 +103,7 @@ public class CommerceException extends RuntimeException {
         private String requestId;
         private List<FieldError> fieldErrors = List.of();
         private String rawBody;
+        private String resourceId;
         private Duration retryAfter;
 
         private Builder(ErrorKind kind, String message) {
@@ -146,6 +158,12 @@ public class CommerceException extends RuntimeException {
 
         public Builder rawBody(String rawBody) {
             this.rawBody = rawBody;
+            return this;
+        }
+
+        /** The ID of a resource the operation wrote before it failed; for kind {@code PARTIAL_WRITE}. */
+        public Builder resourceId(String resourceId) {
+            this.resourceId = resourceId;
             return this;
         }
 

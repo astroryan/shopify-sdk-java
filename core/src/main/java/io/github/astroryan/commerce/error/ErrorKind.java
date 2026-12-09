@@ -18,6 +18,13 @@ public enum ErrorKind {
     STORE_UNAVAILABLE,
     SERVER,
     TRANSPORT,
+    /**
+     * An operation that is several writes on the platform did the first and not the rest, or cannot
+     * tell which resource it made. {@code CommerceException.resourceId()} is the ID of what was
+     * written. Calling the operation again would write it a second time: read that resource and
+     * finish or undo the work instead.
+     */
+    PARTIAL_WRITE,
     UNSUPPORTED;
 
     /**

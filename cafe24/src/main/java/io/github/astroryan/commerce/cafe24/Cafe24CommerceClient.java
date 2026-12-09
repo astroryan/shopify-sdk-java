@@ -215,6 +215,15 @@ final class Cafe24CommerceClient implements CommerceClient {
             "Cafe24 cannot apply the filter " + filter + ": " + why);
     }
 
+    /** A product that was created, and a later step of the same create that was not done. */
+    private CommerceException partlyCreated(String productId, String whatWasNotDone, Throwable cause) {
+        String reason = cause == null ? "" : " (" + cause.getMessage() + ")";
+        return CommerceException.builder(ErrorKind.PARTIAL_WRITE, "Product " + productId + " was created, but "
+                + whatWasNotDone + reason + ". Do not create it again: read product " + productId
+                + " and finish it with products().update or variants().update")
+            .store(store).resourceId(productId).cause(cause).build();
+    }
+
     private CommerceException invalid(String field, String message) {
         return CommerceException.builder(ErrorKind.VALIDATION, field + ": " + message).store(store)
             .fieldErrors(List.of(new FieldError(field, message, null))).build();
@@ -376,18 +385,31 @@ final class Cafe24CommerceClient implements CommerceClient {
                     PostProductsRequest post = PostProductsRequest.builder().body(body(product, null, PostProductsBody.class)).build();
                     return currency(null).flatMap(currency -> {
                         sameCurrency("variants[0].price", only == null ? null : only.price(), currency);
-                        return api.productProducts().postProducts(post)
-                            .flatMap(created -> readProduct(created.getProduct().getProductNo(), null, currency))
-                            .flatMap(read -> {
-                                if (!writesVariant || read.variants().size() != 1) {
-                                    return Mono.just(read);
-                                }
-                                Map<String, Object> change = new LinkedHashMap<>();
-                                put(change, "custom_variant_code", only.sku());
-                                writeExtension(change, ofVariant);
-                                return putVariant(read.id(), read.variants().get(0), change, null, currency)
-                                    .map(variant -> read.toBuilder().variants(List.of(variant)).build());
-                            });
+                        // After the POST the product exists. Whatever fails from here on is reported with its number
+                        // and with what was not done: the caller reads that product instead of creating a second one
+                        return api.productProducts().postProducts(post).flatMap(created -> {
+                            String createdId = String.valueOf(created.getProduct().getProductNo());
+                            return readProduct(created.getProduct().getProductNo(), null, currency)
+                                .onErrorMap(failure -> partlyCreated(createdId, "it could not be read back"
+                                    + (writesVariant ? ", and the SKU and the variant fields of the request were not written" : ""), failure))
+                                .flatMap(read -> {
+                                    if (!writesVariant) {
+                                        return Mono.just(read);
+                                    }
+                                    if (read.variants().size() != 1) {
+                                        return Mono.error(partlyCreated(createdId, "the SKU and the variant fields of the request "
+                                            + "were not written: Cafe24 shows " + read.variants().size() + " variants for it, and "
+                                            + "they are written to the one variant of a product without options", null));
+                                    }
+                                    Map<String, Object> change = new LinkedHashMap<>();
+                                    put(change, "custom_variant_code", only.sku());
+                                    writeExtension(change, ofVariant);
+                                    return putVariant(read.id(), read.variants().get(0), change, null, currency)
+                                        .onErrorMap(failure -> partlyCreated(createdId, "writing the SKU and the variant fields "
+                                            + "of the request failed", failure))
+                                        .map(variant -> read.toBuilder().variants(List.of(variant)).build());
+                                });
+                        });
                     });
                 });
             }

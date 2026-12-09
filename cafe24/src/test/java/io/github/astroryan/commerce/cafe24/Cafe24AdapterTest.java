@@ -13,7 +13,10 @@ import io.github.astroryan.commerce.cafe24.admin.v2026_09_01.Cafe24AdminApi;
 import io.github.astroryan.commerce.cafe24.ext.Cafe24Product;
 import io.github.astroryan.commerce.cafe24.ext.Cafe24Shop;
 import io.github.astroryan.commerce.cafe24.ext.Cafe24Variant;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.error.ValidationException;
+import io.github.astroryan.commerce.model.CreateVariant;
 import io.github.astroryan.commerce.json.CommerceJson;
 import io.github.astroryan.commerce.model.CancelOrder;
 import io.github.astroryan.commerce.model.CreateProduct;
@@ -244,6 +247,65 @@ class Cafe24AdapterTest {
                     .satisfies(error -> assertThat(error.field()).isEqualTo("Cafe24Product.supplyPrice")));
         }
         assertThat(requests).isEmpty();
+    }
+
+    @Test
+    void aCreateThatWroteTheProductButNotItsSkuFailsWithTheProductsIdInsteadOfReportingSuccess() {
+        CreateProduct withSku = CreateProduct.builder().title("Linen shirt")
+            .extension(Cafe24Product.builder().supplyPrice(new java.math.BigDecimal("5000")).build())
+            .variant(CreateVariant.builder().sku("SKU-1").price(Money.of("11000.00", "KRW")).build()).build();
+        // The product is created; read back, it has no variant, then two, where the SKU would go to the one
+        for (int variants : new int[] {0, 2}) {
+            requests.clear();
+            mall = request -> {
+                ObjectNode created = product(9, "11000.00", "T", "T", "0.00");
+                ArrayNode list = created.putArray("variants");
+                for (int i = 0; i < variants; i++) {
+                    list.addObject().put("variant_code", "P9000" + (char) ('A' + i)).put("additional_amount", "0.00");
+                }
+                return json.createObjectNode().set("product", created);
+            };
+
+            assertThatThrownBy(() -> client.products().create(withSku).block(TIMEOUT))
+                .isInstanceOfSatisfying(CommerceException.class, failure -> {
+                    assertThat(failure.kind()).isEqualTo(ErrorKind.PARTIAL_WRITE);
+                    assertThat(failure.resourceId()).isEqualTo("9");
+                    assertThat(failure).hasMessageContaining("Product 9 was created").hasMessageContaining("SKU")
+                        .hasMessageContaining("were not written");
+                });
+            // The product was posted once, and no variant was written
+            assertThat(requests.stream().filter(request -> request.getMethod().equals("POST")).count()).isEqualTo(1);
+            assertThat(requests.stream().filter(request -> request.getMethod().equals("PUT")).count()).isZero();
+        }
+    }
+
+    @Test
+    void aCreateWhoseSkuWriteFailsNamesTheProductThatExists() {
+        CreateProduct withSku = CreateProduct.builder().title("Linen shirt")
+            .extension(Cafe24Product.builder().supplyPrice(new java.math.BigDecimal("5000")).build())
+            .variant(CreateVariant.builder().sku("SKU-1").price(Money.of("11000.00", "KRW")).build()).build();
+        server.setDispatcher(new Dispatcher() {
+            @Override
+            public MockResponse dispatch(RecordedRequest request) {
+                requests.add(request);
+                if (request.getMethod().equals("PUT")) {
+                    return new MockResponse().setResponseCode(422).setHeader("Content-Type", "application/json")
+                        .setBody("{\"error\":{\"code\":422,\"message\":\"Invalid custom_variant_code\"}}");
+                }
+                JsonNode answer = request.getPath().startsWith("/api/v2/admin/shops") ? shops()
+                    : json.createObjectNode().set("product", product(9, "11000.00", "T", "T", "0.00"));
+                return new MockResponse().setHeader("Content-Type", "application/json").setBody(answer.toString());
+            }
+        });
+
+        assertThatThrownBy(() -> client.products().create(withSku).block(TIMEOUT))
+            .isInstanceOfSatisfying(CommerceException.class, failure -> {
+                assertThat(failure.kind()).isEqualTo(ErrorKind.PARTIAL_WRITE);
+                assertThat(failure.resourceId()).isEqualTo("9");
+                assertThat(failure.getCause()).isInstanceOf(CommerceException.class);
+                assertThat(failure).hasMessageContaining("Product 9 was created").hasMessageContaining("Do not create it again");
+            });
+        assertThat(requests.stream().filter(request -> request.getMethod().equals("POST")).count()).isEqualTo(1);
     }
 
     @Test

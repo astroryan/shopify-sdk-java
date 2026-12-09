@@ -372,6 +372,62 @@ class ShoplineAsiaAdapterTest {
         assertThat(sent().getPath()).isEqualTo("/v1/products/p1");
     }
 
+    /** The product after a variation "L" was added to its variations "S" and "M", with the labels the platform shows. */
+    private static String productWithThreeVariations(String labelOfNew, String skuOfNew) {
+        return """
+            {"id": "p1", "field_titles": [{"index": 0, "key": "size", "label": "Size"}],
+             "variant_options": [
+               {"id": "s", "index": 0, "type": "size", "name_translations": {"zh-hant": "S"}},
+               {"id": "m", "index": 0, "type": "size", "name_translations": {"zh-hant": "M"}},
+               {"id": "l", "index": 0, "type": "size", "name_translations": {"zh-hant": "%s"}}],
+             "variations": [
+               {"id": "v-s", "sku": "shirt-s", "price": %s, "variant_option_ids": ["s"]},
+               {"id": "v-l", "sku": "%s", "price": %s, "variant_option_ids": ["l"]},
+               {"id": "v-m", "sku": "shirt-m", "price": %s, "variant_option_ids": ["m"]}]}"""
+            .formatted(labelOfNew, twd(900), skuOfNew, twd(900), twd(900));
+    }
+
+    @Test
+    @DisplayName("A created variation is the one with the request's option values, or else the one with its SKU, never just the last")
+    void aCreatedVariationIsIdentifiedByItsOptionValuesOrItsSku() {
+        CreateVariant large = CreateVariant.builder().sku("shirt-l").price(Money.of("900", "TWD"))
+            .optionValues(List.of(new OptionValue("Size", "L"))).build();
+        merchant("zh-hant", "TWD", "TW");
+        // The new variation is not the last one of the answer
+        answer(productWithThreeVariations("L", "shirt-l"));
+        // The platform shows the value translated: the SKU of the request still names the variation
+        answer(productWithThreeVariations("大", "shirt-l"));
+
+        assertThat(client.variants().create("p1", large).block(TIMEOUT).id()).isEqualTo("v-l");
+        assertThat(client.variants().create("p1", large).block(TIMEOUT).id()).isEqualTo("v-l");
+    }
+
+    @Test
+    @DisplayName("A created variation that cannot be told from the others fails with the product's ID instead of naming another variation")
+    void aCreatedVariationThatCannotBeIdentifiedIsAPartialWrite() {
+        merchant("zh-hant", "TWD", "TW");
+        // Translated values and no SKU to go by; then translated values and a SKU that two variations share
+        answer(productWithThreeVariations("大", "shirt-l"));
+        answer(productWithThreeVariations("大", "shirt-m"));
+        CreateVariant withoutSku = CreateVariant.builder().price(Money.of("900", "TWD"))
+            .optionValues(List.of(new OptionValue("Size", "L"))).build();
+        CreateVariant sharedSku = CreateVariant.builder().sku("shirt-m").price(Money.of("900", "TWD"))
+            .optionValues(List.of(new OptionValue("Size", "L"))).build();
+
+        for (CreateVariant request : List.of(withoutSku, sharedSku)) {
+            Throwable failure = failure(() -> client.variants().create("p1", request));
+
+            assertThat(failure).isInstanceOfSatisfying(CommerceException.class, partial -> {
+                assertThat(partial.kind()).isEqualTo(ErrorKind.PARTIAL_WRITE);
+                assertThat(partial.resourceId()).isEqualTo("p1");
+                assertThat(partial.store()).isEqualTo(STORE);
+            });
+            assertThat(failure).hasMessageContaining("was created on product p1").hasMessageContaining("Its ID is unknown");
+        }
+        // One read of the merchant and one write per call: nothing was sent again
+        assertThat(server.getRequestCount()).isEqualTo(3);
+    }
+
     @Test
     @DisplayName("The prices of a product without variations are written with Update Product Price")
     void thePricesOfAProductWithoutVariations() throws InterruptedException {
