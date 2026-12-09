@@ -72,6 +72,13 @@ public final class {{classname}} {
         var call = RestCall.builder("{{httpMethod}}", "{{{path}}}")
                 .operation("{{{operationIdOriginal}}}")
                 .replaySafety(ReplaySafety.{{{vendorExtensions.x-commerce-replay-safety}}});
+{{#vendorExtensions.x-commerce-request-media-type}}
+        // the media type of the specification: the body is JSON, but not application/json
+        call.header("Content-Type", "{{{vendorExtensions.x-commerce-request-media-type}}}");
+{{/vendorExtensions.x-commerce-request-media-type}}
+{{#vendorExtensions.x-commerce-response-media-type}}
+        call.header("Accept", "{{{vendorExtensions.x-commerce-response-media-type}}}");
+{{/vendorExtensions.x-commerce-response-media-type}}
 {{#pathParams}}
         call.pathParam("{{{baseName}}}", request.{{paramName}});
 {{/pathParams}}
@@ -128,13 +135,23 @@ public final class {{classname}} {
             this.{{paramName}} = Objects.requireNonNull(builder.{{paramName}}, "{{paramName}}");
 {{/pathParams}}
 {{#queryParams}}
+{{#required}}
+            this.{{paramName}} = Objects.requireNonNull(builder.{{paramName}}, "{{paramName}} (a required query parameter of {{operationId}})");
+{{/required}}
+{{^required}}
             this.{{paramName}} = builder.{{paramName}};
+{{/required}}
 {{/queryParams}}
 {{#headerParams}}
             this.{{paramName}} = builder.{{paramName}};
 {{/headerParams}}
 {{#bodyParam}}
+{{#required}}
+            this.body = Objects.requireNonNull(builder.body, "body (the required body of {{operationId}})");
+{{/required}}
+{{^required}}
             this.body = builder.body;
+{{/required}}
 {{/bodyParam}}
         }
 
@@ -216,7 +233,10 @@ public final class {{classname}} {
             }
 {{/bodyParam}}
 
-            /** @throws NullPointerException when a path parameter is missing */
+            /**
+             * @throws NullPointerException when a path parameter, a query parameter the specification
+             *                              requires, or a required body is missing
+             */
             public {{operationIdCamelCase}}Request build() {
                 return new {{operationIdCamelCase}}Request(this);
             }

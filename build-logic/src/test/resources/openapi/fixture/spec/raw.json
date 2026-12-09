@@ -519,5 +519,62 @@
         }
       }
     }
+  },
+  {
+    "openapi": "3.0.0",
+    "info": { "title": "What a request must carry", "version": "synthetic" },
+    "paths": {
+      "/customers/{customer_id}": {
+        "patch": {
+          "operationId": "update-a-customer",
+          "tags": ["Customers"],
+          "summary": "Update a customer: a required query value, a required body sent as a merge patch, a nullable member and a password",
+          "parameters": [
+            { "name": "customer_id", "in": "path", "required": true, "schema": { "type": "string" } },
+            { "name": "shop_no", "in": "query", "required": true, "schema": { "type": "integer" } },
+            { "name": "notify", "in": "query", "schema": { "type": "boolean" } }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/merge-patch+json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["email", "expected_version"],
+                  "properties": {
+                    "email": { "type": "string" },
+                    "password": { "type": "string" },
+                    "nickname": { "type": "string", "nullable": true },
+                    "expected_version": { "type": "integer", "nullable": true, "description": "The version the update starts from; the key must be present, null for no check" }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "customer": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "email": { "type": "string" },
+                          "access_token": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 ]

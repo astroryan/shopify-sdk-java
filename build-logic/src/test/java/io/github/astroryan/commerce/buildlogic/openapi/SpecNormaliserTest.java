@@ -180,18 +180,68 @@ class SpecNormaliserTest {
 
     // ---- bodies
 
+    // Corrected by the review of 2026-12-09: this test held that a response of application/vnd.api+json
+    // becomes application/json, which changes what the client asks the platform for
     @Test
-    void aBodyKeepsItsJsonMediaTypeOnly() {
+    void aBodyKeepsItsJsonMediaTypeOnlyAndUnderItsOwnName() {
         ObjectNode spec = normalise(paths("""
                 "/orders": {"post": {
                     "requestBody": {"content": {"application/xml": {"schema": %1$s}, "application/json; charset=utf-8": {"schema": %1$s}}},
                     "responses": {"200": {"description": "OK", "content": {"application/vnd.api+json": {"schema": %1$s}}},
-                                  "500": {"description": "Error", "content": {"text/html": {"schema": %1$s}}}}}}""".formatted(STRING)));
+                                  "500": {"description": "Error", "content": {"text/html": {"schema": %1$s}}}}},
+                  "patch": {
+                    "requestBody": {"content": {"application/merge-patch+json": {"schema": %1$s}}},
+                    "responses": {"204": {"description": "No content"}}}}""".formatted(STRING)));
 
-        JsonNode operation = spec.at("/paths/~1orders/post");
-        assertEquals("{\"application/json\":{\"schema\":{\"type\":\"string\"}}}", operation.at("/requestBody/content").toString());
-        assertEquals("{\"application/json\":{\"schema\":{\"type\":\"string\"}}}", operation.at("/responses/200/content").toString());
-        assertFalse(operation.at("/responses/500").has("content"));
+        JsonNode post = spec.at("/paths/~1orders/post");
+        // A charset parameter is no other media type
+        assertEquals("{\"application/json\":{\"schema\":{\"type\":\"string\"}}}", post.at("/requestBody/content").toString());
+        assertFalse(post.has(CommonRules.REQUEST_MEDIA_TYPE));
+        // A vendor JSON type stays, and the operation says what to ask for
+        assertEquals("{\"application/vnd.api+json\":{\"schema\":{\"type\":\"string\"}}}", post.at("/responses/200/content").toString());
+        assertEquals("application/vnd.api+json", post.path(CommonRules.RESPONSE_MEDIA_TYPE).asText());
+        assertFalse(post.at("/responses/500").has("content"));
+
+        JsonNode patch = spec.at("/paths/~1orders/patch");
+        assertEquals("{\"application/merge-patch+json\":{\"schema\":{\"type\":\"string\"}}}", patch.at("/requestBody/content").toString());
+        assertEquals("application/merge-patch+json", patch.path(CommonRules.REQUEST_MEDIA_TYPE).asText());
+        assertFalse(patch.has(CommonRules.RESPONSE_MEDIA_TYPE));
+    }
+
+    @Test
+    void aBodyWithSeveralJsonMediaTypesIsRefusedUnlessTheyAreTheSameBodyAsApplicationJson() {
+        // Two JSON media types with two shapes: which one the client sends is not the normaliser's to choose
+        SpecException twoShapes = assertThrows(SpecException.class, () -> normalise(paths("""
+                "/orders/{id}": {"patch": {
+                    "requestBody": {"content": {"application/json": {"schema": {"type": "object"}},
+                                                "application/merge-patch+json": {"schema": %1$s}}}, %2$s}}""".formatted(STRING, OK))));
+        assertTrue(twoShapes.getMessage().contains("PATCH /orders/{id}: the request body offers several JSON media types"
+                + " [application/json, application/merge-patch+json]"), twoShapes.getMessage());
+
+        // The same shape, but no application/json among them: still a choice
+        SpecException noPlainJson = assertThrows(SpecException.class, () -> normalise(paths("""
+                "/orders": {"get": {"responses": {"200": {"description": "OK", "content": {
+                    "application/vnd.api+json": {"schema": %1$s}, "application/hal+json": {"schema": %1$s}}}}}}""".formatted(STRING))));
+        assertTrue(noPlainJson.getMessage().contains("GET /orders: response 200 offers several JSON media types"), noPlainJson.getMessage());
+
+        // The same shape under application/json and under another name: application/json, as before
+        ObjectNode spec = normalise(paths("""
+                "/orders": {"post": {"requestBody": {"content": {
+                    "text/json": {"schema": %1$s}, "application/json": {"schema": %1$s}}}, %2$s}}""".formatted(STRING, OK)));
+        assertEquals("{\"application/json\":{\"schema\":{\"type\":\"string\"}}}", spec.at("/paths/~1orders/post/requestBody/content").toString());
+        assertFalse(spec.at("/paths/~1orders/post").has(CommonRules.REQUEST_MEDIA_TYPE));
+    }
+
+    @Test
+    void aSchemaWithANullableMemberIsMarkedForTheModelTemplate() {
+        ObjectNode spec = normalise(SpecNormaliser.read("""
+                {"paths": {}, "components": {"schemas": {
+                    "Price": {"type": "object", "properties": {"amount": {"type": "string"}, "compare_at": {"type": "string", "nullable": true}}},
+                    "Tag": {"type": "object", "properties": {"name": {"type": "string"}}}}}}
+                """.getBytes(StandardCharsets.UTF_8)));
+
+        assertTrue(spec.at("/components/schemas/Price").path(CommonRules.NULLABLE_MEMBERS).asBoolean());
+        assertFalse(spec.at("/components/schemas/Tag").has(CommonRules.NULLABLE_MEMBERS));
     }
 
     @Test

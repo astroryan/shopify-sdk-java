@@ -152,8 +152,15 @@ class ShoplineGlobalAdminApiTest extends MockStoreTest {
         storeToken("token-1");
         server.enqueue(new MockResponse().setResponseCode(200));
 
+        // The body and its five members are required by the specification; a request without them is not built
+        assertThatThrownBy(() -> PaymentSuccessfulNoticeRequest.builder().channelId("ch-1").paymentMethod("card").build())
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("body");
         api().paymentsAppApi().paymentSuccessfulNotice(PaymentSuccessfulNoticeRequest.builder()
-            .channelId("ch-1").paymentMethod("card").build()).block(TIMEOUT);
+            .channelId("ch-1").paymentMethod("card")
+            .body(io.github.astroryan.commerce.shoplineglobal.admin.v20260901.model.PaymentSuccessfulNoticeBody.builder()
+                .channelOrderTransactionId("ch-tx-1").orderTransactionId("tx-1").amount("1000").currency("USD").status("SUCCEEDED")
+                .build())
+            .build()).block(TIMEOUT);
 
         assertThat(takeRequest().getPath()).isEqualTo("/payments_apps/openapi/v20260901/payment/notify/ch-1/card/pay.json");
     }

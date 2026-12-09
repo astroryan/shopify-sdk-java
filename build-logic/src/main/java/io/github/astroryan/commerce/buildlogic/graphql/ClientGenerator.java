@@ -56,9 +56,9 @@ final class ClientGenerator {
     private static final Set<String> OBJECT_METHODS = Set.of("clone", "finalize", "getClass", "hashCode", "notify",
             "notifyAll", "toString", "wait", "equals");
     // Names that the generated members of each kind of class must not take
-    private static final Set<String> DATA_RESERVED = Set.of("raw", "typename", "builder");
+    private static final Set<String> DATA_RESERVED = Set.of("raw", "typename", "builder", "sentAsNull", "explicitNulls");
     private static final Set<String> SELECTION_RESERVED = Set.of("typename", "scalars", "selectedFields");
-    private static final Set<String> BUILDER_RESERVED = Set.of("build");
+    private static final Set<String> BUILDER_RESERVED = Set.of("build", "sentAsNull");
     private static final Set<String> OPERATION_RESERVED = Set.of("operationName", "mutation", "replaySafe", "pageable",
             "selection", "arguments", "userErrorFields", "request", "read", "select");
     // Simple names the generated code uses for other classes
@@ -179,6 +179,8 @@ final class ClientGenerator {
         components(out, type.fields(), false);
         out.line("        )" + (implemented.isEmpty() ? "" : " implements " + String.join(", ", implemented)) + " {");
         out.line("");
+        redactedToString(out, "    ");
+        out.line("");
         selection(out, type, false, "public static final ");
         out.line("}");
         write(type.name(), out);
@@ -188,10 +190,20 @@ final class ClientGenerator {
         for (int i = 0; i < members.size(); i++) {
             Member member = members.get(i);
             String javaType = javaType(member.type());
+            // An input has one more component after its fields
             out.line("        " + (member.deprecated() ? "@Deprecated " : "") + "@JsonProperty(\"" + member.name() + "\") "
                     + (input && javaType.equals("java.math.BigDecimal") ? "@JsonFormat(shape = JsonFormat.Shape.STRING) " : "")
-                    + javaType + " " + name(member.name(), DATA_RESERVED) + (i < members.size() - 1 ? "," : ""));
+                    + javaType + " " + name(member.name(), DATA_RESERVED) + (input || i < members.size() - 1 ? "," : ""));
         }
+    }
+
+    // A record prints the values of its components by default: a token, a password, an address
+    private static void redactedToString(Out out, String indent) {
+        out.line(indent + "/** The name of the type and the names of the fields that are set, never a value. */");
+        out.line(indent + "@Override");
+        out.line(indent + "public String toString() {");
+        out.line(indent + "    return " + RUNTIME_PACKAGE + ".GeneratedRecords.describe(this);");
+        out.line(indent + "}");
     }
 
     private void abstractType(Type type) throws IOException {
@@ -232,6 +244,8 @@ final class ClientGenerator {
         out.line("        public String typename() {");
         out.line("            return raw.path(\"__typename\").asText(null);");
         out.line("        }");
+        out.line("");
+        redactedToString(out, "        ");
         for (Member field : type.fields()) {
             out.line("");
             out.line("        @Override");
@@ -267,12 +281,52 @@ final class ClientGenerator {
     private void input(Type type) throws IOException {
         Out out = start();
         String name = type.name();
-        out.line("/** The GraphQL input type {@code " + name + "}." + (type.oneOf() ? " Exactly one field must be set." : "")
-                + " A field that is not set is not sent. */");
+        List<Member> nullable = type.inputFields().stream().filter(field -> !field.type().nonNull()).toList();
+        out.line("/**");
+        out.line(" * The GraphQL input type {@code " + name + "}." + (type.oneOf()
+                ? " Exactly one field must be set: an input with none or with several is refused when it is made." : ""));
+        out.line(" * A field that is not set is not sent. A field that must be on the wire as {@code null} is named in");
+        out.line(" * {@code sentAsNull}: {@code builder().sentAsNull(\"field\")}.");
+        out.line(" *");
+        out.line(" * @param sentAsNull the GraphQL names of the fields to send as an explicit null; null for none");
+        out.line(" */");
         out.line("@JsonInclude(JsonInclude.Include.NON_NULL)");
         out.line("public record " + name + "(");
         components(out, type.inputFields(), true);
-        out.line("        ) {");
+        out.line("        @com.fasterxml.jackson.annotation.JsonIgnore java.util.Set<String> sentAsNull) {");
+        out.line("");
+        out.line("    private static final java.util.Set<String> NULLABLE_FIELDS = java.util.Set.of("
+                + nullable.stream().map(field -> "\"" + field.name() + "\"").collect(Collectors.joining(", ")) + ");");
+        out.line("");
+        out.line("    public " + name + " {");
+        out.line("        sentAsNull = sentAsNull == null ? java.util.Set.of() : java.util.Set.copyOf(sentAsNull);");
+        out.line("        if (!NULLABLE_FIELDS.containsAll(sentAsNull)) {");
+        out.line("            throw new IllegalArgumentException(\"" + name + ": only \" + NULLABLE_FIELDS"
+                + " + \" can be sent as null, not \" + sentAsNull);");
+        out.line("        }");
+        for (Member field : nullable) {
+            out.line("        if (" + name(field.name(), DATA_RESERVED) + " != null && sentAsNull.contains(\"" + field.name() + "\")) {");
+            out.line("            throw new IllegalArgumentException(\"" + name + "." + field.name() + " has a value and is also to be sent as null\");");
+            out.line("        }");
+        }
+        if (type.oneOf()) {
+            out.line("        int set = " + type.inputFields().stream()
+                    .map(field -> "(" + name(field.name(), DATA_RESERVED) + " != null ? 1 : 0)").collect(Collectors.joining(" + ")) + ";");
+            out.line("        if (set != 1 || !sentAsNull.isEmpty()) {");
+            out.line("            throw new IllegalArgumentException(\"Exactly one field of " + name + " must be set, and none to null: \""
+                    + " + set + \" are set\" + (sentAsNull.isEmpty() ? \"\" : \" and \" + sentAsNull + \" are sent as null\"));");
+            out.line("        }");
+        }
+        out.line("    }");
+        out.line("");
+        out.line("    // \"field\": null for each field that is sent as an explicit null, after the fields that have a value");
+        out.line("    @com.fasterxml.jackson.annotation.JsonAnyGetter");
+        out.line("    @JsonInclude(value = JsonInclude.Include.ALWAYS, content = JsonInclude.Include.ALWAYS)");
+        out.line("    java.util.Map<String, Object> explicitNulls() {");
+        out.line("        return " + RUNTIME_PACKAGE + ".GeneratedRecords.nulls(sentAsNull);");
+        out.line("    }");
+        out.line("");
+        redactedToString(out, "    ");
         out.line("");
         out.line("    public static Builder builder() {");
         out.line("        return new Builder();");
@@ -283,8 +337,23 @@ final class ClientGenerator {
         for (Member field : type.inputFields()) {
             out.line("        private " + javaType(field.type()) + " " + name(field.name(), DATA_RESERVED) + ";");
         }
+        out.line("        private final java.util.Set<String> sentAsNull = new java.util.LinkedHashSet<>();");
         out.line("");
         out.line("        private Builder() {");
+        out.line("        }");
+        out.line("");
+        out.line("        /**");
+        out.line("         * Sends a field as an explicit {@code null}: its key is in the request with the value null. For a field");
+        out.line("         * the platform wants present even when it has no value.");
+        out.line("         *");
+        out.line("         * @param graphQlField the name of the field in the schema; it must be a field that may be null");
+        out.line("         */");
+        out.line("        public Builder sentAsNull(String graphQlField) {");
+        out.line("            if (!NULLABLE_FIELDS.contains(graphQlField)) {");
+        out.line("                throw new IllegalArgumentException(\"" + name + " has no nullable field \" + graphQlField + \": \" + NULLABLE_FIELDS);");
+        out.line("            }");
+        out.line("            sentAsNull.add(graphQlField);");
+        out.line("            return this;");
         out.line("        }");
         for (Member field : type.inputFields()) {
             String component = name(field.name(), DATA_RESERVED);
@@ -296,9 +365,11 @@ final class ClientGenerator {
             out.line("        }");
         }
         out.line("");
+        out.line("        /** @throws IllegalArgumentException when the input is not one the schema allows"
+                + (type.oneOf() ? ": not exactly one field is set" : "") + " */");
         out.line("        public " + name + " build() {");
         out.line("            return new " + name + "(" + type.inputFields().stream()
-                .map(field -> name(field.name(), DATA_RESERVED)).collect(Collectors.joining(", ")) + ");");
+                .map(field -> name(field.name(), DATA_RESERVED) + ", ").collect(Collectors.joining()) + "sentAsNull);");
         out.line("        }");
         out.line("    }");
         out.line("}");

@@ -14,6 +14,11 @@ public final class {{classname}} {
 {{/isDecimal}}
     private {{{dataType}}} {{name}};
 {{/vars}}
+{{#vendorExtensions.x-commerce-nullable-members}}
+
+    // The nullable members a builder asked to send as an explicit null; never read from a response
+    private transient Map<String, Object> membersSentAsNull = Map.of();
+{{/vendorExtensions.x-commerce-nullable-members}}
 
     private {{classname}}() {
     }
@@ -22,6 +27,17 @@ public final class {{classname}} {
 {{#vars}}
         this.{{name}} = builder.{{name}};
 {{/vars}}
+{{#vendorExtensions.x-commerce-nullable-members}}
+        Map<String, Object> sentAsNull = new java.util.LinkedHashMap<>();
+{{#vars}}
+{{#isNullable}}
+        if (builder.{{name}}SentAsNull) {
+            sentAsNull.put("{{{baseName}}}", null);
+        }
+{{/isNullable}}
+{{/vars}}
+        this.membersSentAsNull = java.util.Collections.unmodifiableMap(sentAsNull);
+{{/vendorExtensions.x-commerce-nullable-members}}
     }
 
     public static Builder builder() {
@@ -34,11 +50,21 @@ public final class {{classname}} {
         return {{name}};
     }
 {{/vars}}
+{{#vendorExtensions.x-commerce-nullable-members}}
+
+    // Written after the members that have a value: "key": null for each member that is sent as an explicit null
+    @JsonAnyGetter
+    @JsonInclude(value = JsonInclude.Include.ALWAYS, content = JsonInclude.Include.ALWAYS)
+    private Map<String, Object> membersSentAsNull() {
+        return membersSentAsNull;
+    }
+{{/vendorExtensions.x-commerce-nullable-members}}
 
     @Override
     public boolean equals(Object o) {
         return o instanceof {{classname}} that{{#vars}}
-                && Objects.equals(this.{{name}}, that.{{name}}){{/vars}};
+                && Objects.equals(this.{{name}}, that.{{name}}){{/vars}}{{#vendorExtensions.x-commerce-nullable-members}}
+                && this.membersSentAsNull.keySet().equals(that.membersSentAsNull.keySet()){{/vendorExtensions.x-commerce-nullable-members}};
     }
 
     @Override
@@ -46,17 +72,28 @@ public final class {{classname}} {
         return Objects.hash({{#vars}}{{name}}{{^-last}}, {{/-last}}{{/vars}});
     }
 
+    /**
+     * The name of the class and the names of the members that are set, never a value: a model can
+     * hold a password, a token or personal data, and a log line is not the place for them.
+     */
     @Override
     public String toString() {
-        return "{{classname}}{"{{#vars}}
-                + "{{^-first}}, {{/-first}}{{name}}=" + {{name}}{{/vars}}
-                + "}";
+        StringBuilder set = new StringBuilder();
+{{#vars}}
+        if ({{name}} != null) {
+            set.append(set.length() == 0 ? "" : ", ").append("{{name}}");
+        }
+{{/vars}}
+        return "{{classname}}[set: " + set + "]";
     }
 
     public static final class Builder {
 
 {{#vars}}
         private {{{dataType}}} {{name}};
+{{#isNullable}}
+        private boolean {{name}}SentAsNull;
+{{/isNullable}}
 {{/vars}}
 
         private Builder() {
@@ -65,11 +102,42 @@ public final class {{classname}} {
 
         public Builder {{name}}({{{dataType}}} {{name}}) {
             this.{{name}} = {{name}};
+{{#isNullable}}
+            this.{{name}}SentAsNull = false;
+{{/isNullable}}
             return this;
         }
+{{#isNullable}}
+
+        /**
+         * Sends {@code {{{baseName}}}} as an explicit JSON {@code null}: the key is present and its value is null.
+         * A member that is not set, or set to a Java null, is absent from the body.
+         */
+        public Builder {{name}}SentAsNull() {
+            this.{{name}} = null;
+            this.{{name}}SentAsNull = true;
+            return this;
+        }
+{{/isNullable}}
 {{/vars}}
 
+        /**
+         * @throws NullPointerException when a member the specification requires in a request is missing
+         */
         public {{classname}} build() {
+{{#vars}}
+{{#required}}
+{{#isNullable}}
+            if ({{name}} == null && !{{name}}SentAsNull) {
+                throw new NullPointerException("{{classname}}.{{name}} is required by the specification: give it a value,"
+                        + " or call {{name}}SentAsNull() to send an explicit null");
+            }
+{{/isNullable}}
+{{^isNullable}}
+            Objects.requireNonNull({{name}}, "{{classname}}.{{name}} (required by the specification)");
+{{/isNullable}}
+{{/required}}
+{{/vars}}
             return new {{classname}}(this);
         }
     }

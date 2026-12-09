@@ -13,6 +13,9 @@ import io.github.astroryan.commerce.observe.CallEvent;
 import io.github.astroryan.commerce.observe.CommerceListener;
 import io.github.astroryan.commerce.synthetic.v1.SyntheticApi;
 import io.github.astroryan.commerce.synthetic.v1.api.AdminOrdersApi.OrdersListRequest;
+import io.github.astroryan.commerce.synthetic.v1.api.CustomersApi.UpdateACustomerRequest;
+import io.github.astroryan.commerce.synthetic.v1.model.UpdateACustomerBody;
+import io.github.astroryan.commerce.synthetic.v1.model.UpdateACustomerResponse;
 import io.github.astroryan.commerce.synthetic.v1.api.AdminOrdersApi.PostAdminOrdersRequest;
 import io.github.astroryan.commerce.synthetic.v1.api.OrdersApi.ListOrdersRequest;
 import io.github.astroryan.commerce.synthetic.v1.api.ProductsApi.CreateAProductRequest;
@@ -176,6 +179,73 @@ class GeneratedClientOnCoreTest {
         // No null fields; money typed "string, format number" goes out as a JSON string
         assertThat(request.getBody().readUtf8())
             .isEqualTo("{\"shop_no\":1,\"request\":{\"member_id\":\"m1\",\"payment_amount\":\"5.50\"}}");
+    }
+
+    @Test
+    void aRequestWithoutARequiredQueryValueBodyOrMemberIsNotBuilt() {
+        UpdateACustomerBody body = UpdateACustomerBody.builder().email("jon@example.com").expectedVersion(3).build();
+
+        // A required query value and a required body are checked when the request is built
+        assertThatThrownBy(() -> UpdateACustomerRequest.builder().customerId("c1").body(body).build())
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("shopNo");
+        assertThatThrownBy(() -> UpdateACustomerRequest.builder().customerId("c1").shopNo(1).build())
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("body");
+        // A required member of the body, when the body is built
+        assertThatThrownBy(() -> UpdateACustomerBody.builder().expectedVersion(3).build())
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("UpdateACustomerBody.email");
+        // A member that is required and nullable needs a value or an explicit null: leaving it out is neither
+        assertThatThrownBy(() -> UpdateACustomerBody.builder().email("jon@example.com").build())
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("expectedVersionSentAsNull()");
+        assertThatThrownBy(() -> UpdateACustomerBody.builder().email("jon@example.com").expectedVersion(null).build())
+            .isInstanceOf(NullPointerException.class);
+        // An optional query value stays optional
+        assertThat(UpdateACustomerRequest.builder().customerId("c1").shopNo(1).body(body).build().getNotify()).isNull();
+
+        assertThat(server.getRequestCount()).isZero();
+    }
+
+    @Test
+    void anExplicitNullIsSentAsAKeyAnUnsetMemberIsAbsentAndTheMediaTypeIsTheSpecifications() throws Exception {
+        server.enqueue(json("{\"customer\":{\"id\":\"c1\"}}"));
+        server.enqueue(json("{\"customer\":{\"id\":\"c1\"}}"));
+
+        // expected_version must be on the wire, as null; nickname is set to a Java null, which leaves it out
+        api.customers().updateACustomer(UpdateACustomerRequest.builder().customerId("c1").shopNo(2)
+            .body(UpdateACustomerBody.builder().email("jon@example.com").nickname(null).expectedVersionSentAsNull().build())
+            .build()).block(TIMEOUT);
+        // nickname is cleared with an explicit null; a value given after an explicit null replaces it
+        api.customers().updateACustomer(UpdateACustomerRequest.builder().customerId("c1").shopNo(2)
+            .body(UpdateACustomerBody.builder().email("jon@example.com").nicknameSentAsNull()
+                .expectedVersionSentAsNull().expectedVersion(7).build())
+            .build()).block(TIMEOUT);
+
+        RecordedRequest first = server.takeRequest(1, TimeUnit.SECONDS);
+        assertThat(first.getMethod()).isEqualTo("PATCH");
+        assertThat(first.getPath()).isEqualTo("/api/v2/customers/c1?shop_no=2");
+        // The media type of the specification, not application/json
+        assertThat(first.getHeader("Content-Type")).isEqualTo("application/merge-patch+json");
+        assertThat(first.getHeader("Accept")).isEqualTo("application/json");
+        assertThat(first.getBody().readUtf8()).isEqualTo("{\"email\":\"jon@example.com\",\"expected_version\":null}");
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getBody().readUtf8())
+            .isEqualTo("{\"email\":\"jon@example.com\",\"expected_version\":7,\"nickname\":null}");
+    }
+
+    @Test
+    void aGeneratedModelPrintsTheNamesOfItsMembersAndNoValue() throws Exception {
+        server.enqueue(json("{\"customer\":{\"id\":\"c1\",\"email\":\"jon@example.com\",\"access_token\":\"shpat_t0ken\"}}"));
+        UpdateACustomerBody body = UpdateACustomerBody.builder().email("jon@example.com").password("p4ssword")
+            .expectedVersion(3).build();
+
+        UpdateACustomerResponse response = api.customers().updateACustomer(UpdateACustomerRequest.builder()
+            .customerId("c1").shopNo(2).body(body).build()).block(TIMEOUT);
+
+        assertThat(body.toString()).isEqualTo("UpdateACustomerBody[set: email, password, expectedVersion]");
+        assertThat(response.getCustomer().getAccessToken()).isEqualTo("shpat_t0ken");
+        assertThat(response.toString() + response.getCustomer()).doesNotContain("shpat_t0ken", "jon@example.com")
+            .contains("accessToken");
+        // Two bodies that differ only in an explicit null are not equal
+        assertThat(UpdateACustomerBody.builder().email("a").expectedVersionSentAsNull().build())
+            .isNotEqualTo(UpdateACustomerBody.builder().email("a").expectedVersionSentAsNull().nicknameSentAsNull().build());
     }
 
     @Test

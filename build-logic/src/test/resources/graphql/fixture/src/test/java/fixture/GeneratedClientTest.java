@@ -107,6 +107,49 @@ class GeneratedClientTest {
     }
 
     @Test
+    void aOneOfInputTakesExactlyOneField() throws Exception {
+        assertEquals("{\"id\":\"gid://1\"}", mapper.writeValueAsString(ProductIdentifier.builder().id("gid://1").build()));
+
+        // None, both, and one that is only an explicit null: refused when the input is made, by the builder and by the constructor
+        IllegalArgumentException none = assertThrows(IllegalArgumentException.class, () -> ProductIdentifier.builder().build());
+        assertTrue(none.getMessage().contains("Exactly one field of ProductIdentifier must be set"), none.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> ProductIdentifier.builder().id("gid://1").handle("h").build());
+        assertThrows(IllegalArgumentException.class, () -> ProductIdentifier.builder().sentAsNull("id").build());
+        assertThrows(IllegalArgumentException.class, () -> ProductIdentifier.builder().handle("h").sentAsNull("id").build());
+        assertThrows(IllegalArgumentException.class, () -> new ProductIdentifier(null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> new ProductIdentifier("gid://1", "h", null));
+    }
+
+    @Test
+    void anInputFieldCanBeSentAsAnExplicitNullAndAnUnsetOneIsAbsent() throws Exception {
+        // price is not set: absent. name must be on the wire with the value null
+        ProductInput input = ProductInput.builder().status(ProductStatus.ACTIVE).sentAsNull("name").build();
+
+        assertEquals("{\"status\":\"ACTIVE\",\"name\":null}", mapper.writeValueAsString(input));
+        // Also with a mapper that leaves nulls out everywhere, as an application's may
+        assertEquals("{\"status\":\"ACTIVE\",\"name\":null}", mapper.copy()
+                .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL).writeValueAsString(input));
+        assertEquals("{\"status\":\"ACTIVE\"}", mapper.writeValueAsString(ProductInput.builder().status(ProductStatus.ACTIVE).build()));
+
+        // Not a field, a field that cannot be null, and a field that has a value as well
+        assertThrows(IllegalArgumentException.class, () -> ProductInput.builder().sentAsNull("title"));
+        assertThrows(IllegalArgumentException.class, () -> ChargeInput.builder().sentAsNull("amount"));
+        assertThrows(IllegalArgumentException.class, () -> ProductInput.builder().name("A").sentAsNull("name").build());
+    }
+
+    @Test
+    void aGeneratedRecordPrintsTheNamesOfItsFieldsAndNoValue() throws Exception {
+        ChargeInput charge = ChargeInput.builder().amount(new BigDecimal("12.50")).idempotencyKey("s3cret-key").build();
+        Product product = mapper.readValue("{\"id\":\"gid://1\",\"name\":\"Secret shirt\"}", Product.class);
+        Owner unknown = mapper.readValue("{\"__typename\":\"Robot\",\"token\":\"shpat_t0ken\"}", Owner.class);
+
+        assertEquals("ChargeInput[set: amount, idempotencyKey]", charge.toString());
+        assertEquals("Product[set: id, name]", product.toString());
+        assertEquals("Unknown[set: raw]", unknown.toString());
+        assertFalse((charge.toString() + product + unknown).matches("(?s).*(s3cret|12\\.50|Secret shirt|shpat_t0ken).*"));
+    }
+
+    @Test
     void anArgumentThatWasSetToNullIsSentAsNull() {
         Operation.Request request = FixtureMutations.productCreate().name(null).request();
 

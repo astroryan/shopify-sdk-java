@@ -56,6 +56,7 @@ public final class SpecNormaliser {
         CommonRules.addReplaySafety(spec);
         SchemaHoister.hoist(spec);
         CommonRules.dropResponseRequired(spec);
+        CommonRules.markNullableMembers(spec);
         CommonRules.sortSchemas(spec);
     }
 

@@ -116,46 +116,99 @@ public final class CommonRules {
         return ref.startsWith(prefix) ? spec.path("components").path("parameters").path(ref.substring(prefix.length())) : parameter;
     }
 
+    /** Read by the API template: the {@code Content-Type} of a request body that is not {@code application/json}. */
+    public static final String REQUEST_MEDIA_TYPE = "x-commerce-request-media-type";
+    /** Read by the API template: the {@code Accept} of a success response that is not {@code application/json}. */
+    public static final String RESPONSE_MEDIA_TYPE = "x-commerce-response-media-type";
+
+    private static final String JSON = "application/json";
+
     /**
-     * Leaves each request body and each success response with one media type, {@code application/json}.
-     * The generated client sends and reads JSON only, so a body without a JSON media type fails here
-     * instead of producing a method that cannot work. Error responses lose a non-JSON body silently:
+     * Leaves each request body and each success response with one media type: its JSON one, <b>under
+     * the name the specification gives it</b>. {@code application/merge-patch+json} stays what it is,
+     * and the operation is marked ({@link #REQUEST_MEDIA_TYPE}, {@link #RESPONSE_MEDIA_TYPE}) so that
+     * the generated method sends it as {@code Content-Type} or {@code Accept}; only parameters such as
+     * {@code ; charset=utf-8} are dropped. Media types that are not JSON are removed: the generated
+     * client sends and reads JSON only, so a body without a JSON media type fails here instead of
+     * producing a method that cannot work.
+     *
+     * <p>A body that offers several JSON media types fails too, unless they have the same schema and
+     * one of them is {@code application/json}: which one to send is a choice the rules of the platform
+     * make, not the first key of a map. Error responses lose a body the client cannot read silently:
      * no code is generated from them.
      */
     static void keepJsonBodies(ObjectNode spec) {
         List<String> defects = new ArrayList<>();
         Specs.forEachOperation(spec, (path, method, operation) -> {
             String where = method.toUpperCase(Locale.ROOT) + " " + path;
-            if (!keepJson(operation.get("requestBody"))) {
-                defects.add(where + ": the request body has no JSON media type");
-            }
+            String request = keepJson(operation.get("requestBody"), where + ": the request body", defects);
+            mark(operation, REQUEST_MEDIA_TYPE, request);
+            String successMediaType = null;
             for (Map.Entry<String, JsonNode> response : Specs.fields(operation.get("responses"))) {
-                if (!keepJson(response.getValue())) {
-                    if (response.getKey().startsWith("2")) {
-                        defects.add(where + ": response " + response.getKey() + " has no JSON media type");
-                    } else {
-                        ((ObjectNode) response.getValue()).remove("content");
-                    }
+                if (response.getKey().startsWith("2")) {
+                    String kept = keepJson(response.getValue(), where + ": response " + response.getKey(), defects);
+                    successMediaType = successMediaType == null || successMediaType.isEmpty() ? kept : successMediaType;
+                } else if (keepJson(response.getValue(), null, null) == null && response.getValue() instanceof ObjectNode error) {
+                    error.remove("content");
                 }
             }
+            mark(operation, RESPONSE_MEDIA_TYPE, successMediaType);
         });
-        SpecException.throwIfAny("Bodies the generated client cannot handle (correct or remove the operation in the platform's"
-                + " NormaliserRules; the overrides are applied after this check)", defects);
+        SpecException.throwIfAny("Bodies the generated client cannot handle (correct or remove the operation, or choose one"
+                + " media type, in the platform's NormaliserRules; the overrides are applied after this check)", defects);
     }
 
-    private static boolean keepJson(JsonNode bodyOrResponse) {
-        if (bodyOrResponse == null || !(bodyOrResponse.get("content") instanceof ObjectNode content) || content.isEmpty()) {
-            return true;
+    // Sets the marker for a JSON media type other than application/json, and removes a marker that no longer applies
+    private static void mark(ObjectNode operation, String extension, String mediaType) {
+        if (mediaType == null || mediaType.equals(JSON) || mediaType.isEmpty()) {
+            operation.remove(extension);
+        } else {
+            operation.put(extension, mediaType);
         }
+    }
+
+    /**
+     * @param what    how a defect names the body; null for an error response, which reports nothing
+     * @param defects where a body without JSON, or with an ambiguous choice of it, is reported
+     * @return the media type that was kept; the empty string for no body; null when nothing could be kept
+     */
+    private static String keepJson(JsonNode bodyOrResponse, String what, List<String> defects) {
+        if (bodyOrResponse == null || !(bodyOrResponse.get("content") instanceof ObjectNode content) || content.isEmpty()) {
+            return "";
+        }
+        // The JSON media types by their name without parameters, in the order of the specification
+        Map<String, JsonNode> json = new LinkedHashMap<>();
         for (Map.Entry<String, JsonNode> mediaType : Specs.fields(content)) {
-            if (mediaType.getKey().toLowerCase(Locale.ROOT).contains("json")) {
-                JsonNode json = mediaType.getValue();
-                content.removeAll();
-                content.set("application/json", json);
-                return true;
+            String name = mediaType.getKey().split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+            if (name.contains("json")) {
+                JsonNode earlier = json.putIfAbsent(name, mediaType.getValue());
+                if (earlier != null && !earlier.equals(mediaType.getValue())) {
+                    json.put(name + " (declared twice, differently)", mediaType.getValue());
+                }
             }
         }
-        return false;
+        if (json.isEmpty()) {
+            if (what != null) {
+                defects.add(what + " has no JSON media type");
+            }
+            return null;
+        }
+        String chosen = json.keySet().iterator().next();
+        if (json.size() > 1) {
+            boolean sameSchema = json.values().stream().distinct().count() == 1;
+            if (!sameSchema || !json.containsKey(JSON)) {
+                if (what != null) {
+                    defects.add(what + " offers several JSON media types " + json.keySet()
+                            + ": keep the one the client is to send or read");
+                }
+                return null;
+            }
+            chosen = JSON;
+        }
+        JsonNode kept = json.get(chosen);
+        content.removeAll();
+        content.set(chosen, kept);
+        return chosen;
     }
 
     /**
@@ -221,6 +274,29 @@ public final class CommonRules {
             }
         }
         node.forEach(child -> collectSchemaRefs(child, found, open));
+    }
+
+    /** Read by the model template: the schema has a member that is {@code nullable}, which a request can send as an explicit null. */
+    public static final String NULLABLE_MEMBERS = "x-commerce-nullable-members";
+
+    /**
+     * Marks every component schema that has a {@code nullable} property. The generated class of such a
+     * schema can tell a member that is absent from one that is to be sent as {@code "key": null}.
+     */
+    static void markNullableMembers(ObjectNode spec) {
+        for (Map.Entry<String, JsonNode> schema : Specs.fields(spec.path("components").get("schemas"))) {
+            if (schema.getValue() instanceof ObjectNode object) {
+                boolean nullable = false;
+                for (Map.Entry<String, JsonNode> property : Specs.fields(object.get("properties"))) {
+                    nullable |= property.getValue().path("nullable").asBoolean(false);
+                }
+                if (nullable) {
+                    object.put(NULLABLE_MEMBERS, true);
+                } else {
+                    object.remove(NULLABLE_MEMBERS);
+                }
+            }
+        }
     }
 
     /** Component schemas in name order, so that the normalised file does not depend on discovery order. */

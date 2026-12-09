@@ -85,6 +85,20 @@ class ShoplineGlobalRules implements NormaliserRules {
             }
         }
 
+        // "delete-a-variant" declares a required request body whose schema is the error envelope ({code, message}):
+        // the operation takes no body. Since a generated request checks a required body, the declaration would
+        // make every caller send that envelope.
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            if (operation.path('operationId').asText() == 'delete-a-variant') {
+                def properties = operation.path('requestBody').path('content').path('application/json').path('schema').path('properties')
+                List<String> names = properties.fieldNames().collect { it }.sort()
+                if (names != ['code', 'message']) {
+                    throw new IllegalStateException("delete-a-variant: its request body is no longer the error envelope: ${names}")
+                }
+                operation.remove('requestBody')
+            }
+        }
+
         // All 446 operations declare the same 401 and 429 body. Named here, it keeps this name when identical
         // schemas are merged; otherwise the shortest operation name wins (PayoutResponse401).
         spec.withObjectProperty('components').withObjectProperty('schemas').putObject('ErrorResponse')
