@@ -221,7 +221,9 @@ is the smallest one over HTTP):
    platform cannot apply on its server → `UnsupportedCapabilityException` naming the filter. Never filter on the client.
 3. **Request** through the native client.
 4. **Answer**: `get` of a missing resource completes empty (map kind `NOT_FOUND` to empty); every other operation
-   passes `NOT_FOUND` on. Entities carry `store`, the platform's own IDs and extensions of your platform only. A
+   passes `NOT_FOUND` on, also a read below a missing parent such as `inventory().get` of a missing variant
+   (decision 10 of 2026-12-09). An unset `refund` or `notifyCustomer` is sent as "no" where the platform has a
+   switch (decisions 1 and 7), and a price in another currency than the store's is refused (decision 5). Entities carry `store`, the platform's own IDs and extensions of your platform only. A
    product always shows at least one variant. On an update, an unset (null) field stays unchanged.
 5. `unwrap(Class)` returns the native client or throws `IllegalArgumentException` naming the types it has.
 
@@ -372,7 +374,10 @@ final class Cafe24Adapter implements CommerceAdapter {
    platform lacks fails with `UnsupportedCapabilityException(platform, capability, note)` before validation and
    before any request; so does a filter the server cannot apply, naming the filter. Never filter, sort or page
    on the client, never ignore a filter. `limited(..)` is for an operation that works with a restriction the
-   note states (SHOPLINE Asia's fulfillment of the whole order only); the restricted case fails as unsupported.
+   note states (SHOPLINE Asia's fulfillment of the whole order only). **Since the owner's decision 4 of
+   2026-12-09** the restricted case is a value of the request and fails with a `ValidationException` that names
+   the field (`lines`), not as unsupported: `UnsupportedCapabilityException` is for a whole operation or a
+   filter only, and each backend lists its refused values for the kit (`ContractBackend.refusedValues`).
    A missing OAuth scope is a `PERMISSION` error of the call, not a capability.
 5. **Unknown values** read as `UNKNOWN` in the unified enums and stay raw in your extension; an adapter never
    fails on an enum value. The mapping tables (order, payment and fulfillment status) are written once, in one
