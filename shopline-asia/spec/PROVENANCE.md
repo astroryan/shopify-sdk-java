@@ -27,6 +27,7 @@ were not read).
 | `operation-ids.json`, `storefront-operation-ids.json` | by hand | The name of every operation (the fragments have no `operationId`) |
 | `overrides.json` | by hand | A JSON merge patch on the normalised Open API document |
 | `tools/collect.py`, `tools/assemble.py` | by hand | The rebuild scripts (Python 3, standard library only) |
+| `tools/javascript_numbers.py` | by hand | Not part of the specification: writes `../src/test/resources/webhook/javascript-numbers.tsv`, what a JavaScript engine (`node` on the PATH) writes for 2,588 binary64 numbers. The webhook signature is over the text a JavaScript receiver computes, and `ShoplineAsiaCanonicalJsonTest` compares the SDK's number text with this file. Written on 2026-12-10 with node v25.2.1 (V8 14.1.146.11); no network |
 
 ## Rebuilding
 

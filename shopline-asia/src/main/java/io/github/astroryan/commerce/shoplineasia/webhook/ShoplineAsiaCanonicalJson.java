@@ -31,8 +31,26 @@ import java.util.regex.Pattern;
  *   <li><b>A key that occurs twice in one object is refused.</b> JavaScript keeps the last value,
  *       so the signature would cover that one, while another reader of the same body may take the
  *       first. A body that two readers can understand differently is not verified at all.</li>
+ *   <li><b>A number too large for a JavaScript number is refused</b> ({@code 1e400}). The documented
+ *       receiver reads it as {@code Infinity} and {@code JSON.stringify} writes that as
+ *       {@code null}, so its signature would cover {@code null} where the body has a number: again
+ *       one body with two meanings. This is a restriction of the protocol as the SDK takes it, not
+ *       an oversight; a signer that is itself JavaScript cannot have sent such a number. A number
+ *       too small is zero, as in JavaScript.</li>
+ *   <li><b>Text that is not JSON is refused</b> before anything is made of it: the grammar is that
+ *       of RFC 8259 and no wider. In particular a control character stands in a string only as an
+ *       escape, an escape is {@code \}{@code u} with exactly four hexadecimal digits or one of the eight
+ *       short forms, a number has no leading zero, plus sign or bare point, the only white space is
+ *       space, tab, line feed and carriage return, and nothing follows the one value. Otherwise bytes
+ *       that a strict reader of {@code body()} rejects could carry the signature of a valid
+ *       document.</li>
  * </ul>
  * It never goes through the SDK's mapper: the body is not trusted yet when this runs.
+ *
+ * <p>The number text is checked against a JavaScript engine: {@code src/test/resources/webhook/javascript-numbers.tsv}
+ * holds what node writes for some 2,600 numbers (both sides of powers of two, subnormals, the
+ * thresholds of the exponent form, integers beyond 2^53), written by
+ * {@code spec/tools/javascript_numbers.py}.
  *
  * <p>What the documentation does not say, and only a delivery from a real store can settle: whether
  * {@code sortByKeys} also sorts the objects inside an array (done here), how it orders keys that are
@@ -162,7 +180,11 @@ final class ShoplineAsiaCanonicalJson {
         out.append(']');
     }
 
-    /** Reads a string token and returns its characters, escapes resolved. */
+    /**
+     * Reads a string token and returns its characters, escapes resolved. The token is the one of
+     * RFC 8259, section 7: no control character below U+0020 stands in it unescaped, and an escape
+     * is one of the eight two-character forms or {@code \}{@code u} and four hexadecimal digits.
+     */
     private String string() {
         at++;
         StringBuilder text = new StringBuilder();
@@ -170,6 +192,10 @@ final class ShoplineAsiaCanonicalJson {
             char c = next();
             if (c == '"') {
                 return text.toString();
+            }
+            if (c < 0x20) {
+                at--;
+                throw malformed("a control character in a string must be escaped");
             }
             if (c != '\\') {
                 text.append(c);
@@ -187,16 +213,34 @@ final class ShoplineAsiaCanonicalJson {
                     if (at + 4 > json.length()) {
                         throw malformed("an unfinished \\u escape");
                     }
-                    try {
-                        text.append((char) Integer.parseInt(json.substring(at, at + 4), 16));
-                    } catch (NumberFormatException e) {
-                        throw malformed("a \\u escape that is not hexadecimal");
+                    // Four of 0-9, a-f, A-F and nothing else: no sign, and no digit of another script
+                    int code = 0;
+                    for (int i = 0; i < 4; i++) {
+                        int digit = hexadecimal(json.charAt(at + i));
+                        if (digit < 0) {
+                            throw malformed("a \\u escape that is not four hexadecimal digits");
+                        }
+                        code = code * 16 + digit;
                     }
+                    text.append((char) code);
                     at += 4;
                 }
                 default -> throw malformed("an unknown escape");
             }
         }
+    }
+
+    private static int hexadecimal(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
     }
 
     /** Writes a string as {@code JSON.stringify} does. */
@@ -239,31 +283,38 @@ final class ShoplineAsiaCanonicalJson {
         }
         double value = Double.parseDouble(token);
         if (Double.isInfinite(value)) {
+            // Decided, not overlooked: see "A number too large" in the description of the class
             at = start;
             throw malformed("a number beyond the range of a JavaScript number");
         }
-        out.append(javaScriptNumber(value));
+        out.append(javaScriptNumber(value, token));
     }
 
     /**
-     * The text of {@code Number.prototype.toString}: the fewest digits that give the same number
-     * back, without an exponent from 1e-6 up to (not including) 1e21.
+     * The text of {@code Number.prototype.toString} (ECMAScript, Number::toString with radix 10): the
+     * fewest significant digits that give the same number back; of several such digit strings the one
+     * closest to the number, and of two equally close the even one; without an exponent from 1e-6
+     * up to (not including) 1e21. Negative zero is {@code 0}, as {@code JSON.stringify} writes it.
      */
     static String javaScriptNumber(double value) {
+        return javaScriptNumber(value, null);
+    }
+
+    /** @param token the JSON number the value was read from, when there is one: it can save the search for the digits */
+    private static String javaScriptNumber(double value, String token) {
         if (value == 0) {
             // JSON.stringify(-0) is "0"
             return "0";
         }
         String sign = value < 0 ? "-" : "";
         double magnitude = Math.abs(value);
-        BigDecimal exact = new BigDecimal(magnitude);
-        BigDecimal shortest = exact;
-        for (int precision = 1; precision <= 17; precision++) {
-            BigDecimal rounded = exact.round(new MathContext(precision, RoundingMode.HALF_EVEN));
-            if (rounded.doubleValue() == magnitude) {
-                shortest = rounded;
-                break;
-            }
+        if (magnitude < 0x1p53 && magnitude == Math.rint(magnitude)) {
+            // An integer below 2^53 is written with all its digits: its neighbours are other integers
+            return sign + (long) magnitude;
+        }
+        BigDecimal shortest = token != null ? asWritten(token, magnitude) : null;
+        if (shortest == null) {
+            shortest = shortestDigits(magnitude);
         }
         shortest = shortest.stripTrailingZeros();
         String digits = shortest.unscaledValue().toString();
@@ -282,6 +333,66 @@ final class ShoplineAsiaCanonicalJson {
         int exponent = point - 1;
         return sign + digits.charAt(0) + (count > 1 ? "." + digits.substring(1) : "")
             + "e" + (exponent < 0 ? "-" : "+") + Math.abs(exponent);
+    }
+
+    /**
+     * The digits of a number as its token wrote them, when those are already the shortest: a decimal
+     * of at most 15 significant digits is the only one of that length or less that is read as its
+     * number (15 digits survive the way through a binary64 number and back), as long as the number is
+     * not subnormal. Null when that cannot be said, and for a token too long to be worth reading twice.
+     */
+    private static BigDecimal asWritten(String token, double magnitude) {
+        if (token.length() > 40 || magnitude < Double.MIN_NORMAL) {
+            return null;
+        }
+        BigDecimal written = new BigDecimal(token).abs().stripTrailingZeros();
+        return written.precision() <= 15 ? written : null;
+    }
+
+    /**
+     * The shortest decimal that is read as this number, found exactly: for a count of significant
+     * digits, the two decimals of that length next to the number's exact value are tried (the one
+     * below and the one above; if any decimal of that length is read as the number, one of these
+     * is). The smallest count for which one of them is read as the number is searched by halving:
+     * a count that works keeps working when it grows, and 17 always works.
+     *
+     * <p>The earlier version tried only the nearest decimal of each length. Next to a power of two
+     * the numbers below are twice as dense as those above, so the nearest decimal can lie outside the
+     * range that is read as the number while the other one lies inside: 2^-24 is
+     * {@code 5.9604644775390625e-8} exactly, and JavaScript writes {@code 5.960464477539063e-8}.
+     */
+    private static BigDecimal shortestDigits(double magnitude) {
+        BigDecimal exact = new BigDecimal(magnitude);
+        int low = 1;
+        int high = 17;
+        while (low < high) {
+            int middle = (low + high) / 2;
+            if (readAs(exact, middle, magnitude) != null) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        BigDecimal shortest = readAs(exact, low, magnitude);
+        // Cannot happen for a finite number: 17 digits identify every binary64 number
+        return shortest != null ? shortest : exact;
+    }
+
+    /** The decimal of {@code precision} significant digits that is read as the number and is closest to it; null when none is. */
+    private static BigDecimal readAs(BigDecimal exact, int precision, double magnitude) {
+        BigDecimal below = exact.round(new MathContext(precision, RoundingMode.DOWN));
+        BigDecimal above = exact.round(new MathContext(precision, RoundingMode.UP));
+        boolean belowIsRead = Double.parseDouble(below.toString()) == magnitude;
+        boolean aboveIsRead = Double.parseDouble(above.toString()) == magnitude;
+        if (belowIsRead && aboveIsRead) {
+            int nearer = exact.subtract(below).compareTo(above.subtract(exact));
+            if (nearer != 0) {
+                return nearer < 0 ? below : above;
+            }
+            // Equally close: the one whose last digit is even
+            return below.unscaledValue().testBit(0) ? above : below;
+        }
+        return belowIsRead ? below : aboveIsRead ? above : null;
     }
 
     /** The number of a key that JavaScript treats as an array index (0 to 2^32 - 2, written canonically), or -1. */
