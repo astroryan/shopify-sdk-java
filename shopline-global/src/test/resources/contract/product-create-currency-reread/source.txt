@@ -1,0 +1,8 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+Written by hand on 2026-12-09 for Task X3: the read of the store, twice. The scenario writes a price in KRW three times:
+the first write reads the store's currency, the second (4 min 59 s later on the adapter's clock) reads nothing, and the
+third (five minutes after the first read) reads it again. No product is sent.
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed (as in product-create-other-currency).
+02 SPEC, the same answer.

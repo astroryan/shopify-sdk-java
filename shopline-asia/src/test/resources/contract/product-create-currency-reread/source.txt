@@ -1,0 +1,7 @@
+Written by hand on 2026-12-09 for Task X3: Get Merchant, twice. The scenario writes a price in USD three times: the first
+write reads the store's currency, the second (4 min 59 s later on the adapter's clock) reads nothing, and the third (five
+minutes after the first read) reads it again. The store's currency is TWD, so no product is sent.
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The same answer.

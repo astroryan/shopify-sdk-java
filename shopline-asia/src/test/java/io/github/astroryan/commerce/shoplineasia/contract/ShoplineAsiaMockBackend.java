@@ -49,7 +49,7 @@ public final class ShoplineAsiaMockBackend extends MockContractBackend {
 
     @Override
     protected CommerceClient createClient(String baseUrl, CommerceListener listener) {
-        runtime = CommerceRuntime.builder().listener(listener).build();
+        runtime = CommerceRuntime.builder().listener(listener).clock(clock()).build();
         runtime.tokenStore().save(STORE, StoreToken.nonExpiring("contract-token")).block();
         return ShoplineAsia.create(ShoplineAsiaApp.builder("sdk-contract").build(), runtime, baseUrl).adapter().client(STORE);
     }

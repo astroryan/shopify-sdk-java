@@ -45,7 +45,7 @@ final class ShoplineGlobalMockBackend extends MockContractBackend {
 
     @Override
     protected CommerceClient createClient(String baseUrl, CommerceListener listener) {
-        runtime = CommerceRuntime.builder().listener(listener).build();
+        runtime = CommerceRuntime.builder().listener(listener).clock(clock()).build();
         runtime.tokenStore().save(STORE, StoreToken.nonExpiring("contract-token")).block();
         return ShoplineGlobal.create(APP, runtime, baseUrl).adapter().client(STORE);
     }

@@ -47,7 +47,7 @@ final class Cafe24MockBackend extends MockContractBackend {
 
     @Override
     protected CommerceClient createClient(String baseUrl, CommerceListener listener) {
-        runtime = CommerceRuntime.builder().listener(listener).build();
+        runtime = CommerceRuntime.builder().listener(listener).clock(clock()).build();
         runtime.tokenStore().save(STORE, StoreToken.nonExpiring("contract-token")).block();
         return Cafe24TestSupport.create(APP, runtime, baseUrl, Clock.fixed(NOW, ZoneOffset.UTC)).adapter().client(STORE);
     }

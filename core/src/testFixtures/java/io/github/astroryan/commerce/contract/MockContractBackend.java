@@ -14,12 +14,17 @@ import okhttp3.mockwebserver.RecordedRequest;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,6 +74,24 @@ public abstract class MockContractBackend implements ContractBackend, AutoClosea
 
     private final List<RecordedRequest> requests = Collections.synchronizedList(new ArrayList<>());
     private final List<Class<?>> ignored = Collections.synchronizedList(new ArrayList<>());
+    // Starts at the real time, so that tokens and dates of the fixtures are judged as before
+    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.now());
+    private final Clock clock = new Clock() {
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now.get();
+        }
+    };
     private MockWebServer server;
     private String scenario;
     private List<JsonNode> expected = List.of();
@@ -126,6 +149,19 @@ public abstract class MockContractBackend implements ContractBackend, AutoClosea
                 ignored.add(extensionType);
             }
         });
+    }
+
+    /**
+     * The clock of the scenario, which {@link #advanceClock} moves and nothing else does. A subclass
+     * gives it to its runtime: {@code CommerceRuntime.builder().clock(clock())}.
+     */
+    protected final Clock clock() {
+        return clock;
+    }
+
+    @Override
+    public final void advanceClock(Duration time) {
+        now.updateAndGet(instant -> instant.plus(time));
     }
 
     @Override

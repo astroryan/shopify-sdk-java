@@ -100,6 +100,11 @@ public final class FakeBackend implements ContractBackend {
                 SetInventory.builder().locationId(locationId).quantity(1).build())));
     }
 
+    /** The fake platform checks a price against its store at every write and keeps nothing, so time changes nothing. */
+    @Override
+    public void advanceClock(java.time.Duration time) {
+    }
+
     @Override
     public int requestCount() {
         return client == null ? 0 : client.requestCount();

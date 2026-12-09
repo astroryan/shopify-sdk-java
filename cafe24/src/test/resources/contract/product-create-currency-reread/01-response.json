@@ -1,0 +1,35 @@
+{
+ "body": {
+  "shops": [
+   {
+    "active": "T",
+    "base_domain": "sampleid.cafe24.com",
+    "business_country_code": "KR",
+    "currency_code": "KRW",
+    "currency_name": "South Korean Won (KRW)",
+    "default": "T",
+    "language_code": "ko_KR",
+    "language_name": "Korean",
+    "primary_domain": "samplemall.com",
+    "shop_name": "My Shop",
+    "shop_no": 1,
+    "timezone": "Asia/Seoul"
+   },
+   {
+    "active": "T",
+    "base_domain": "sampleid.cafe24.com/shop2",
+    "business_country_code": "KR",
+    "currency_code": "USD",
+    "currency_name": "United States Dollar (USD)",
+    "default": "F",
+    "language_code": "en_US",
+    "language_name": "English",
+    "primary_domain": "en.samplemall.com",
+    "shop_name": "My Shop USA",
+    "shop_no": 2,
+    "timezone": "America/Los_Angeles"
+   }
+  ]
+ },
+ "status": 200
+}

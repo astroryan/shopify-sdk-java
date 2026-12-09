@@ -1,8 +1,10 @@
 package io.github.astroryan.commerce.contract;
 
 import io.github.astroryan.commerce.api.CommerceClient;
+import org.opentest4j.TestAbortedException;
 import org.reactivestreams.Publisher;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -83,6 +85,16 @@ public interface ContractBackend {
      */
     default boolean listsOrdersNewestFirst() {
         return true;
+    }
+
+    /**
+     * Moves the adapter's clock forward, so that what it read from the store grows old without the
+     * scenario waiting. A mock backend builds its runtime on a clock it can move
+     * ({@link MockContractBackend#clock()}); a backend that cannot move time, such as a live store,
+     * keeps this default, which skips the scenario.
+     */
+    default void advanceClock(Duration time) {
+        throw new TestAbortedException("this backend cannot move the adapter's clock");
     }
 
     /**

@@ -41,7 +41,7 @@ public final class ShopifyMockBackend extends MockContractBackend {
 
     @Override
     protected CommerceClient createClient(String baseUrl, CommerceListener listener) {
-        runtime = CommerceRuntime.builder().listener(listener).build();
+        runtime = CommerceRuntime.builder().listener(listener).clock(clock()).build();
         runtime.tokenStore().save(STORE, StoreToken.nonExpiring("contract-token")).block();
         AtomicInteger keys = new AtomicInteger();
         return Shopify.create(APP, runtime, baseUrl).adapter(() -> "contract-key-" + keys.incrementAndGet()).client(STORE);

@@ -14,9 +14,12 @@ import io.github.astroryan.commerce.model.Product;
 import io.github.astroryan.commerce.model.ProductQuery;
 import io.github.astroryan.commerce.model.UpdateProduct;
 import io.github.astroryan.commerce.paging.Page;
+import io.github.astroryan.commerce.spi.StoreFactCache;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -136,23 +139,61 @@ public abstract class ProductContract extends AbstractContract {
         String scenario = "product-create-other-currency";
         CommerceClient client = backend().client(scenario);
         assumeWritesAllowed();
-        CreateProduct sample = backend().sample(CreateProduct.class);
-        CreateVariant priced = sample.variants().get(0);
-        Money other = new Money(priced.price().amount(), priced.price().currency().equals("USD") ? "KRW" : "USD");
-        CreateProduct request = new CreateProduct(sample.title(), sample.descriptionHtml(), sample.handle(), sample.status(),
-                sample.vendor(), sample.tags(), sample.options(),
-                List.of(new CreateVariant(priced.sku(), priced.barcode(), other, priced.compareAtPrice(), priced.optionValues(),
-                        priced.extensions(), priced.scope())),
-                sample.images(), sample.extensions(), sample.scope());
+        CreateProduct request = pricedInAnotherCurrency(backend().sample(CreateProduct.class));
         if (refused(client, Capability.PRODUCT_CREATE, () -> client.products().create(request))) {
             return;
         }
 
-        Throwable failure = failureOf(client.products().create(request));
+        assertRefusedForItsPrice(client.products().create(request));
+        backend().verifyRecordedRequests(scenario);
+    }
+
+    /**
+     * The store's currency an adapter has read is trusted for five minutes
+     * ({@code StoreFactCache.STORE_CURRENCY_MAX_AGE}): a second write with a price within that time
+     * reads nothing again, and the first one after it reads the currency again before it decides.
+     * The fixtures of the scenario hold the read twice.
+     */
+    @Test
+    void theStoresCurrencyIsReadAgainForAWriteAfterFiveMinutes() {
+        String scenario = "product-create-currency-reread";
+        CommerceClient client = backend().client(scenario);
+        assumeWritesAllowed();
+        CreateProduct request = pricedInAnotherCurrency(backend().sample(CreateProduct.class));
+        if (refused(client, Capability.PRODUCT_CREATE, () -> client.products().create(request))) {
+            return;
+        }
+
+        assertRefusedForItsPrice(client.products().create(request));
+        int forOneRead = backend().requestCount();
+
+        backend().advanceClock(StoreFactCache.STORE_CURRENCY_MAX_AGE.minusSeconds(1));
+        assertRefusedForItsPrice(client.products().create(request));
+        assertThat(backend().requestCount()).as("requests while the currency read is younger than five minutes")
+                .isEqualTo(forOneRead);
+
+        backend().advanceClock(Duration.ofSeconds(1));
+        assertRefusedForItsPrice(client.products().create(request));
+        assertThat(backend().requestCount()).as("requests once the currency read is five minutes old")
+                .isEqualTo(2 * forOneRead);
+        backend().verifyRecordedRequests(scenario);
+    }
+
+    private static CreateProduct pricedInAnotherCurrency(CreateProduct sample) {
+        CreateVariant priced = sample.variants().get(0);
+        Money other = new Money(priced.price().amount(), priced.price().currency().equals("USD") ? "KRW" : "USD");
+        return new CreateProduct(sample.title(), sample.descriptionHtml(), sample.handle(), sample.status(),
+                sample.vendor(), sample.tags(), sample.options(),
+                List.of(new CreateVariant(priced.sku(), priced.barcode(), other, priced.compareAtPrice(), priced.optionValues(),
+                        priced.extensions(), priced.scope())),
+                sample.images(), sample.extensions(), sample.scope());
+    }
+
+    private static void assertRefusedForItsPrice(Mono<Product> create) {
+        Throwable failure = failureOf(create);
         assertThat(failure).isInstanceOf(ValidationException.class);
         assertThat(((ValidationException) failure).fieldErrors()).extracting(FieldError::field)
                 .as("the refusal names the price").anyMatch(field -> field.endsWith("price"));
-        backend().verifyRecordedRequests(scenario);
     }
 
     private static CreateProduct withExtensions(CreateProduct request, Extensions<ProductExtension> extensions) {
