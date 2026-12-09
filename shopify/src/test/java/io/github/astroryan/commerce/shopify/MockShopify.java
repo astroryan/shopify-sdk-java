@@ -39,7 +39,8 @@ public final class MockShopify implements AutoCloseable {
         ShopifyApp app = ShopifyApp.builder().clientId("test-client-id").clientSecret(CLIENT_SECRET)
             .scopes("read_products", "write_products").redirectUri(URI.create("https://app.example/callback"))
             .clientCredentials(clientCredentials).build();
-        shopify = Shopify.create(app, runtime, server.url("/").toString());
+        // the address, not "localhost": resolving the name costs seconds per connection on some machines
+        shopify = Shopify.create(app, runtime, "http://127.0.0.1:" + server.getPort());
     }
 
     /** Stores a token that does not expire. */
@@ -100,11 +101,12 @@ public final class MockShopify implements AutoCloseable {
 
     @Override
     public void close() {
-        runtime.close();
         try {
             server.shutdown();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        } finally {
+            runtime.close();
         }
     }
 }
