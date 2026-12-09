@@ -3,6 +3,7 @@ package io.github.astroryan.commerce;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.astroryan.commerce.auth.AccessTokenProvider;
+import io.github.astroryan.commerce.auth.CredentialState;
 import io.github.astroryan.commerce.auth.InMemoryTokenStore;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.auth.TokenRefresher;
@@ -129,6 +130,10 @@ class SecretsInDiagnosticsTest {
         StoreToken token = new StoreToken("shpat_access", Instant.EPOCH, "refresh-t0ken", null, Set.of("read"));
 
         assertThat(token.toString()).doesNotContain(SECRETS);
+        // Nor does what a token store holds beside it; the digest of a revoked token is no secret, and is not printed either
+        assertThat(new CredentialState(token, Instant.EPOCH, "sign4ture").toString()).doesNotContain(SECRETS)
+            .isEqualTo("CredentialState[token=present, lastEventAt=1970-01-01T00:00:00Z, revokedTokenDigest=present]");
+        assertThat(CredentialState.EMPTY.toString()).isEqualTo("CredentialState[token=none, lastEventAt=null, revokedTokenDigest=none]");
     }
 
     // Re-review of 2026-12-10: the records of the unified model printed a whole address

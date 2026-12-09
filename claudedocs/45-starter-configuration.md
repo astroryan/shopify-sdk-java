@@ -244,8 +244,11 @@ is a copy with every call, and `json()` a new tree: one handler cannot change wh
 - SHOPLINE Asia: the endpoint must be reachable and `application-id` set before `webhooks().subscribe(..)`,
   or the platform answers 422. The starter saves the app installation token of the topic
   `access_token/app_installation_token_create` into the `TokenStore`, and deletes it on `_revoke`, before the
-  application's handlers run: for a signed delivery only, and the revocation deletes only the token it names
-  (`TokenStore.deleteIfUnchanged`).
+  application's handlers run: for a signed delivery only, and the revocation deletes only the token it names.
+  Since Task `X4` the two events are applied in the order of the time their signature covers, not of their
+  arrival: an event older than the last one that was accepted is ignored, so a create that SHOPLINE delivers
+  again after the revocation does not bring the token back. That needs the event mark of section 7
+  (`TokenStore.updateAtomically`).
 - Cafe24 has no subscribe API: the address is entered in the Developer Center.
 - The endpoint reads at most `commerce.webhook.max-body-size` of a body (5 MB by default) and answers 413 to more.
 
@@ -263,9 +266,31 @@ for them. An application with more than one instance therefore defines one bean 
 | - | - |
 | `load(store)` | The stored token, or an empty `Mono` when the store has none |
 | `save(store, token)` | Replaces the stored token. All five fields of `StoreToken` are kept: access token, its expiry, refresh token, its expiry, scopes. A null expiry means "does not expire" |
-| `delete(store)` | Removes it; a store without a token is no error |
+| `delete(store)` | Removes the token and keeps the event mark; a store without a token is no error |
 | `deleteIfUnchanged(store, expected)` | Removes it only if the stored token still equals `expected`, as one atomic step (`DELETE … WHERE access_token = :expected`); answers whether it did. For a revocation that names a token (since Task `X3`) |
+| `updateAtomically(store, update)` | Reads the token and the **event mark** of the store, calls `update` with them as a `CredentialState`, and writes what it returns, all as one atomic step; answers with the state it left. See "The event mark" below (since Task `X4`) |
 | `refreshExclusively(store, seen, refresher)` | See below |
+
+**The event mark** (since Task `X4`, report `63`). Besides the token, a store keeps two more values per store:
+`lastEventAt` (a timestamp) and `revokedTokenDigest` (a SHA-256 in hexadecimal, never a token). Together with
+the token they are a `CredentialState`. SHOPLINE Asia's installation tokens arrive by webhook, in any order and
+more than once; the mark is how an old event is told from a new one. What a shared store must guarantee:
+
+1. `updateAtomically` is atomic for the store: nothing else changes the store's token or mark between its read
+   and its write. One transaction with `SELECT … FOR UPDATE` on the row, or a write that is conditional on the
+   values read and starts again when it loses. `update` is a pure function and may be called more than once;
+   only the result of the last call is written. A result without a token deletes the token.
+2. **The mark outlives the token.** `delete`, `deleteIfUnchanged` and an `updateAtomically` whose result has no
+   token remove the token and keep the mark; `save` and `refreshExclusively` do not touch the mark. In a table
+   that means two nullable token columns beside the mark columns, or a second table; not `DELETE` of the row.
+3. The mark is kept without a time limit. It is one timestamp and one digest per store and is replaced by the
+   next accepted event. SHOPLINE does not say for how long it delivers an event again, so no age is known
+   after which an old create can no longer arrive; without the mark such a create restores a revoked token.
+   An application that must forget a merchant altogether deletes the row itself, knowing that.
+4. `InMemoryTokenStore` keeps the mark in memory: after a restart an old event is accepted again.
+
+A store that is used for Shopify, SHOPLINE global and Cafe24 only is never asked for a mark, but must implement
+the method; reading the token, applying `update` and writing the token back in one transaction is enough.
 
 `refreshExclusively` is the part that protects the grant:
 
@@ -281,7 +306,11 @@ for them. An application with more than one instance therefore defines one bean 
    the platform answered (an uninstall, a new authorization from an instance that does not take this lock for
    `save` and `delete`), drop the result and return what is stored now. A lock that `save` and `delete` also
    take gives the same. When the save itself fails, fail with its error: `AccessTokenProvider` reports that as
-   kind `TOKEN_NOT_SAVED`, and listeners hear `NOT_SAVED` instead of `REFRESHED`.
+   kind `TOKEN_NOT_SAVED`, and listeners hear `NOT_SAVED` instead of `REFRESHED`. Since Task `X4` the message of
+   that error does not repeat the store's own message (a database error can quote the row, which is the new
+   token pair); the store's exception is its cause. A store that lets several callers share one run gives all
+   of them the same result or the same error; within one `AccessTokenProvider` the callers that saw the same
+   token already share one operation, one notification and one outcome.
 5. When `refresher` fails, leave the stored token as it is and pass the failure on.
 
 Also: the methods return `Mono`; run blocking storage calls on a scheduler for blocking work, not on the
@@ -298,7 +327,17 @@ TokenStore tokenStore(TransactionTemplate tx, StoreTokenDao dao) {   // dao: the
         public Mono<Void> save(StoreRef store, StoreToken token) { return blocking(() -> { dao.upsert(store, token); return null; }); }
         public Mono<Void> delete(StoreRef store) { return blocking(() -> { dao.delete(store); return null; }); }
         public Mono<Boolean> deleteIfUnchanged(StoreRef store, StoreToken expected) {   // DELETE ... WHERE access_token = ?
-            return blocking(() -> dao.deleteWhereAccessToken(store, expected.accessToken()) == 1);
+            return blocking(() -> dao.deleteWhereAccessToken(store, expected.accessToken()) == 1);   // sets the token columns to NULL
+        }
+        public Mono<CredentialState> updateAtomically(StoreRef store, UnaryOperator<CredentialState> update) {
+            return blocking(() -> tx.execute(status -> {
+                CredentialState before = dao.findStateForUpdate(store);  // token, last_event_at, revoked_token_digest; EMPTY for no row
+                CredentialState after = update.apply(before);
+                if (!after.equals(before)) {
+                    dao.upsertState(store, after);                       // token columns NULL when after.token() is null; the mark stays
+                }
+                return after;
+            }));
         }
 
         public Mono<StoreToken> refreshExclusively(StoreRef store, StoreToken seen, Function<StoreToken, Mono<StoreToken>> refresher) {

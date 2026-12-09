@@ -126,7 +126,7 @@ class GraphQlClientPluginFunctionalTest {
                 assertEquals("0/0/0", suite.group(2) + "/" + suite.group(3) + "/" + suite.group(4), "skipped/failures/errors");
             }
         }
-        assertEquals(15, tests, "tests of the fixture that ran");
+        assertEquals(16, tests, "tests of the fixture that ran");
     }
 
     @Test

@@ -48,6 +48,11 @@ public abstract class WebhookReceiveContract {
         assertThat(verifier().verify(unmappedTopicDelivery()).assurance()).isEqualTo(assurance());
         // A delivery a platform verifier lets pass without a signature must say so itself
         assertThat(assurance()).isNotEqualTo(WebhookAssurance.UNSIGNED);
+        // The time of an event is given only when a signature covers it, and is never null
+        assertThat(verifier().verify(orderCreatedDelivery()).signedAt()).isNotNull();
+        if (assurance() != WebhookAssurance.SIGNED_BODY) {
+            assertThat(verifier().verify(orderCreatedDelivery()).signedAt()).isEmpty();
+        }
     }
 
     @Test

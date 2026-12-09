@@ -518,3 +518,16 @@ Task meets in the code:
 | A schema reference into the middle of a component fails the normaliser | `CommonRules.refuseUnresolvableReferences` | Repair in the rules (section 3) |
 | The first-pass failures name the rules, not `overrides.json` | `CommonRules` | Section 3 |
 | Javadoc: base URL of `RestInvoker.create`; `VerifiedWebhook.store()` and `replyBody()` for a handshake | core | Section 2, webhook row |
+
+## 10. What Task `X4` changed (the re-review, report `63`)
+
+| Change | Where | For you |
+| - | - | - |
+| A raw GraphQL document is read with the grammar of the specification; a mutation is safe only for root fields a `GraphQlIdempotency` names, judged on the body as it is sent | `GraphQlOperationInspector`, `GraphQlInvoker(executor, mapper, endpoint, idempotency)` | Section 5, rule 2. A platform without keys keeps the three-argument constructor: no raw mutation is sent again. The generated `<Client>Mutations` has the lists (`IDEMPOTENCY_DIRECTIVE_FIELDS`, `IDEMPOTENCY_KEY_ARGUMENT_FIELDS`) |
+| `VerifiedWebhook.signedAt()`: the time of an event when the signature covers it; empty by default | core `webhook` | Override it only when the platform signs the time (SHOPLINE Asia does). A time from an unsigned header proves nothing |
+| `TokenStore.updateAtomically(store, update)` and `CredentialState` (token, `lastEventAt`, `revokedTokenDigest`): the event mark that outlives the token | core `auth` | For credential events that arrive out of order. `45-starter-configuration.md`, section 7, has the contract of a shared store |
+| One refresh per (store, token seen) is one shared operation inside `AccessTokenProvider` | core `auth` | Nothing to do; a `TokenRefresher` is called once however many callers wait |
+| Every record of `model` prints itself with `DiagnosticText.of(this)`: no query, fragment or user information of an address | core `model`, `extension.Extensions` | An extension record that holds an address does the same (`ShopifyProduct`). `SecretsInDiagnosticsTest` fails for a model record that does not |
+| A generated model has `requireRequiredMembers()`; the raw text of an enum member counts in `equals` and `hashCode` | `commercePojo.mustache` | A body that is made with `mapper.convertValue` and not with its builder: call it before sending, as `Cafe24CommerceClient.body` does |
+| `LeakyBucketThrottle.updateFromHeaders` restores from the moment of the header | core `http` | Nothing to do |
+| `TRANSPORT` after a write is no proof that it did not arrive | Javadoc of `ErrorKind.TRANSPORT`, `RetryPolicy` | Section 5, rule 1 |
