@@ -1,0 +1,278 @@
+package io.github.astroryan.commerce.http;
+
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+
+/**
+ * Who sends a request a second time when a pooled connection is no longer good.
+ *
+ * Reactor Netty sends a request again by itself, once, when the connection it took from the pool turns
+ * out to be closed ({@code HttpClient.disableRetry(false)}, its default). These tests hold that it does so
+ * only while nothing of the request was written: a request the platform may have received is sent
+ * again by the {@link RetryPolicy} alone, and that policy never sends a call again after a connection
+ * failure. The server is a plain socket, so that it can count every request it reads and drop a
+ * connection with or without a TCP reset.
+ */
+class TransportResendTest {
+
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    private static final StoreRef STORE = StoreRef.of(Platform.CAFE24, "acmemall");
+    private static final byte[] ORDER = "{\"order\":1}".getBytes(StandardCharsets.UTF_8);
+
+    private ReactorNettyHttpTransport transport;
+    private ApiCallExecutor executor;
+    private ScriptedServer server;
+
+    @BeforeEach
+    void setUp() {
+        transport = new ReactorNettyHttpTransport(Duration.ofSeconds(5), Duration.ofSeconds(5));
+        executor = ApiCallExecutor.builder().transport(transport).authorizer((call, token) -> call).build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        transport.close();
+        if (server != null) {
+            server.close();
+        }
+    }
+
+    @Test
+    @DisplayName("An unsafe POST whose pooled connection is reset after the request was read is sent once and fails")
+    void anUnsafePostOnAPooledConnectionThatIsResetIsSentOnce() {
+        // The second request of a connection gets a TCP reset instead of an answer; a POST that came
+        // again would be the first request of a new connection and would be answered
+        server = new ScriptedServer((method, numberOnConnection) ->
+            method.equals("POST") && numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
+        get("/warm-up", ReplaySafety.SAFE);
+
+        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> post("/orders"));
+
+        assertThat(failure).as("the POST was answered, so it was sent a second time: %s", server.requests).isNotNull();
+        assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
+        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
+            "POST /orders (request 1 of connection 0)");
+    }
+
+    @Test
+    @DisplayName("An unsafe POST whose pooled connection is closed without an answer is sent once and fails")
+    void anUnsafePostOnAPooledConnectionThatIsClosedWithoutAnAnswerIsSentOnce() {
+        server = new ScriptedServer((method, numberOnConnection) ->
+            method.equals("POST") && numberOnConnection > 0 ? Action.CLOSE : Action.ANSWER);
+        get("/warm-up", ReplaySafety.SAFE);
+
+        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> post("/orders"));
+
+        assertThat(failure).as("the POST was answered, so it was sent a second time: %s", server.requests).isNotNull();
+        assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
+        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
+            "POST /orders (request 1 of connection 0)");
+    }
+
+    @Test
+    @DisplayName("A safe GET whose pooled connection is reset after the request was read is not sent again either")
+    void aSafeGetOnAPooledConnectionThatIsResetIsSentOnceToo() {
+        // The retry policy sends no call again after a connection failure, whatever its replay safety
+        server = new ScriptedServer((method, numberOnConnection) ->
+            numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
+        get("/warm-up", ReplaySafety.SAFE);
+
+        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> get("/orders", ReplaySafety.SAFE));
+
+        assertThat(failure).as("the GET was answered, so it was sent a second time: %s", server.requests).isNotNull();
+        assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
+        assertThat(server.requests).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("After the server closed the pooled connection, a POST reaches it once, on a new connection")
+    void aPostAfterTheServerClosedThePooledConnectionReachesItOnce() {
+        // Every GET is answered and its connection closed, so each POST finds a pooled connection that is
+        // closed or closing. Whatever the race between the close and the POST: never two copies.
+        server = new ScriptedServer((method, numberOnConnection) ->
+            method.equals("GET") ? Action.ANSWER_AND_CLOSE : Action.ANSWER);
+
+        int answered = 0;
+        for (int round = 0; round < 200; round++) {
+            get("/warm-up/" + round, ReplaySafety.SAFE);
+            String path = "/orders/" + round;
+            try {
+                post(path);
+                answered++;
+                assertThat(server.count("POST " + path)).as(path).isEqualTo(1);
+            } catch (CommerceException failure) {
+                // The POST was written into the closing connection: it is not sent again
+                assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
+                assertThat(server.count("POST " + path)).as(path).isLessThanOrEqualTo(1);
+            }
+        }
+        // The usual outcome: the pool has seen the close and the POST goes out on a new connection
+        assertThat(answered).isGreaterThan(0);
+    }
+
+    private HttpResult get(String path, ReplaySafety safety) {
+        return executor.execute(STORE, "read", new HttpCall("GET", uri(path), Map.of(), null), safety).block(TIMEOUT);
+    }
+
+    private HttpResult post(String path) {
+        HttpCall call = new HttpCall("POST", uri(path), Map.of("Content-Type", List.of("application/json")), ORDER);
+        return executor.execute(STORE, "create-order", call, ReplaySafety.UNSAFE).block(TIMEOUT);
+    }
+
+    private URI uri(String path) {
+        return URI.create("http://127.0.0.1:" + server.port() + path);
+    }
+
+    private enum Action {
+        /** 200, and the connection stays open. */
+        ANSWER,
+        /** 200, then the connection is closed. */
+        ANSWER_AND_CLOSE,
+        /** No answer: the connection is closed in the normal way. */
+        CLOSE,
+        /** No answer: the connection is dropped with a TCP reset. */
+        RESET
+    }
+
+    private interface Script {
+        Action on(String method, int numberOnConnection);
+    }
+
+    /** An HTTP/1.1 server on a plain socket that records every request it has read completely. */
+    private static final class ScriptedServer implements AutoCloseable {
+
+        private static final byte[] RESPONSE =
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}".getBytes(StandardCharsets.US_ASCII);
+
+        final List<String> requests = new CopyOnWriteArrayList<>();
+        private final List<Socket> connections = new CopyOnWriteArrayList<>();
+        private final ServerSocket listening;
+        private final Script script;
+
+        ScriptedServer(Script script) {
+            this.script = script;
+            try {
+                listening = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            Thread acceptor = new Thread(this::accept, "scripted-server");
+            acceptor.setDaemon(true);
+            acceptor.start();
+        }
+
+        int port() {
+            return listening.getLocalPort();
+        }
+
+        long count(String requestLine) {
+            return requests.stream().filter(request -> request.startsWith(requestLine + " ")).count();
+        }
+
+        private void accept() {
+            for (int number = 0; ; number++) {
+                Socket connection;
+                try {
+                    connection = listening.accept();
+                } catch (IOException closed) {
+                    return;
+                }
+                connections.add(connection);
+                int connectionNumber = number;
+                Thread handler = new Thread(() -> serve(connection, connectionNumber), "scripted-server-" + number);
+                handler.setDaemon(true);
+                handler.start();
+            }
+        }
+
+        private void serve(Socket connection, int connectionNumber) {
+            try (connection) {
+                InputStream in = connection.getInputStream();
+                for (int number = 0; ; number++) {
+                    String head = readHead(in);
+                    if (head == null) {
+                        return;
+                    }
+                    in.readNBytes(contentLength(head));
+                    String[] requestLine = head.substring(0, head.indexOf("\r\n")).split(" ");
+                    requests.add(requestLine[0] + " " + requestLine[1] + " (request " + number + " of connection "
+                        + connectionNumber + ")");
+                    Action action = script.on(requestLine[0], number);
+                    if (action == Action.ANSWER || action == Action.ANSWER_AND_CLOSE) {
+                        connection.getOutputStream().write(RESPONSE);
+                        connection.getOutputStream().flush();
+                    }
+                    if (action == Action.RESET) {
+                        // Closing with a linger time of zero sends RST instead of FIN
+                        connection.setSoLinger(true, 0);
+                    }
+                    if (action != Action.ANSWER) {
+                        return;
+                    }
+                }
+            } catch (IOException e) {
+                // The client closed or reset the connection
+            }
+        }
+
+        // The request line and the headers, or null when the client closed the connection before a request
+        private static String readHead(InputStream in) throws IOException {
+            ByteArrayOutputStream head = new ByteArrayOutputStream();
+            int matched = 0;
+            while (matched < 4) {
+                int next = in.read();
+                if (next < 0) {
+                    return null;
+                }
+                head.write(next);
+                matched = next == "\r\n\r\n".charAt(matched) ? matched + 1 : (next == '\r' ? 1 : 0);
+            }
+            return head.toString(StandardCharsets.US_ASCII);
+        }
+
+        private static int contentLength(String head) {
+            for (String line : head.split("\r\n")) {
+                if (line.toLowerCase(Locale.ROOT).startsWith("content-length:")) {
+                    return Integer.parseInt(line.substring(line.indexOf(':') + 1).trim());
+                }
+            }
+            return 0;
+        }
+
+        @Override
+        public void close() {
+            try {
+                listening.close();
+                for (Socket connection : connections) {
+                    connection.close();
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+    }
+}

@@ -100,6 +100,8 @@ public final class MockShopify implements AutoCloseable {
                  request = server.takeRequest(0, TimeUnit.MILLISECONDS)) {
                 all.append(System.lineSeparator()).append(request.getRequestLine()).append(" (request ")
                     .append(request.getSequenceNumber()).append(" of its connection, ").append(request.getHeader("User-Agent"))
+                    // the mock server also counts a request it could not read to its end
+                    .append(request.getFailure() == null ? "" : ", read failed: " + request.getFailure())
                     .append(") ").append(request.getBody().readUtf8());
             }
         } catch (InterruptedException e) {

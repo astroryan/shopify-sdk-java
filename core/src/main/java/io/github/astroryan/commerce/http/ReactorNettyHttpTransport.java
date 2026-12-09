@@ -16,6 +16,14 @@ import java.util.TreeMap;
 /**
  * The transport of the SDK: one Reactor Netty client with one connection pool, shared by all
  * platforms and stores. Responses are decompressed and redirects are followed.
+ *
+ * <p>Reactor Netty's own "retry once" stays on ({@code HttpClient.disableRetry(false)}, its default).
+ * It sends a request again only when the pooled connection it took was closed before anything of the
+ * request was written (Reactor Netty 1.2: {@code HttpClientConnect}, "the request cannot be retried as
+ * the headers/body were sent"), so it never sends a request twice to the platform; it only spares the
+ * caller a failure for a connection the platform had closed while it was idle. A connection that
+ * fails after the request was written fails the call, and whether the call is sent again is the
+ * {@link RetryPolicy}'s decision alone. {@code TransportResendTest} holds both.
  */
 public final class ReactorNettyHttpTransport implements HttpTransport, AutoCloseable {
 
