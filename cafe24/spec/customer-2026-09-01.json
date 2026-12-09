@@ -1,0 +1,4168 @@
+{
+ "components": {
+  "securitySchemes": {
+   "oauth2": {
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "/api/v2/oauth/authorize",
+      "scopes": {
+       "dev.ucp.shopping.order:read": "Dev.ucp.shopping.order:read Retrieval",
+       "openid": "Openid",
+       "read_customer_order": "Customer_order Retrieval",
+       "write_customer_order": "Customer_order Create/Update/Delete"
+      },
+      "tokenUrl": "/api/v2/oauth/token"
+     }
+    },
+    "type": "oauth2"
+   }
+  }
+ },
+ "info": {
+  "contact": {
+   "name": "Cafe24 Developer Support",
+   "url": "https://developer.cafe24.com"
+  },
+  "description": "Cafe24 OpenID Connect Authentication API",
+  "license": {
+   "name": "Cafe24 API Terms of Service",
+   "url": "https://developers.cafe24.com/terms"
+  },
+  "title": "Cafe24 Customer API",
+  "version": "2026-09-01"
+ },
+ "openapi": "3.0.3",
+ "paths": {
+  "/customers/cancellation": {
+   "post": {
+    "description": "## API Information\n\n| Item | Value |\n|------|-----|\n| scope | WRITE_CUSTOMER_ORDER |\n| Rate Limit | 40calls/sec |\n| Request Limit | 100items |\n| Channel | cafe24 |",
+    "operationId": "postCustomersCancellation",
+    "parameters": [
+     {
+      "description": "API Version",
+      "example": "{version}",
+      "in": "header",
+      "name": "X-Cafe24-Api-Version",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "example": {
+        "requests": [
+         {
+          "order_id": "20190228-0000011"
+         },
+         {
+          "order_id": "20190228-0000022"
+         }
+        ],
+        "shop_no": 1
+       },
+       "schema": {
+        "properties": {
+         "requests": {
+          "items": {
+           "properties": {
+            "order_id": {
+             "description": "Order ID",
+             "minLength": 1,
+             "type": "string"
+            }
+           },
+           "required": [
+            "order_id"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "shop_no": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "example": {
+         "cancellation": [
+          {
+           "order_id": "20190228-0000011",
+           "shop_no": 1
+          },
+          {
+           "order_id": "20190228-0000022",
+           "shop_no": 1
+          }
+         ]
+        },
+        "schema": {
+         "properties": {
+          "cancellation": {
+           "items": {
+            "properties": {
+             "order_id": {
+              "description": "Order ID",
+              "type": "string"
+             },
+             "shop_no": {
+              "description": "Shop Number",
+              "type": "integer"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "207": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "cancellation": {
+           "items": {
+            "properties": {
+             "order_id": {
+              "description": "Order ID",
+              "type": "string"
+             },
+             "shop_no": {
+              "description": "Shop Number",
+              "type": "integer"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          },
+          "errors": {
+           "items": {
+            "properties": {
+             "code": {
+              "type": "integer"
+             },
+             "message": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Some requests succeeded. Failed requests are returned in errors."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 400,
+          "message": "The request cannot be understood."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 401,
+          "message": "Authority to access is not valid."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Unauthorized. Access token is not valid."
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 403,
+          "message": "No authority to access."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "No authority to access."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "errors": [
+          {
+           "code": 404,
+           "message": "Not found."
+          }
+         ]
+        },
+        "schema": {
+         "properties": {
+          "errors": {
+           "items": {
+            "properties": {
+             "code": {
+              "type": "integer"
+             },
+             "message": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The requested resource was not found."
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "example": {
+         "errors": [
+          {
+           "code": 422,
+           "message": "An invalid request is entered."
+          }
+         ]
+        },
+        "schema": {
+         "oneOf": [
+          {
+           "properties": {
+            "error": {
+             "properties": {
+              "code": {
+               "type": "integer"
+              },
+              "message": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           },
+           "type": "object"
+          },
+          {
+           "properties": {
+            "errors": {
+             "properties": {
+              "code": {
+               "type": "integer"
+              },
+              "message": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           },
+           "type": "object"
+          },
+          {
+           "properties": {
+            "errors": {
+             "items": {
+              "properties": {
+               "code": {
+                "type": "integer"
+               },
+               "message": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          }
+         ]
+        }
+       }
+      },
+      "description": "The request data is not valid."
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 429,
+          "message": "Too much requests occur."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Too many requests.",
+      "headers": {
+       "Retry-After": {
+        "description": "Seconds to wait before retry",
+        "schema": {
+         "example": 3600,
+         "type": "integer"
+        }
+       },
+       "X-Api-Call-Limit": {
+        "description": "Rate limit status (used/limit)",
+        "schema": {
+         "example": "40/40",
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 500,
+          "message": "A temporary server error occurs."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Internal server error."
+     }
+    },
+    "security": [
+     {
+      "oauth2": [
+       "write_customer_order"
+      ]
+     }
+    ],
+    "summary": "Process multiple cancellations",
+    "tags": [
+     "customer_order/customers"
+    ],
+    "x-authorization": "PUBLIC",
+    "x-cache": false,
+    "x-channels": [
+     "cafe24"
+    ],
+    "x-network": "EXTRANET",
+    "x-rate-limit": 40,
+    "x-request-limit": 100,
+    "x-scope": "WRITE_CUSTOMER_ORDER"
+   }
+  },
+  "/customers/cancellationrequests": {
+   "post": {
+    "description": "## API Information\n\n| Item | Value |\n|------|-----|\n| scope | WRITE_CUSTOMER_ORDER |\n| Rate Limit | 40calls/sec |\n| Request Limit | 100items |\n| Channel | cafe24 |",
+    "operationId": "postCustomersCancellationrequests",
+    "parameters": [
+     {
+      "description": "API Version",
+      "example": "{version}",
+      "in": "header",
+      "name": "X-Cafe24-Api-Version",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "example": {
+        "requests": [
+         {
+          "items": [
+           {
+            "order_item_code": "20190228-0000011-01",
+            "quantity": 2
+           },
+           {
+            "order_item_code": "20190228-0000011-02",
+            "quantity": 3
+           }
+          ],
+          "order_id": "20190228-0000011",
+          "reason": "Change of mind",
+          "reason_type": "A",
+          "refund_bank_account_holder": "John Doe",
+          "refund_bank_account_no": "000000111111",
+          "refund_bank_code": "bank_82"
+         },
+         {
+          "items": [
+           {
+            "order_item_code": "20190228-0000022-01",
+            "quantity": 1
+           },
+           {
+            "order_item_code": "20190228-0000022-02",
+            "quantity": 2
+           }
+          ],
+          "order_id": "20190228-0000022",
+          "reason": "Change of mind",
+          "reason_type": "A",
+          "refund_bank_account_holder": "John Doe",
+          "refund_bank_account_no": "000000111111",
+          "refund_bank_code": "bank_82"
+         }
+        ],
+        "shop_no": 1
+       },
+       "schema": {
+        "properties": {
+         "requests": {
+          "items": {
+           "properties": {
+            "items": {
+             "description": "list of items",
+             "properties": {
+              "order_item_code": {
+               "description": "Order item code",
+               "type": "string"
+              },
+              "quantity": {
+               "description": "Available inventory",
+               "minimum": 1,
+               "type": "integer"
+              }
+             },
+             "type": "object"
+            },
+            "order_id": {
+             "description": "Order ID",
+             "minLength": 1,
+             "type": "string"
+            },
+            "reason": {
+             "description": "reason for cancellation",
+             "maxLength": 2000,
+             "minLength": 1,
+             "type": "string"
+            },
+            "reason_type": {
+             "description": "type of reason for cancellation\n\nA: change of mind  \nB: shipping delay  \nG: dissatisfied with service  \nI: others",
+             "enum": [
+              "A",
+              "B",
+              "G",
+              "I"
+             ],
+             "minLength": 1,
+             "type": "string"
+            },
+            "refund_bank_account_holder": {
+             "description": "Refund Account Account Holder's Name",
+             "maxLength": 15,
+             "type": "string"
+            },
+            "refund_bank_account_no": {
+             "description": "Refund account number",
+             "maxLength": 50,
+             "type": "string"
+            },
+            "refund_bank_code": {
+             "description": "code assigned to bank for refunds",
+             "type": "string"
+            },
+            "refund_bank_name": {
+             "description": "Bank name",
+             "maxLength": 250,
+             "type": "string"
+            }
+           },
+           "required": [
+            "order_id",
+            "reason_type",
+            "reason"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "shop_no": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "example": {
+         "cancellationrequests": [
+          {
+           "items": [
+            {
+             "order_item_code": "20190228-0000011-01",
+             "quantity": 2
+            },
+            {
+             "order_item_code": "20190228-0000011-02",
+             "quantity": 3
+            }
+           ],
+           "order_id": "20190228-0000011",
+           "shop_no": 1
+          },
+          {
+           "items": [
+            {
+             "order_item_code": "20190228-0000022-01",
+             "quantity": 1
+            },
+            {
+             "order_item_code": "20190228-0000022-02",
+             "quantity": 2
+            }
+           ],
+           "order_id": "20190228-0000022",
+           "shop_no": 1
+          }
+         ]
+        },
+        "schema": {
+         "properties": {
+          "cancellationrequests": {
+           "items": {
+            "properties": {
+             "items": {
+              "description": "list of items",
+              "properties": {
+               "order_item_code": {
+                "description": "Order item code",
+                "type": "string"
+               },
+               "quantity": {
+                "description": "Available inventory",
+                "minimum": 1,
+                "type": "integer"
+               }
+              },
+              "type": "object"
+             },
+             "order_id": {
+              "description": "Order ID",
+              "type": "string"
+             },
+             "shop_no": {
+              "description": "Shop Number",
+              "type": "integer"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "207": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "properties": {
+          "cancellationrequests": {
+           "items": {
+            "properties": {
+             "items": {
+              "description": "list of items",
+              "properties": {
+               "order_item_code": {
+                "description": "Order item code",
+                "type": "string"
+               },
+               "quantity": {
+                "description": "Available inventory",
+                "minimum": 1,
+                "type": "integer"
+               }
+              },
+              "type": "object"
+             },
+             "order_id": {
+              "description": "Order ID",
+              "type": "string"
+             },
+             "shop_no": {
+              "description": "Shop Number",
+              "type": "integer"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          },
+          "errors": {
+           "items": {
+            "properties": {
+             "code": {
+              "type": "integer"
+             },
+             "message": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Some requests succeeded. Failed requests are returned in errors."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 400,
+          "message": "The request cannot be understood."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 401,
+          "message": "Authority to access is not valid."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Unauthorized. Access token is not valid."
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 403,
+          "message": "No authority to access."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "No authority to access."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "errors": [
+          {
+           "code": 404,
+           "message": "Not found."
+          }
+         ]
+        },
+        "schema": {
+         "properties": {
+          "errors": {
+           "items": {
+            "properties": {
+             "code": {
+              "type": "integer"
+             },
+             "message": {
+              "type": "string"
+             }
+            },
+            "type": "object"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The requested resource was not found."
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "example": {
+         "errors": [
+          {
+           "code": 422,
+           "message": "An invalid request is entered."
+          }
+         ]
+        },
+        "schema": {
+         "oneOf": [
+          {
+           "properties": {
+            "error": {
+             "properties": {
+              "code": {
+               "type": "integer"
+              },
+              "message": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           },
+           "type": "object"
+          },
+          {
+           "properties": {
+            "errors": {
+             "properties": {
+              "code": {
+               "type": "integer"
+              },
+              "message": {
+               "type": "string"
+              }
+             },
+             "type": "object"
+            }
+           },
+           "type": "object"
+          },
+          {
+           "properties": {
+            "errors": {
+             "items": {
+              "properties": {
+               "code": {
+                "type": "integer"
+               },
+               "message": {
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          }
+         ]
+        }
+       }
+      },
+      "description": "The request data is not valid."
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 429,
+          "message": "Too much requests occur."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Too many requests.",
+      "headers": {
+       "Retry-After": {
+        "description": "Seconds to wait before retry",
+        "schema": {
+         "example": 3600,
+         "type": "integer"
+        }
+       },
+       "X-Api-Call-Limit": {
+        "description": "Rate limit status (used/limit)",
+        "schema": {
+         "example": "40/40",
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 500,
+          "message": "A temporary server error occurs."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Internal server error."
+     }
+    },
+    "security": [
+     {
+      "oauth2": [
+       "write_customer_order"
+      ]
+     }
+    ],
+    "summary": "Process multiple cancellation requests",
+    "tags": [
+     "customer_order/customers"
+    ],
+    "x-authorization": "PRIVATE",
+    "x-cache": false,
+    "x-channels": [
+     "cafe24"
+    ],
+    "x-network": "EXTRANET",
+    "x-rate-limit": 40,
+    "x-request-limit": 100,
+    "x-scope": "WRITE_CUSTOMER_ORDER"
+   }
+  },
+  "/customers/orders": {
+   "get": {
+    "description": "## API Information\n\n| Item | Value |\n|------|-----|\n| scope | READ_CUSTOMER_ORDER |\n| Rate Limit | 40calls/sec |\n| Request Limit | 100items |\n| Channel | cafe24 |",
+    "operationId": "getCustomersOrders",
+    "parameters": [
+     {
+      "description": "Shop Number",
+      "in": "query",
+      "name": "shop_no",
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Search Start Date\n\n`end_date` must be sent together when this field is used.",
+      "example": "2017-01-01",
+      "in": "query",
+      "name": "start_date",
+      "required": false,
+      "schema": {
+       "format": "date-time",
+       "minLength": 1,
+       "type": "string",
+       "x-custom-validation": [
+        "isRequiredRelation[end_date]"
+       ]
+      }
+     },
+     {
+      "description": "Search End Date\n\n`start_date` must be sent together when this field is used.",
+      "example": "2017-12-31",
+      "in": "query",
+      "name": "end_date",
+      "required": false,
+      "schema": {
+       "format": "date",
+       "minLength": 1,
+       "type": "string",
+       "x-custom-validation": [
+        "isRequiredRelation[start_date]"
+       ]
+      }
+     },
+     {
+      "description": "Order status\n\nN00: awaiting payment  \nN02: Order processing  \nN10: order in progress  \nN20: preparing for shipment  \nN21: awaiting shipment  \nN22: shipment on hold  \nN30: in transit  \nN40: delivered  \nN50: purchase confirmed  \nC00: cancellation requested  \nC10: cancellation accepted - admin  \nC11: cancellation request rejected - admin  \nC34: cancellation in progress - awaiting refund  \nC35: cancellation in progress - refund complete  \nC36: cancellation in progress - refund on hold  \nC40: canceled  \nC41: canceled - awaiting refund  \nC42: canceled - refund request in progress  \nC43: canceled - refund on hold  \nC47: canceled before payment - customer  \nC48: canceled before payment - auto-canceled  \nC49: canceled before payment - admin  \nR00: return requested  \nR10: return accepted  \nR11: return request rejected  \nR12: return on hold  \nR13: return accepted - picked up (automatic)  \nR20: return collected  \nR30: return in progress - awaiting pickup  \nR31: return in progress - picked up  \nR34: return in progress - awaiting refund  \nR36: return in progress - refund on hold  \nR40: returned - refunded  \nR41: returned - awaiting refund  \nR42: returned - refund request in progress  \nR43: returned - refund on hold  \nE00: exchange requested  \nE10: exchange accepted  \nN01: exchange accepted - exchanged items  \nN02: awaiting payment - awaiting credit card payment  \nN03: exchange accepted - awaiting credit card payment  \nE11: exchange request rejected  \nE12: exchange on hold  \nE13: exchange accepted - picked up (automatic)  \nE20: exchange postponed  \nE30: exchange in progress - awaiting pickup  \nE31: exchange in progress - picked up  \nE32: exchange in progress - awaiting payment  \nE33: exchange in progress - payment confirmed  \nE34: exchange in progress - awaiting refund  \nE35: exchange in progress - refund complete  \nE36: exchange in progress - refund on hold  \nE40: exchanged",
+      "in": "query",
+      "name": "order_status",
+      "required": false,
+      "schema": {
+       "items": {
+        "enum": [
+         "N00",
+         "N02",
+         "N10",
+         "N20",
+         "N21",
+         "N22",
+         "N30",
+         "N40",
+         "N50",
+         "C00",
+         "C10",
+         "C11",
+         "C34",
+         "C35",
+         "C36",
+         "C40",
+         "C41",
+         "C42",
+         "C43",
+         "C47",
+         "C48",
+         "C49",
+         "E00",
+         "E10",
+         "E11",
+         "E12",
+         "E13",
+         "E20",
+         "E30",
+         "E31",
+         "E32",
+         "E33",
+         "E34",
+         "E35",
+         "E36",
+         "E40",
+         "R00",
+         "R10",
+         "R11",
+         "R12",
+         "R13",
+         "R20",
+         "R30",
+         "R31",
+         "R34",
+         "R35",
+         "R36",
+         "R40",
+         "R41",
+         "R42",
+         "R43",
+         "N01"
+        ],
+        "type": "string"
+       },
+       "type": "array"
+      }
+     },
+     {
+      "description": "Retrieves sub-resources together. Multiple values can be specified, separated by commas (,). Available values: items (Item Resource)",
+      "in": "query",
+      "name": "embed",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Limit",
+      "in": "query",
+      "name": "limit",
+      "schema": {
+       "default": 10,
+       "maximum": 1000,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Start location of list",
+      "in": "query",
+      "name": "offset",
+      "schema": {
+       "default": 0,
+       "maximum": 15000,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "API Version",
+      "example": "{version}",
+      "in": "header",
+      "name": "X-Cafe24-Api-Version",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "orders": [
+          {
+           "actual_order_amount": {
+            "app_discount_amount": "0.00",
+            "coupon_discount_price": "1000.00",
+            "coupon_shipping_fee_amount": "0.00",
+            "credits_spent_amount": "1500.00",
+            "membership_discount_amount": "0.00",
+            "order_price_amount": "5000.00",
+            "payment_amount": "30000.00",
+            "point_incentive_amount": "0.00",
+            "points_spent_amount": "0.00",
+            "set_product_discount_amount": "0.00",
+            "shipping_fee": "14000.00",
+            "shipping_fee_discount_amount": "5500.00",
+            "tax": "80.00",
+            "total_amount_due": "0.00"
+           },
+           "canceled": "F",
+           "currency": "KRW",
+           "first_payment_methods": [
+            "card",
+            "giftcard"
+           ],
+           "include_tax": "F",
+           "initial_order_amount": {
+            "app_discount_amount": "0.00",
+            "coupon_discount_price": "1000.00",
+            "coupon_shipping_fee_amount": "0.00",
+            "credits_spent_amount": "1500.00",
+            "membership_discount_amount": "0.00",
+            "order_price_amount": "5000.00",
+            "payment_amount": "30000.00",
+            "point_incentive_amount": "0.00",
+            "points_spent_amount": "0.00",
+            "set_product_discount_amount": "0.00",
+            "shipping_fee": "14000.00",
+            "shipping_fee_discount_amount": "5500.00",
+            "tax": "150.00",
+            "total_amount_due": "0.00"
+           },
+           "order_date": "2018-07-04T11:21:35+09:00",
+           "order_id": "20170710-0000013",
+           "paid": "T",
+           "payment_gateway_names": null,
+           "payment_method": [
+            "card",
+            "cash"
+           ],
+           "payment_method_name": [
+            "Card",
+            "Cash"
+           ],
+           "postpay": "F",
+           "shop_no": 1,
+           "sub_payment_method_code": "PM002",
+           "sub_payment_method_name": "PayPal",
+           "subscription": "T",
+           "tax_detail": [
+            {
+             "amount": "60.00",
+             "country_tax_rate": "5.00",
+             "name": "VAT",
+             "order_item_code": [
+              "20170710-0000013-01",
+              "20170710-0000013-02"
+             ],
+             "price_before_tax": "15000.00",
+             "price_before_tax_type": "I",
+             "product_tax_override": {
+              "rate": "7.00",
+              "taxation_method": "A"
+             },
+             "region_tax": {
+              "rate": "10.00",
+              "taxation_method": "A"
+             },
+             "shipping_tax_override": {
+              "rate": null,
+              "taxation_method": null
+             }
+            },
+            {
+             "amount": "20.00",
+             "country_tax_rate": "5.00",
+             "name": "TAX",
+             "order_item_code": [
+              "20170710-0000013-01",
+              "20170710-0000013-02"
+             ],
+             "price_before_tax": "2500.00",
+             "price_before_tax_type": "S",
+             "product_tax_override": {
+              "rate": null,
+              "taxation_method": null
+             },
+             "region_tax": {
+              "rate": "10.00",
+              "taxation_method": "A"
+             },
+             "shipping_tax_override": {
+              "rate": "7.00",
+              "taxation_method": "A"
+             }
+            }
+           ]
+          },
+          {
+           "actual_order_amount": {
+            "app_discount_amount": "0.00",
+            "coupon_discount_price": "1000.00",
+            "coupon_shipping_fee_amount": "0.00",
+            "credits_spent_amount": "1500.00",
+            "market_other_discount_amount": "0.00",
+            "membership_discount_amount": "0.00",
+            "order_price_amount": "5000.00",
+            "payment_amount": "30000.00",
+            "point_incentive_amount": "0.00",
+            "points_spent_amount": "0.00",
+            "shipping_fee": "14000.00",
+            "shipping_fee_discount_amount": "5500.00",
+            "tax": "60.00",
+            "total_amount_due": "0.00"
+           },
+           "canceled": "F",
+           "currency": "KRW",
+           "first_payment_methods": [
+            "card",
+            "giftcard"
+           ],
+           "include_tax": "F",
+           "initial_order_amount": {
+            "app_discount_amount": "0.00",
+            "coupon_discount_price": "1000.00",
+            "coupon_shipping_fee_amount": "0.00",
+            "credits_spent_amount": "1500.00",
+            "market_other_discount_amount": "0.00",
+            "membership_discount_amount": "0.00",
+            "order_price_amount": "5000.00",
+            "payment_amount": "30000.00",
+            "point_incentive_amount": "0.00",
+            "points_spent_amount": "0.00",
+            "shipping_fee": "7000.00",
+            "shipping_fee_discount_amount": "5500.00",
+            "tax": "120.00",
+            "total_amount_due": "0.00"
+           },
+           "order_date": "2018-07-04T11:21:35+09:00",
+           "order_id": "20170711-0000014",
+           "paid": "T",
+           "payment_gateway_names": null,
+           "payment_method": [
+            "card",
+            "cash"
+           ],
+           "payment_method_name": [
+            "Card",
+            "Cash"
+           ],
+           "postpay": "F",
+           "shop_no": 1,
+           "sub_payment_method_code": "PM002",
+           "sub_payment_method_name": "PayPal",
+           "subscription": "F",
+           "tax_detail": [
+            {
+             "amount": "50.00",
+             "country_tax_rate": "5.00",
+             "name": "VAT",
+             "order_item_code": [
+              "20170710-0000014-01",
+              "20170710-0000014-02"
+             ],
+             "price_before_tax": "15000.00",
+             "price_before_tax_type": "I",
+             "product_tax_override": {
+              "rate": "7.00",
+              "taxation_method": "A"
+             },
+             "region_tax": {
+              "rate": "10.00",
+              "taxation_method": "A"
+             },
+             "shipping_tax_override": {
+              "rate": null,
+              "taxation_method": null
+             }
+            },
+            {
+             "amount": "10.00",
+             "country_tax_rate": "5.00",
+             "name": "TAX",
+             "order_item_code": [
+              "20170710-0000014-01",
+              "20170710-0000014-02"
+             ],
+             "price_before_tax": "2500.00",
+             "price_before_tax_type": "S",
+             "product_tax_override": {
+              "rate": null,
+              "taxation_method": null
+             },
+             "region_tax": {
+              "rate": "10.00",
+              "taxation_method": "A"
+             },
+             "shipping_tax_override": {
+              "rate": "7.00",
+              "taxation_method": "A"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        "schema": {
+         "properties": {
+          "orders": {
+           "properties": {
+            "actual_order_amount": {
+             "description": "final payment details",
+             "properties": {
+              "app_discount_amount": {
+               "description": "app discount",
+               "type": "string",
+               "x-alias": "app_order_discount_amount"
+              },
+              "coupon_discount_price": {
+               "description": "coupon discount",
+               "type": "string"
+              },
+              "coupon_shipping_fee_amount": {
+               "description": "Coupon shipping discount",
+               "type": "string"
+              },
+              "credits_spent_amount": {
+               "description": "amount of credits used",
+               "type": "string",
+               "x-alias": "deposit_used"
+              },
+              "membership_discount_amount": {
+               "description": "customer tier-based discount",
+               "type": "string",
+               "x-alias": "member_group_price"
+              },
+              "order_price_amount": {
+               "description": "product subtotal",
+               "type": "string",
+               "x-alias": "order_amount"
+              },
+              "payment_amount": {
+               "description": "amount paid",
+               "type": "string",
+               "x-alias": "orders_payed_amount"
+              },
+              "point_incentive_amount": {
+               "description": "point incentive amount",
+               "type": "string",
+               "x-alias": "saving_benefit_amount"
+              },
+              "points_spent_amount": {
+               "description": "amount of points used",
+               "type": "string",
+               "x-alias": "mileage_used"
+              },
+              "set_product_discount_amount": {
+               "description": "bundle discount",
+               "type": "string"
+              },
+              "shipping_fee": {
+               "description": "shipping fee",
+               "type": "string",
+               "x-alias": "ship_fee"
+              },
+              "shipping_fee_discount_amount": {
+               "description": "shipping discount",
+               "type": "string",
+               "x-alias": "order_discount_amount"
+              },
+              "tax": {
+               "description": "Tax amount",
+               "type": "string"
+              },
+              "total_amount_due": {
+               "description": "total due",
+               "type": "string",
+               "x-alias": "payment_scheduled_amount"
+              }
+             },
+             "type": "object"
+            },
+            "canceled": {
+             "description": "Whether the order is canceled\n\nT: Canceled  \nF: Not Canceled  \nM: Partially canceled",
+             "type": "string",
+             "x-alias": "is_canceled"
+            },
+            "currency": {
+             "description": "Currency",
+             "type": "string"
+            },
+            "first_payment_methods": {
+             "description": "initial payment method code\n\ncash: deposit without a bankbook  \ncard: credit card  \ncell: mobile  \ntcash: bank transfer  \nicash: virtual account  \nprepaid: digital wallet balance  \ncredit: credits  \npoint: points  \npointfy: transferable points  \ncvs: convenience store  \ncod: COD  \ngiftcard: affiliate gift certificates  \npoint card: affiliate points etc: others",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "include_tax": {
+             "description": "Include tax in prices\n\nT: Yes  \nF: No",
+             "type": "string"
+            },
+            "initial_order_amount": {
+             "description": "initial payment details",
+             "properties": {
+              "app_discount_amount": {
+               "description": "app discount",
+               "type": "string",
+               "x-alias": "app_order_discount_amount"
+              },
+              "coupon_discount_price": {
+               "description": "coupon discount",
+               "type": "string"
+              },
+              "coupon_shipping_fee_amount": {
+               "description": "Coupon shipping discount",
+               "type": "string"
+              },
+              "credits_spent_amount": {
+               "description": "amount of credits used",
+               "type": "string",
+               "x-alias": "deposit_used"
+              },
+              "membership_discount_amount": {
+               "description": "customer tier-based discount",
+               "type": "string",
+               "x-alias": "member_group_price"
+              },
+              "order_price_amount": {
+               "description": "product subtotal",
+               "type": "string",
+               "x-alias": "order_amount"
+              },
+              "payment_amount": {
+               "description": "amount paid",
+               "type": "string",
+               "x-alias": "orders_payed_amount"
+              },
+              "point_incentive_amount": {
+               "description": "point incentive amount",
+               "type": "string",
+               "x-alias": "saving_benefit_amount"
+              },
+              "points_spent_amount": {
+               "description": "amount of points used",
+               "type": "string",
+               "x-alias": "mileage_used"
+              },
+              "set_product_discount_amount": {
+               "description": "bundle discount",
+               "type": "string"
+              },
+              "shipping_fee": {
+               "description": "shipping fee",
+               "type": "string",
+               "x-alias": "ship_fee"
+              },
+              "shipping_fee_discount_amount": {
+               "description": "shipping discount",
+               "type": "string",
+               "x-alias": "order_discount_amount"
+              },
+              "tax": {
+               "description": "Tax amount",
+               "type": "string"
+              },
+              "total_amount_due": {
+               "description": "total due",
+               "type": "string",
+               "x-alias": "payment_scheduled_amount"
+              }
+             },
+             "type": "object"
+            },
+            "items": {
+             "description": "Item Resource\n\nReturned only when this field is specified in the embed parameter.",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "order_date": {
+             "description": "Ordered date",
+             "format": "date-time",
+             "type": "string"
+            },
+            "order_id": {
+             "description": "Order ID",
+             "type": "string"
+            },
+            "paid": {
+             "description": "Paid\n\nT: Paid  \nF: Unpaid  \nM: Partially paid",
+             "type": "string",
+             "x-alias": "is_payed"
+            },
+            "payment_gateway_names": {
+             "description": "Payment gateway name",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "payment_method": {
+             "description": "payment method code\n\ncash: bank deposit  \ncard: credit card  \ncell: carrier billing  \ntcash: bank transfer  \nicash: virtual account transfer  \nprepaid: prepaid balance  \ncredit: credits  \npoint: points  \npointify: transferable points  \ncvs: convenience store payment  \ncod: collect on delivery (COD)  \ncoupon: coupons  \nmarket_discount: marketplace discounts  \ngiftcard: affiliate gift certificates  \npointcard  \naffiliate points  \netc: others",
+             "items": {
+              "type": "string"
+             },
+             "type": "array",
+             "x-alias": "payment_methods"
+            },
+            "payment_method_name": {
+             "description": "Payment method name",
+             "items": {
+              "type": "string"
+             },
+             "type": "array",
+             "x-alias": "paymethod_texts"
+            },
+            "postpay": {
+             "description": "Whether postpaid\n\nT: Payment after delivery  \nF: No payment after delivery",
+             "type": "string",
+             "x-alias": "is_deferred_payment"
+            },
+            "shop_no": {
+             "default": 1,
+             "description": "Shop Number",
+             "minimum": 0,
+             "type": "integer"
+            },
+            "sub_payment_method_code": {
+             "description": "International payment method code",
+             "type": "string",
+             "x-alias": "pgm_subpaymethod"
+            },
+            "sub_payment_method_name": {
+             "description": "International payment method name",
+             "type": "string",
+             "x-alias": "pgm_subpaymethod_name"
+            },
+            "subscription": {
+             "description": "subscription payment\n\nT: subscription payment  \nF: not a subscription payment",
+             "type": "string",
+             "x-alias": "is_subscription"
+            },
+            "tax_detail": {
+             "description": "Tax details",
+             "items": {
+              "properties": {
+               "amount": {
+                "description": "Tax amount",
+                "type": "string"
+               },
+               "country_tax_rate": {
+                "description": "Country tax rate",
+                "type": "string"
+               },
+               "name": {
+                "description": "Tax name",
+                "type": "string"
+               },
+               "order_item_code": {
+                "description": "Item code",
+                "items": {
+                 "type": "string"
+                },
+                "type": "array"
+               },
+               "price_before_tax": {
+                "description": "Price before tax",
+                "type": "string"
+               },
+               "price_before_tax_type": {
+                "description": "Price before tax type\n\nI: Item  \nS: Shipment",
+                "type": "string"
+               },
+               "product_tax_override": {
+                "description": "Product tax exceptions",
+                "properties": {
+                 "rate": {
+                  "description": "Tax rate",
+                  "type": "string"
+                 },
+                 "taxation_method": {
+                  "description": "Taxing method\n\nLIBSPECDATAREPLACE.COMPOUNDED",
+                  "example": "LIBSPECDATAREPLACE.COMPOUNDED",
+                  "type": "string"
+                 }
+                },
+                "type": "object"
+               },
+               "region_tax": {
+                "description": "Regional tax rate",
+                "properties": {
+                 "rate": {
+                  "description": "Tax rate",
+                  "type": "string"
+                 },
+                 "taxation_method": {
+                  "description": "Taxing method\n\nLIBSPECDATAREPLACE.COMPOUNDED",
+                  "example": "LIBSPECDATAREPLACE.COMPOUNDED",
+                  "type": "string"
+                 }
+                },
+                "type": "object"
+               },
+               "shipping_tax_override": {
+                "description": "Shipping tax exceptions",
+                "properties": {
+                 "rate": {
+                  "description": "Tax rate",
+                  "type": "string"
+                 },
+                 "taxation_method": {
+                  "description": "Taxing method\n\nLIBSPECDATAREPLACE.COMPOUNDED",
+                  "example": "LIBSPECDATAREPLACE.COMPOUNDED",
+                  "type": "string"
+                 }
+                },
+                "type": "object"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 400,
+          "message": "The request cannot be understood."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 401,
+          "message": "Authority to access is not valid."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Unauthorized. Access token is not valid."
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 403,
+          "message": "No authority to access."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "No authority to access."
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 422,
+          "message": "An invalid request is entered."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request data is not valid."
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 429,
+          "message": "Too much requests occur."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Too many requests.",
+      "headers": {
+       "Retry-After": {
+        "description": "Seconds to wait before retry",
+        "schema": {
+         "example": 3600,
+         "type": "integer"
+        }
+       },
+       "X-Api-Call-Limit": {
+        "description": "Rate limit status (used/limit)",
+        "schema": {
+         "example": "40/40",
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 500,
+          "message": "A temporary server error occurs."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Internal server error."
+     }
+    },
+    "security": [
+     {
+      "oauth2": [
+       "read_customer_order"
+      ]
+     }
+    ],
+    "summary": "Retrieve a list of orders",
+    "tags": [
+     "customer_order/customers"
+    ],
+    "x-authorization": "PRIVATE",
+    "x-cache": false,
+    "x-channels": [
+     "cafe24"
+    ],
+    "x-network": "EXTRANET",
+    "x-rate-limit": 40,
+    "x-request-limit": 100,
+    "x-scope": "READ_CUSTOMER_ORDER"
+   }
+  },
+  "/customers/orders/{order_id}": {
+   "get": {
+    "description": "## API Information\n\n| Item | Value |\n|------|-----|\n| scope | READ_CUSTOMER_ORDER |\n| Rate Limit | 40calls/sec |\n| Request Limit | 100items |\n| Channel | cafe24 |",
+    "operationId": "getCustomersOrdersByOrderId",
+    "parameters": [
+     {
+      "description": "Shop Number",
+      "in": "query",
+      "name": "shop_no",
+      "schema": {
+       "default": 1,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Order ID",
+      "example": "20170710-0000013",
+      "in": "path",
+      "name": "order_id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Retrieves sub-resources together. Multiple values can be specified, separated by commas (,). Available values: items (Item Resource)",
+      "in": "query",
+      "name": "embed",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "API Version",
+      "example": "{version}",
+      "in": "header",
+      "name": "X-Cafe24-Api-Version",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "order": {
+          "actual_order_amount": {
+           "app_discount_amount": "0.00",
+           "coupon_discount_price": "0.00",
+           "coupon_shipping_fee_amount": "0.00",
+           "credits_spent_amount": "1500.00",
+           "membership_discount_amount": "0.00",
+           "order_price_amount": "5000.00",
+           "payment_amount": "16000.00",
+           "point_incentive_amount": "0.00",
+           "points_spent_amount": "0.00",
+           "set_product_discount_amount": "0.00",
+           "shipping_fee": "14000.00",
+           "shipping_fee_discount_amount": "0.00",
+           "tax": "60.0",
+           "total_amount_due": "0.00"
+          },
+          "additional_order_info_list": [
+           {
+            "applied_product_list": [
+             "iPhone X",
+             "iPhone X case"
+            ],
+            "id": 1,
+            "input_type": "A",
+            "name": "addtional info1",
+            "product_type": "A",
+            "value": "lorem ipsu"
+           },
+           {
+            "applied_product_list": [
+             "iPhone X",
+             "iPhone X case"
+            ],
+            "id": 2,
+            "input_type": "A",
+            "name": "addtional info2",
+            "product_type": "A",
+            "value": "Green"
+           }
+          ],
+          "bank_account_no": "12312422234",
+          "bank_account_owner_name": "John Doe",
+          "bank_code": "bank_26",
+          "bank_code_name": "Sample Bank",
+          "billing_name": "Test",
+          "cancel_date": null,
+          "canceled": "F",
+          "currency": "KRW",
+          "first_order": "T",
+          "first_payment_methods": [
+           "card",
+           "giftcard"
+          ],
+          "include_tax": "T",
+          "initial_order_amount": {
+           "app_discount_amount": "0.00",
+           "coupon_discount_price": "1000.00",
+           "coupon_shipping_fee_amount": "0.00",
+           "credits_spent_amount": "1500.00",
+           "membership_discount_amount": "0.00",
+           "order_price_amount": "5000.00",
+           "payment_amount": "30000.00",
+           "point_incentive_amount": "0.00",
+           "points_spent_amount": "0.00",
+           "set_product_discount_amount": "0.00",
+           "shipping_fee": "14000.00",
+           "shipping_fee_discount_amount": "5500.00",
+           "tax": "120.0",
+           "total_amount_due": "0.00"
+          },
+          "multiple_addresses": "F",
+          "naver_point": 0,
+          "order_date": "2018-07-04T11:21:35+09:00",
+          "order_id": "20170710-0000013",
+          "paid": "T",
+          "payment_amount": "30000.00",
+          "payment_date": "2018-07-04T11:21:35+09:00",
+          "payment_gateway_names": null,
+          "payment_method": [
+           "card",
+           "cash"
+          ],
+          "payment_method_name": [
+           "Card",
+           "Cash"
+          ],
+          "postpay": "F",
+          "service_data": [
+           {
+            "key": "rental_period",
+            "title": "rental period",
+            "value": "12"
+           },
+           {
+            "key": "rental_amount",
+            "title": "rental amount",
+            "value": "10000"
+           }
+          ],
+          "service_type": "rental",
+          "shipping_status": "T",
+          "shipping_type": "A",
+          "shipping_type_text": "Domestic Shipping",
+          "shop_no": 1,
+          "show_shipping_address": "T",
+          "store_pickup": "F",
+          "sub_payment_method_code": "PM002",
+          "sub_payment_method_name": "PayPal",
+          "subscription": "T",
+          "tax_detail": [
+           {
+            "amount": "50.00",
+            "country_tax_rate": "5.00",
+            "name": "VAT",
+            "order_item_code": [
+             "20170710-0000013-01",
+             "20170710-0000013-02"
+            ],
+            "price_before_tax": "15000.00",
+            "price_before_tax_type": "I",
+            "product_tax_override": {
+             "rate": "7.00",
+             "taxation_method": "A"
+            },
+            "region_tax": {
+             "rate": "10.00",
+             "taxation_method": "A"
+            },
+            "shipping_tax_override": {
+             "rate": null,
+             "taxation_method": null
+            }
+           },
+           {
+            "amount": "10.00",
+            "country_tax_rate": "5.00",
+            "name": "TAX",
+            "order_item_code": [
+             "20170710-0000013-01",
+             "20170710-0000013-02"
+            ],
+            "price_before_tax": "2500.00",
+            "price_before_tax_type": "S",
+            "product_tax_override": {
+             "rate": null,
+             "taxation_method": null
+            },
+            "region_tax": {
+             "rate": "10.00",
+             "taxation_method": "A"
+            },
+            "shipping_tax_override": {
+             "rate": "7.00",
+             "taxation_method": "A"
+            }
+           }
+          ],
+          "wished_carrier_id": null,
+          "wished_carrier_name": null,
+          "wished_delivery_date": "",
+          "wished_delivery_time": null
+         }
+        },
+        "schema": {
+         "properties": {
+          "order": {
+           "properties": {
+            "actual_order_amount": {
+             "description": "final payment details",
+             "properties": {
+              "app_discount_amount": {
+               "description": "app discount",
+               "type": "string",
+               "x-alias": "app_order_discount_amount"
+              },
+              "coupon_discount_price": {
+               "description": "coupon discount",
+               "type": "string"
+              },
+              "coupon_shipping_fee_amount": {
+               "description": "Coupon shipping discount",
+               "type": "string"
+              },
+              "credits_spent_amount": {
+               "description": "amount of credits used",
+               "type": "string",
+               "x-alias": "deposit_used"
+              },
+              "membership_discount_amount": {
+               "description": "customer tier-based discount",
+               "type": "string",
+               "x-alias": "member_group_price"
+              },
+              "order_price_amount": {
+               "description": "product subtotal",
+               "type": "string",
+               "x-alias": "order_amount"
+              },
+              "payment_amount": {
+               "description": "amount paid",
+               "type": "string",
+               "x-alias": "orders_payed_amount"
+              },
+              "point_incentive_amount": {
+               "description": "point incentive amount",
+               "type": "string",
+               "x-alias": "saving_benefit_amount"
+              },
+              "points_spent_amount": {
+               "description": "amount of points used",
+               "type": "string",
+               "x-alias": "mileage_used"
+              },
+              "set_product_discount_amount": {
+               "description": "bundle discount",
+               "type": "string"
+              },
+              "shipping_fee": {
+               "description": "shipping fee",
+               "type": "string",
+               "x-alias": "ship_fee"
+              },
+              "shipping_fee_discount_amount": {
+               "description": "shipping discount",
+               "type": "string",
+               "x-alias": "order_discount_amount"
+              },
+              "tax": {
+               "description": "Tax amount",
+               "type": "string"
+              },
+              "total_amount_due": {
+               "description": "total due",
+               "type": "string",
+               "x-alias": "payment_scheduled_amount"
+              }
+             },
+             "type": "object"
+            },
+            "additional_order_info_list": {
+             "description": "Additional order info",
+             "items": {
+              "type": "string"
+             },
+             "type": "array",
+             "x-alias": "ord_add_content_list"
+            },
+            "bank_account_no": {
+             "description": "Bank account no",
+             "type": "string",
+             "x-alias": "bank_acc_no"
+            },
+            "bank_account_owner_name": {
+             "description": "Bank account holder number",
+             "type": "string",
+             "x-alias": "bank_depositor"
+            },
+            "bank_code": {
+             "description": "Bank code",
+             "type": "string"
+            },
+            "bank_code_name": {
+             "description": "Bank name",
+             "type": "string",
+             "x-alias": "bank_code_text"
+            },
+            "billing_name": {
+             "description": "Billing name",
+             "type": "string",
+             "x-alias": "p_name"
+            },
+            "cancel_date": {
+             "description": "Order cancellation date",
+             "format": "date-time",
+             "type": "string"
+            },
+            "canceled": {
+             "description": "Whether the order is canceled\n\nT: Canceled  \nF: Not Canceled  \nM: Partially canceled",
+             "type": "string",
+             "x-alias": "is_canceled"
+            },
+            "currency": {
+             "description": "Currency",
+             "type": "string"
+            },
+            "first_payment_methods": {
+             "description": "initial payment method code\n\ncash: deposit without a bankbook  \ncard: credit card  \ncell: mobile  \ntcash: bank transfer  \nicash: virtual account  \nprepaid: digital wallet balance  \ncredit: credits  \npoint: points  \npointfy: transferable points  \ncvs: convenience store  \ncod: COD  \ngiftcard: affiliate gift certificates  \npoint card: affiliate points etc: others",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "include_tax": {
+             "description": "Include tax in prices\n\nT: Yes  \nF: No",
+             "type": "string"
+            },
+            "initial_order_amount": {
+             "description": "initial payment details",
+             "properties": {
+              "app_discount_amount": {
+               "description": "app discount",
+               "type": "string",
+               "x-alias": "app_order_discount_amount"
+              },
+              "coupon_discount_price": {
+               "description": "coupon discount",
+               "type": "string"
+              },
+              "coupon_shipping_fee_amount": {
+               "description": "Coupon shipping discount",
+               "type": "string"
+              },
+              "credits_spent_amount": {
+               "description": "amount of credits used",
+               "type": "string",
+               "x-alias": "deposit_used"
+              },
+              "membership_discount_amount": {
+               "description": "customer tier-based discount",
+               "type": "string",
+               "x-alias": "member_group_price"
+              },
+              "order_price_amount": {
+               "description": "product subtotal",
+               "type": "string",
+               "x-alias": "order_amount"
+              },
+              "payment_amount": {
+               "description": "amount paid",
+               "type": "string",
+               "x-alias": "orders_payed_amount"
+              },
+              "point_incentive_amount": {
+               "description": "point incentive amount",
+               "type": "string",
+               "x-alias": "saving_benefit_amount"
+              },
+              "points_spent_amount": {
+               "description": "amount of points used",
+               "type": "string",
+               "x-alias": "mileage_used"
+              },
+              "set_product_discount_amount": {
+               "description": "bundle discount",
+               "type": "string"
+              },
+              "shipping_fee": {
+               "description": "shipping fee",
+               "type": "string",
+               "x-alias": "ship_fee"
+              },
+              "shipping_fee_discount_amount": {
+               "description": "shipping discount",
+               "type": "string",
+               "x-alias": "order_discount_amount"
+              },
+              "tax": {
+               "description": "Tax amount",
+               "type": "string"
+              },
+              "total_amount_due": {
+               "description": "total due",
+               "type": "string",
+               "x-alias": "payment_scheduled_amount"
+              }
+             },
+             "type": "object"
+            },
+            "items": {
+             "description": "Item Resource\n\nReturned only when this field is specified in the embed parameter.",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "multiple_addresses": {
+             "description": "Multi-address order\n\nT: Yes (Multi-address order)  \nF: No (Single-address order)",
+             "type": "string",
+             "x-alias": "is_app_multi_delivery"
+            },
+            "naver_point": {
+             "description": "NAVER points",
+             "type": "number"
+            },
+            "order_date": {
+             "description": "Ordered date",
+             "format": "date-time",
+             "type": "string"
+            },
+            "order_id": {
+             "description": "Order ID",
+             "type": "string"
+            },
+            "paid": {
+             "description": "Paid\n\nT: Paid  \nF: Unpaid  \nM: Partially paid",
+             "type": "string",
+             "x-alias": "is_payed"
+            },
+            "payment_amount": {
+             "description": "Order total",
+             "type": "number",
+             "x-alias": "payed_amount"
+            },
+            "payment_date": {
+             "description": "Payment date",
+             "format": "date-time",
+             "type": "string",
+             "x-alias": "pay_date"
+            },
+            "payment_gateway_names": {
+             "description": "Payment gateway name",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "payment_method": {
+             "description": "payment method code\n\ncash: bank deposit  \ncard: credit card  \ncell: carrier billing  \ntcash: bank transfer  \nicash: virtual account transfer  \nprepaid: prepaid balance  \ncredit: credits  \npoint: points  \npointify: transferable points  \ncvs: convenience store payment  \ncod: collect on delivery (COD)  \ncoupon: coupons  \nmarket_discount: marketplace discounts  \ngiftcard: affiliate gift certificates  \npointcard  \naffiliate points  \netc: others",
+             "items": {
+              "type": "string"
+             },
+             "type": "array",
+             "x-alias": "payment_methods"
+            },
+            "payment_method_name": {
+             "description": "Payment method name",
+             "items": {
+              "type": "string"
+             },
+             "type": "array",
+             "x-alias": "paymethod_texts"
+            },
+            "postpay": {
+             "description": "Whether postpaid\n\nT: Payment after delivery  \nF: No payment after delivery",
+             "type": "string",
+             "x-alias": "is_deferred_payment"
+            },
+            "service_data": {
+             "description": "order service data",
+             "items": {
+              "type": "string"
+             },
+             "type": "array",
+             "x-alias": "pg_additional_data"
+            },
+            "service_type": {
+             "description": "Order service type\n\nrental: rental order",
+             "example": "rental : rental order",
+             "type": "string",
+             "x-alias": "order_service_type"
+            },
+            "shipping_status": {
+             "description": "Delivery status\n\nF: Awaiting shipment  \nM: In transit  \nT: Delivered  \nW: Shipment on hold  \nX: Awaiting confirmation",
+             "type": "string",
+             "x-alias": "is_shipped"
+            },
+            "shipping_type": {
+             "description": "Delivery type\n\nA: Domestic  \nB: Overseas",
+             "type": "string",
+             "x-alias": "delvtype"
+            },
+            "shipping_type_text": {
+             "description": "Delivery type",
+             "type": "string",
+             "x-alias": "delvtype_text"
+            },
+            "shop_no": {
+             "default": 1,
+             "description": "Shop Number",
+             "minimum": 0,
+             "type": "integer"
+            },
+            "show_shipping_address": {
+             "description": "Whether Shipping address is displayed\n\nT: Displayed  \nF: Hidden",
+             "type": "string"
+            },
+            "store_pickup": {
+             "description": "Store pickup\n\nT: Store pickup  \nF: No store pickup",
+             "type": "string",
+             "x-alias": "bIsStorePickUp"
+            },
+            "sub_payment_method_code": {
+             "description": "International payment method code",
+             "type": "string",
+             "x-alias": "pgm_subpaymethod"
+            },
+            "sub_payment_method_name": {
+             "description": "International payment method name",
+             "type": "string",
+             "x-alias": "pgm_subpaymethod_name"
+            },
+            "subscription": {
+             "description": "subscription payment\n\nT: subscription payment  \nF: not a subscription payment",
+             "type": "string",
+             "x-alias": "is_subscription"
+            },
+            "tax_detail": {
+             "description": "Tax details",
+             "items": {
+              "properties": {
+               "amount": {
+                "description": "Tax amount",
+                "type": "string"
+               },
+               "country_tax_rate": {
+                "description": "Country tax rate",
+                "type": "string"
+               },
+               "name": {
+                "description": "Tax name",
+                "type": "string"
+               },
+               "order_item_code": {
+                "description": "Item code",
+                "items": {
+                 "type": "string"
+                },
+                "type": "array"
+               },
+               "price_before_tax": {
+                "description": "Price before tax",
+                "type": "string"
+               },
+               "price_before_tax_type": {
+                "description": "Price before tax type\n\nI: Item  \nS: Shipment",
+                "type": "string"
+               },
+               "product_tax_override": {
+                "description": "Product tax exceptions",
+                "properties": {
+                 "rate": {
+                  "description": "Tax rate",
+                  "type": "string"
+                 },
+                 "taxation_method": {
+                  "description": "Taxing method\n\nLIBSPECDATAREPLACE.COMPOUNDED",
+                  "example": "LIBSPECDATAREPLACE.COMPOUNDED",
+                  "type": "string"
+                 }
+                },
+                "type": "object"
+               },
+               "region_tax": {
+                "description": "Regional tax rate",
+                "properties": {
+                 "rate": {
+                  "description": "Tax rate",
+                  "type": "string"
+                 },
+                 "taxation_method": {
+                  "description": "Taxing method\n\nLIBSPECDATAREPLACE.COMPOUNDED",
+                  "example": "LIBSPECDATAREPLACE.COMPOUNDED",
+                  "type": "string"
+                 }
+                },
+                "type": "object"
+               },
+               "shipping_tax_override": {
+                "description": "Shipping tax exceptions",
+                "properties": {
+                 "rate": {
+                  "description": "Tax rate",
+                  "type": "string"
+                 },
+                 "taxation_method": {
+                  "description": "Taxing method\n\nLIBSPECDATAREPLACE.COMPOUNDED",
+                  "example": "LIBSPECDATAREPLACE.COMPOUNDED",
+                  "type": "string"
+                 }
+                },
+                "type": "object"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "wished_carrier_id": {
+             "description": "Desired courier code",
+             "type": "integer",
+             "x-alias": "hope_shipping_company_id"
+            },
+            "wished_carrier_name": {
+             "description": "name of preferred shipping carrier",
+             "type": "string",
+             "x-alias": "hope_shipping_company_name"
+            },
+            "wished_delivery_date": {
+             "description": "Desired delivery date",
+             "type": "string",
+             "x-alias": "hope_shipping_date"
+            },
+            "wished_delivery_time": {
+             "description": "Desired delivery time",
+             "type": "string",
+             "x-alias": "hope_shipping_time"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 400,
+          "message": "The request cannot be understood."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 401,
+          "message": "Authority to access is not valid."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Unauthorized. Access token is not valid."
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 403,
+          "message": "No authority to access."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "No authority to access."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 404,
+          "message": "Not found."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The requested resource was not found."
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 422,
+          "message": "An invalid request is entered."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request data is not valid."
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 429,
+          "message": "Too much requests occur."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Too many requests.",
+      "headers": {
+       "Retry-After": {
+        "description": "Seconds to wait before retry",
+        "schema": {
+         "example": 3600,
+         "type": "integer"
+        }
+       },
+       "X-Api-Call-Limit": {
+        "description": "Rate limit status (used/limit)",
+        "schema": {
+         "example": "40/40",
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 500,
+          "message": "A temporary server error occurs."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Internal server error."
+     }
+    },
+    "security": [
+     {
+      "oauth2": [
+       "read_customer_order"
+      ]
+     }
+    ],
+    "summary": "Retrieve an order",
+    "tags": [
+     "customer_order/customers"
+    ],
+    "x-authorization": "PRIVATE",
+    "x-cache": false,
+    "x-channels": [
+     "cafe24"
+    ],
+    "x-network": "EXTRANET",
+    "x-rate-limit": 40,
+    "x-request-limit": 100,
+    "x-scope": "READ_CUSTOMER_ORDER"
+   }
+  },
+  "/customers/orders/{order_id}/items": {
+   "get": {
+    "description": "## API Information\n\n| Item | Value |\n|------|-----|\n| scope | READ_CUSTOMER_ORDER |\n| Rate Limit | 40calls/sec |\n| Request Limit | 100items |\n| Channel | cafe24 |",
+    "operationId": "getCustomersOrdersByOrderIdItems",
+    "parameters": [
+     {
+      "description": "Shop Number",
+      "in": "query",
+      "name": "shop_no",
+      "schema": {
+       "default": 1,
+       "minimum": 0,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Order ID",
+      "example": "20170710-0000013",
+      "in": "path",
+      "name": "order_id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "API Version",
+      "example": "{version}",
+      "in": "header",
+      "name": "X-Cafe24-Api-Version",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "items": [
+          {
+           "additional_discount_price": "0.00",
+           "additional_option_value": "",
+           "additional_option_values": [
+            {
+             "key": "item_option_add",
+             "name": "gift option",
+             "type": "text",
+             "value": "yes"
+            },
+            {
+             "key": "item_option_add",
+             "name": "Attached File",
+             "type": "url",
+             "value": "https://sample.com/api/product/fileupload/?cmd=download&path=b%2Fe%2Fbee9c3eb338e6161886c8e6fefedbd4a5c170bac0dfc4&filename=35_shop1_123081.gif"
+            }
+           ],
+           "app_item_discount_amount": "0.00",
+           "bundled_shipping_type": "N",
+           "cancel_date": null,
+           "cancel_request_date": null,
+           "claim_code": "C20190107-0000001",
+           "claim_quantity": 0,
+           "claim_reason": "Damaged product",
+           "claim_reason_type": "A",
+           "clearance_category": null,
+           "clearance_category_code": null,
+           "clearance_category_info": null,
+           "cloth_fabric": null,
+           "coupon_discount_price": "1000.00",
+           "custom_product_code": "",
+           "custom_variant_code": "C001",
+           "delivered_date": "2017-07-10 15:57:05",
+           "eng_product_name": null,
+           "exchange_date": null,
+           "exchange_request_date": null,
+           "gift": "F",
+           "hs_code": "",
+           "individual_shipping_fee": "0.00",
+           "internal_product_name": "iPhone XS",
+           "item_granting_gift": null,
+           "item_no": 1,
+           "labels": null,
+           "made_in_code": "KR",
+           "market_cancel_request": null,
+           "market_cancel_request_quantity": null,
+           "market_custom_variant_code": null,
+           "market_discount_amount": "0.00",
+           "market_fail_reason": null,
+           "market_fail_reason_guide": null,
+           "market_item_no": null,
+           "market_item_sequence": null,
+           "multi_invoice": [
+            {
+             "quantity": 1,
+             "shipping_company_code": "0001",
+             "shipping_company_id": 2,
+             "shipping_company_name": "DHL",
+             "tracking_no": "12345678",
+             "type": "M"
+            },
+            {
+             "quantity": 2,
+             "shipping_company_code": "0001",
+             "shipping_company_id": 2,
+             "shipping_company_name": "DHL",
+             "tracking_no": "87654321",
+             "type": "S"
+            }
+           ],
+           "naver_pay_claim_status": "PAYMENT_WAITING",
+           "naver_pay_order_id": null,
+           "one_plus_n_event": null,
+           "open_market_status": "",
+           "option_id": "000A",
+           "option_price": "0.00",
+           "option_type": "E",
+           "option_value": "",
+           "option_value_default": "",
+           "options": [
+            {
+             "option_code": "O000000A",
+             "option_name": null,
+             "option_value": {
+              "option_text": null,
+              "value_no": 1
+             }
+            },
+            {
+             "option_code": "O000000B",
+             "option_name": null,
+             "option_value": {
+              "option_text": null,
+              "value_no": 2
+             }
+            }
+           ],
+           "order_item_code": "20170710-0000013-01",
+           "order_status": "N40",
+           "order_status_additional_info": null,
+           "order_status_before_cs": null,
+           "ordered_date": "2017-07-10 15:55:51",
+           "origin_place": "Domestic",
+           "origin_place_no": 1798,
+           "origin_place_value": "",
+           "original_bundle_item_no": null,
+           "original_item_no": [
+            242,
+            473
+           ],
+           "payment_amount": "29000.00",
+           "payment_info_id": "0",
+           "post_express_flag": null,
+           "product_bundle": "F",
+           "product_bundle_list": [
+            {
+             "additional_option_value": "",
+             "additional_option_values": [
+              {
+               "key": "item_option_add",
+               "name": "gift option",
+               "type": "text",
+               "value": "yes"
+              },
+              {
+               "key": "item_option_add",
+               "name": "Attached File",
+               "type": "url",
+               "value": "https://sample.com/api/product/fileupload/?cmd=download&path=b%2Fe%2Fbee9c3eb338e6161886c8e6fefedbd4a5c170bac0dfc4&filename=35_shop1_123081.gif"
+              }
+             ],
+             "custom_product_code": "",
+             "custom_variant_code": null,
+             "eng_product_name": null,
+             "hs_code": "0201100000",
+             "option_id": "000A",
+             "option_price": "0.00",
+             "option_value": "",
+             "option_value_default": "",
+             "product_code": "P000000I",
+             "product_name": "샘플상품 1",
+             "product_name_default": "샘플상품 1",
+             "product_no": 15,
+             "product_price": "10000.00",
+             "quantity": 1,
+             "supplier_id": "S0000000",
+             "variant_code": "P000000P000A"
+            },
+            {
+             "additional_option_value": "",
+             "additional_option_values": [
+              {
+               "key": "item_option_add",
+               "name": "gift option",
+               "type": "text",
+               "value": "yes"
+              },
+              {
+               "key": "item_option_add",
+               "name": "Attached File",
+               "type": "url",
+               "value": "https://sample.com/api/product/fileupload/?cmd=download&path=b%2Fe%2Fbee9c3eb338e6161886c8e6fefedbd4a5c170bac0dfc4&filename=35_shop1_123081.gif"
+              }
+             ],
+             "custom_product_code": "",
+             "custom_variant_code": null,
+             "eng_product_name": null,
+             "hs_code": "0201201000",
+             "option_id": "000A",
+             "option_price": "0.00",
+             "option_value": "",
+             "option_value_default": "",
+             "product_code": "P000000Q",
+             "product_name": "샘플상품 3",
+             "product_name_default": "샘플상품 3",
+             "product_no": 16,
+             "product_price": "20000.00",
+             "quantity": 1,
+             "supplier_id": "S0000000",
+             "variant_code": "P000000Q000A"
+            }
+           ],
+           "product_bundle_name": null,
+           "product_bundle_name_default": null,
+           "product_bundle_no": "0",
+           "product_bundle_type": "C",
+           "product_code": "P000000N",
+           "product_material": null,
+           "product_material_eng": null,
+           "product_name": "iPhone X",
+           "product_name_default": "iPhone X",
+           "product_no": 14,
+           "product_price": "30000.00",
+           "product_tax_type": "A",
+           "product_weight": "1.00",
+           "purchaseconfirmation_date": "2017-07-10 15:58:07",
+           "quantity": 1,
+           "refund_bank_account_holder": "Holders Name",
+           "refund_bank_account_no": "1234567890",
+           "refund_bank_name": "Woori Bank",
+           "refund_date": null,
+           "request_undone": null,
+           "return_collected_date": null,
+           "return_confirmed_date": null,
+           "return_request_date": null,
+           "shipped_date": "2017-07-10 15:56:52",
+           "shipping_code": "D-20170710-0000013-00",
+           "shipping_company_code": "0001",
+           "shipping_company_id": "2",
+           "shipping_company_name": "DHL",
+           "shipping_expected_date": null,
+           "shipping_fee_type": "X",
+           "shipping_fee_type_text": "Free",
+           "shipping_payment_option": "F",
+           "shop_no": 1,
+           "status_code": "N1",
+           "status_text": "Shipping Complete",
+           "store_pickup": "F",
+           "subscription": "T",
+           "supplier_id": "S0000000",
+           "supplier_name": "Apple",
+           "supplier_product_name": "",
+           "supplier_transaction_type": "D",
+           "supply_price": "1500.00",
+           "tax_amount": 10,
+           "tax_rate": 10,
+           "tracking_no": "12345678",
+           "variant_code": "P000000N000A",
+           "volume_size": null,
+           "volume_size_weight": null,
+           "was_product_bundle": null
+          },
+          {
+           "additional_discount_price": "0.00",
+           "additional_option_value": "",
+           "additional_option_values": [
+            {
+             "key": "item_option_add",
+             "name": "gift option",
+             "type": "text",
+             "value": "yes"
+            },
+            {
+             "key": "item_option_add",
+             "name": "Attached File",
+             "type": "url",
+             "value": "https://sample.com/api/product/fileupload/?cmd=download&path=b%2Fe%2Fbee9c3eb338e6161886c8e6fefedbd4a5c170bac0dfc4&filename=35_shop1_123082.gif"
+            }
+           ],
+           "app_item_discount_amount": "0.00",
+           "bundled_shipping_type": "N",
+           "cancel_date": null,
+           "cancel_request_date": null,
+           "claim_code": "C20190107-0000002",
+           "claim_quantity": 0,
+           "claim_reason": "Damaged product",
+           "claim_reason_type": "A",
+           "clearance_category": null,
+           "clearance_category_code": null,
+           "clearance_category_info": null,
+           "cloth_fabric": null,
+           "coupon_discount_price": "1000.00",
+           "custom_product_code": "",
+           "custom_variant_code": "C002",
+           "delivered_date": "2017-07-10 15:57:05",
+           "eng_product_name": null,
+           "exchange_date": null,
+           "exchange_request_date": null,
+           "gift": "F",
+           "hs_code": "",
+           "individual_shipping_fee": "0.00",
+           "internal_product_name": "iPhone XS",
+           "item_granting_gift": null,
+           "item_no": 2,
+           "labels": null,
+           "made_in_code": "KR",
+           "market_cancel_request": null,
+           "market_cancel_request_quantity": null,
+           "market_custom_variant_code": null,
+           "market_discount_amount": "0.00",
+           "market_fail_reason": null,
+           "market_fail_reason_guide": null,
+           "market_item_no": null,
+           "market_item_sequence": null,
+           "multi_invoice": [
+            {
+             "quantity": 1,
+             "shipping_company_code": "0001",
+             "shipping_company_id": 2,
+             "shipping_company_name": "DHL",
+             "tracking_no": "98765432",
+             "type": "S"
+            },
+            {
+             "quantity": 2,
+             "shipping_company_code": "0001",
+             "shipping_company_id": 2,
+             "shipping_company_name": "DHL",
+             "tracking_no": "87654321",
+             "type": "S"
+            }
+           ],
+           "naver_pay_claim_status": "PAYMENT_WAITING",
+           "naver_pay_order_id": null,
+           "one_plus_n_event": null,
+           "open_market_status": "",
+           "option_id": "000B",
+           "option_price": "0.00",
+           "option_type": "E",
+           "option_value": "",
+           "option_value_default": "",
+           "options": [
+            {
+             "option_code": "O000000A",
+             "option_name": null,
+             "option_value": {
+              "option_text": null,
+              "value_no": 1
+             }
+            },
+            {
+             "option_code": "O000000B",
+             "option_name": null,
+             "option_value": {
+              "option_text": null,
+              "value_no": 2
+             }
+            }
+           ],
+           "order_item_code": "20170710-0000013-02",
+           "order_status": "N40",
+           "order_status_additional_info": null,
+           "order_status_before_cs": "N20",
+           "ordered_date": "2017-07-10 15:55:51",
+           "origin_place": "Domestic",
+           "origin_place_no": 1798,
+           "origin_place_value": "",
+           "original_bundle_item_no": null,
+           "original_item_no": [
+            242,
+            473
+           ],
+           "payment_amount": "29000.00",
+           "payment_info_id": "0",
+           "post_express_flag": null,
+           "product_bundle": "F",
+           "product_bundle_list": [
+            {
+             "additional_option_value": "",
+             "additional_option_values": [
+              {
+               "key": "item_option_add",
+               "name": "gift option",
+               "type": "text",
+               "value": "yes"
+              },
+              {
+               "key": "item_option_add",
+               "name": "Attached File",
+               "type": "url",
+               "value": "https://sample.com/api/product/fileupload/?cmd=download&path=b%2Fe%2Fbee9c3eb338e6161886c8e6fefedbd4a5c170bac0dfc4&filename=35_shop1_123081.gif"
+              }
+             ],
+             "eng_product_name": null,
+             "hs_code": "0201100000",
+             "option_id": "000A",
+             "option_price": "0.00",
+             "option_value": "",
+             "option_value_default": "",
+             "product_code": "P000000I",
+             "product_name": "샘플상품 1",
+             "product_name_default": "샘플상품 1",
+             "product_no": 15,
+             "product_price": "10000.00",
+             "quantity": 1,
+             "supplier_id": "S0000000",
+             "variant_code": "P000000P000A"
+            },
+            {
+             "additional_option_value": "",
+             "additional_option_values": [
+              {
+               "key": "item_option_add",
+               "name": "gift option",
+               "type": "text",
+               "value": "yes"
+              },
+              {
+               "key": "item_option_add",
+               "name": "Attached File",
+               "type": "url",
+               "value": "https://sample.com/api/product/fileupload/?cmd=download&path=b%2Fe%2Fbee9c3eb338e6161886c8e6fefedbd4a5c170bac0dfc4&filename=35_shop1_123081.gif"
+              }
+             ],
+             "eng_product_name": null,
+             "hs_code": "0201201000",
+             "option_id": "000A",
+             "option_price": "0.00",
+             "option_value": "",
+             "option_value_default": "",
+             "product_code": "P000000Q",
+             "product_name": "샘플상품 3",
+             "product_name_default": "샘플상품 3",
+             "product_no": 16,
+             "product_price": "20000.00",
+             "quantity": 1,
+             "supplier_id": "S0000000",
+             "variant_code": "P000000Q000A"
+            }
+           ],
+           "product_bundle_name": null,
+           "product_bundle_name_default": null,
+           "product_bundle_no": "0",
+           "product_bundle_type": "C",
+           "product_code": "P000000N",
+           "product_material": null,
+           "product_material_eng": null,
+           "product_name": "iPhone XS",
+           "product_name_default": "iPhone XS",
+           "product_no": 14,
+           "product_price": "30000.00",
+           "product_tax_type": "A",
+           "product_weight": "1.00",
+           "purchaseconfirmation_date": "2017-07-10 15:58:07",
+           "quantity": 1,
+           "refund_bank_account_holder": "Holders Name",
+           "refund_bank_account_no": "1234567890",
+           "refund_bank_name": "Woori Bank",
+           "refund_date": null,
+           "request_undone": null,
+           "return_collected_date": null,
+           "return_confirmed_date": null,
+           "return_request_date": null,
+           "shipped_date": "2017-07-10 15:56:52",
+           "shipping_code": "D-20170710-0000013-00",
+           "shipping_company_code": "0001",
+           "shipping_company_id": "2",
+           "shipping_company_name": "DHL",
+           "shipping_expected_date": null,
+           "shipping_fee_type": "X",
+           "shipping_fee_type_text": "Free",
+           "shipping_payment_option": "F",
+           "shop_no": 1,
+           "status_code": "N1",
+           "status_text": "Shipping Complete",
+           "store_pickup": "F",
+           "subscription": "T",
+           "supplier_id": "S0000000",
+           "supplier_name": "Apple",
+           "supplier_product_name": "",
+           "supplier_transaction_type": "D",
+           "supply_price": "1500.00",
+           "tax_amount": 10,
+           "tax_rate": 10,
+           "tracking_no": "12345678",
+           "variant_code": "P000000N000B",
+           "volume_size": null,
+           "volume_size_weight": null,
+           "was_product_bundle": null
+          }
+         ]
+        },
+        "schema": {
+         "properties": {
+          "items": {
+           "properties": {
+            "additional_option_value": {
+             "description": "Additional option value",
+             "type": "string",
+             "x-alias": "option_add"
+            },
+            "additional_option_values": {
+             "description": "custom text list",
+             "properties": {
+              "key": {
+               "description": "Additional option key value",
+               "type": "string"
+              },
+              "name": {
+               "description": "Additional option name",
+               "type": "string"
+              },
+              "type": {
+               "description": "Additional option type",
+               "type": "string"
+              },
+              "value": {
+               "description": "Additional option value",
+               "type": "string"
+              }
+             },
+             "type": "object",
+             "x-alias": "custom_data"
+            },
+            "cancel_date": {
+             "description": "Order cancellation date",
+             "format": "date-time",
+             "type": "string"
+            },
+            "cancel_request_date": {
+             "description": "Cancellation request date",
+             "format": "date-time",
+             "type": "string",
+             "x-alias": "cancelrequest_datetime"
+            },
+            "claim_code": {
+             "description": "Cancellation/Exchange/Return code",
+             "type": "string",
+             "x-alias": "manage_id"
+            },
+            "exchange_request_date": {
+             "description": "Exchange request date",
+             "format": "date-time",
+             "type": "string",
+             "x-alias": "exchangerequest_datetime"
+            },
+            "gift": {
+             "description": "Gift\n\nT: gift  \nF: not a gift",
+             "type": "string"
+            },
+            "individual_shipping_fee": {
+             "description": "Individual shipping fee",
+             "type": "number",
+             "x-alias": "individual_ship_fee"
+            },
+            "multi_invoice": {
+             "description": "Multiple shipping labels",
+             "items": {
+              "properties": {
+               "quantity": {
+                "description": "Available inventory",
+                "type": "integer"
+               },
+               "shipping_company_code": {
+                "description": "shipping carrier code",
+                "type": "string"
+               },
+               "shipping_company_id": {
+                "description": "Shipping company id",
+                "type": "integer"
+               },
+               "shipping_company_name": {
+                "description": "Shipping company name",
+                "type": "string"
+               },
+               "tracking_no": {
+                "description": "Tracking number",
+                "type": "string"
+               },
+               "type": {
+                "description": "Type\n\nM: Primary label  \nS: Sub-label",
+                "type": "string"
+               }
+              },
+              "type": "object"
+             },
+             "type": "array"
+            },
+            "option_id": {
+             "description": "Option  ID",
+             "type": "string",
+             "x-alias": "opt_id"
+            },
+            "option_type": {
+             "description": "Type of option\n\nT: Combination  \nE: linked with product  \nF: independently selectable",
+             "type": "string"
+            },
+            "option_value": {
+             "description": "Option value",
+             "type": "string",
+             "x-alias": "opt_str"
+            },
+            "options": {
+             "description": "Option",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "order_item_code": {
+             "description": "Order item code",
+             "type": "string",
+             "x-alias": "ord_item_code"
+            },
+            "order_status": {
+             "description": "Order status",
+             "type": "string"
+            },
+            "product_bundle": {
+             "description": "Product bundle\n\nT: Set product  \nF: No set product",
+             "type": "string",
+             "x-alias": "is_set_product"
+            },
+            "product_bundle_list": {
+             "description": "List of set items",
+             "items": {
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "product_bundle_name": {
+             "description": "Set product name",
+             "type": "string",
+             "x-alias": "set_product_name"
+            },
+            "product_bundle_no": {
+             "description": "Set product number",
+             "type": "integer",
+             "x-alias": "set_product_no"
+            },
+            "product_bundle_type": {
+             "description": "Product bundle type\n\nC: Integrated type  \nS: Separated type",
+             "type": "string",
+             "x-alias": "order_set_product_type"
+            },
+            "product_code": {
+             "description": "Product code",
+             "type": "string"
+            },
+            "product_name": {
+             "description": "Product name",
+             "type": "string"
+            },
+            "product_no": {
+             "description": "Product number",
+             "type": "integer"
+            },
+            "product_price": {
+             "description": "Product price",
+             "type": "number"
+            },
+            "quantity": {
+             "description": "Available inventory",
+             "type": "integer"
+            },
+            "refund_bank_account_holder": {
+             "description": "Refund Account Account Holder's Name",
+             "type": "string",
+             "x-alias": "bank_account_owner"
+            },
+            "refund_bank_account_no": {
+             "description": "Refund account number",
+             "type": "string",
+             "x-alias": "bank_account_no"
+            },
+            "refund_bank_name": {
+             "description": "Bank name",
+             "type": "string"
+            },
+            "return_request_date": {
+             "description": "Return request date",
+             "format": "date-time",
+             "type": "string",
+             "x-alias": "returnrequest_datetime"
+            },
+            "shipping_company_code": {
+             "description": "shipping carrier code",
+             "type": "string",
+             "x-alias": "basic_code"
+            },
+            "shipping_company_id": {
+             "description": "Shipping company id",
+             "type": "integer",
+             "x-alias": "sc_id"
+            },
+            "shipping_company_name": {
+             "description": "Shipping company name",
+             "type": "string",
+             "x-alias": "sc_name"
+            },
+            "shipping_expected_date": {
+             "description": "Scheduled shipping date",
+             "format": "date",
+             "type": "string"
+            },
+            "shipping_fee_type": {
+             "description": "Shipping charge\n\nT: Free  \nF: Pay after delivery  \nD: Differential (Amount)  \nM: Conditional (Amount)  \nI: Fixed  \nN: Proportional (Quantity)  \nW: Differential (Weight)  \nC: Differential (Quantity)  \nX: Standard delivery",
+             "type": "string",
+             "x-alias": "ship_type"
+            },
+            "shipping_fee_type_text": {
+             "description": "Shipping fee type",
+             "type": "string",
+             "x-alias": "ship_type_text"
+            },
+            "shipping_payment_option": {
+             "description": "digital wallet balance/Pay after delivery\n\nC: Pay after delivery  \nP: digital wallet balance  \nF: free",
+             "type": "string",
+             "x-alias": "prd_detail_ship_type"
+            },
+            "shop_no": {
+             "description": "Shop Number",
+             "minimum": 0,
+             "type": "integer"
+            },
+            "status_code": {
+             "description": "Status code\n\nN1: Normal  \nN2: Exchanged product  \nC1: Cancelled before deposit  \nC2: Cancelled before delivery  \nC3: Return  \nE1: Exchange",
+             "type": "string",
+             "x-alias": "action"
+            },
+            "status_text": {
+             "description": "Status text",
+             "type": "string",
+             "x-alias": "cur_state"
+            },
+            "store_pickup": {
+             "description": "Store pickup\n\nT: Store pickup  \nF: No store pickup",
+             "type": "string",
+             "x-alias": "use_store_pickup"
+            },
+            "tracking_no": {
+             "description": "Tracking number",
+             "type": "string",
+             "x-alias": "invoice_no"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 400,
+          "message": "The request cannot be understood."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 401,
+          "message": "Authority to access is not valid."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Unauthorized. Access token is not valid."
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 403,
+          "message": "No authority to access."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "No authority to access."
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 404,
+          "message": "Not found."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The requested resource was not found."
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 422,
+          "message": "An invalid request is entered."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request data is not valid."
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 429,
+          "message": "Too much requests occur."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Too many requests.",
+      "headers": {
+       "Retry-After": {
+        "description": "Seconds to wait before retry",
+        "schema": {
+         "example": 3600,
+         "type": "integer"
+        }
+       },
+       "X-Api-Call-Limit": {
+        "description": "Rate limit status (used/limit)",
+        "schema": {
+         "example": "40/40",
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 500,
+          "message": "A temporary server error occurs."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Internal server error."
+     }
+    },
+    "security": [
+     {
+      "oauth2": [
+       "read_customer_order"
+      ]
+     }
+    ],
+    "summary": "Retrieve a list of order items",
+    "tags": [
+     "customer_order/customers"
+    ],
+    "x-authorization": "PUBLIC",
+    "x-cache": false,
+    "x-channels": [
+     "cafe24"
+    ],
+    "x-network": "EXTRANET",
+    "x-rate-limit": 40,
+    "x-request-limit": 100,
+    "x-scope": "READ_CUSTOMER_ORDER"
+   }
+  },
+  "/customers/userinfo": {
+   "get": {
+    "description": "Retrieve user information.\n\n## API Information\n\n| Item | Value |\n|------|-----|\n| scope | openid |\n| Rate Limit | 40calls/sec |\n| Request Limit | 100items |\n| Channel | cafe24 |",
+    "operationId": "getCustomersUserinfo",
+    "parameters": [
+     {
+      "description": "API Version",
+      "example": "{version}",
+      "in": "header",
+      "name": "X-Cafe24-Api-Version",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "example": {
+         "userinfo": {
+          "address": {
+           "addr1": "Sindaebang dong Dongjak-gu Seoul Republic of Korea",
+           "addr2": "Professional Construction Hall",
+           "city_name": "Seoul",
+           "state_name": "Sindaebang dong Dongjak-gu",
+           "zipcode": "07071"
+          },
+          "birthdate": "1990-01-01",
+          "email": "sample@sample.com",
+          "gender": "F",
+          "name": "John Doe",
+          "phone_number": "02-0000-0000",
+          "shop_no": 1,
+          "sub": "C3e83b39f5a6a37c793604fe99415b373"
+         }
+        },
+        "schema": {
+         "properties": {
+          "userinfo": {
+           "properties": {
+            "address": {
+             "description": "OIDC.CUSTOMERS.USERINFO.ADDR",
+             "maxLength": 255,
+             "type": "string"
+            },
+            "birthdate": {
+             "description": "OIDC.CUSTOMERS.USERINFO.BIRTH",
+             "format": "date-time",
+             "type": "string"
+            },
+            "email": {
+             "description": "OIDC.CUSTOMERS.USERINFO.EMAIL",
+             "type": "string"
+            },
+            "gender": {
+             "description": "OIDC.CUSTOMERS.USERINFO.GENDER\n\nM: Male  \nF: Female",
+             "type": "string"
+            },
+            "name": {
+             "description": "OIDC.CUSTOMERS.USERINFO.NAME",
+             "type": "string"
+            },
+            "phone_number": {
+             "description": "OIDC.CUSTOMERS.USERINFO.PHONE",
+             "type": "string"
+            },
+            "shop_no": {
+             "description": "Shop Number",
+             "minimum": 0,
+             "type": "integer"
+            },
+            "sub": {
+             "description": "OIDC.CUSTOMERS.USERINFO.SUB",
+             "type": "string"
+            }
+           },
+           "required": [
+            "sub"
+           ],
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Success"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 400,
+          "message": "The request cannot be understood."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 401,
+          "message": "Authority to access is not valid."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Unauthorized. Access token is not valid."
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 403,
+          "message": "No authority to access."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "No authority to access."
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 422,
+          "message": "An invalid request is entered."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "The request data is not valid."
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 429,
+          "message": "Too much requests occur."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Too many requests.",
+      "headers": {
+       "Retry-After": {
+        "description": "Seconds to wait before retry",
+        "schema": {
+         "example": 3600,
+         "type": "integer"
+        }
+       },
+       "X-Api-Call-Limit": {
+        "description": "Rate limit status (used/limit)",
+        "schema": {
+         "example": "40/40",
+         "type": "string"
+        }
+       }
+      }
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "example": {
+         "error": {
+          "code": 500,
+          "message": "A temporary server error occurs."
+         }
+        },
+        "schema": {
+         "properties": {
+          "error": {
+           "properties": {
+            "code": {
+             "type": "integer"
+            },
+            "message": {
+             "type": "string"
+            }
+           },
+           "type": "object"
+          }
+         },
+         "type": "object"
+        }
+       }
+      },
+      "description": "Internal server error."
+     }
+    },
+    "security": [
+     {
+      "oauth2": [
+       "openid"
+      ]
+     }
+    ],
+    "summary": "OIDC Userinfo 조회",
+    "tags": [
+     "openid/customers"
+    ],
+    "x-authorization": "PUBLIC",
+    "x-cache": false,
+    "x-channels": [
+     "cafe24"
+    ],
+    "x-network": "EXTRANET",
+    "x-rate-limit": 40,
+    "x-request-limit": 100,
+    "x-scope": "openid"
+   }
+  }
+ },
+ "servers": [
+  {
+   "url": "https://{mallid}.cafe24api.com/api/v2",
+   "variables": {
+    "mallid": {
+     "default": "{mall_id}",
+     "description": "Mall ID"
+    }
+   }
+  }
+ ]
+}
