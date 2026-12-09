@@ -1,0 +1,45 @@
+// A module as a platform module would write it: the plugin and one graphQlClients entry. Run by
+// GraphQlClientPluginFunctionalTest, which writes spec/schema.json from spec/schema.graphqls first.
+// The schema is synthetic and holds every shape the generator treats specially.
+
+plugins {
+    id 'java-library'
+    id 'commerce.graphql-client'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // What a platform module gets from core
+    api 'com.fasterxml.jackson.core:jackson-databind:2.21.4'
+
+    testImplementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.4'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.5'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+graphQlClients {
+    runtimePackage = 'fixture.graphql'
+    clients {
+        fixture {
+            schema = file('spec/schema.json')
+            packageName = 'fixture.v1'
+            clientName = 'Fixture'
+            scalars = ['Decimal': 'java.math.BigDecimal', 'DateTime': 'java.time.OffsetDateTime']
+            idempotencyDirective = 'idempotent'
+            idempotencyKeyArgument = 'idempotencyKey'
+            userErrorInterface = 'DisplayableError'
+        }
+    }
+}
