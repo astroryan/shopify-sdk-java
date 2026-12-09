@@ -246,8 +246,12 @@ class ShoplineAsiaAuthTest {
 
     /** The delivery as SHOPLINE signs it for an app: the signature of the canonical body in the query. */
     private VerifiedWebhook installationWebhook(String topic, String token) {
+        return installationWebhook(topic, token, "1683038404");
+    }
+
+    /** @param timestamp the header the signature covers: the time SHOPLINE gives the event */
+    private VerifiedWebhook installationWebhook(String topic, String token, String timestamp) {
         String body = installationBody(topic, token);
-        String timestamp = "1683038404";
         ShoplineAsiaWebhookVerifier verifier = new ShoplineAsiaWebhookVerifier(app, CommerceJson.mapper());
         // The verifier refuses the body if this is not the signature of its canonical form
         String signature = hmacSha256Hex(app.clientSecret(), timestamp + ":" + SortedJson.canonical(body));
@@ -336,18 +340,25 @@ class ShoplineAsiaAuthTest {
         assertThat(runtime.tokenStore().load(STORE).block()).isNull();
     }
 
+    // Corrected by the re-review of 2026-12-10: the handler no longer reads and then deletes, it changes the
+    // token and the event mark in one atomic step of the store. The race this test made (a save between the
+    // read and the delete) is now a store that runs the step a second time because its first write lost
     @Test
     @DisplayName("Should delete on revocation only the token the event names: one saved while the event was handled stays")
     void aRevocationDeletesOnlyTheTokenItNames() {
         StoreToken revoked = StoreToken.nonExpiring("install-1");
         StoreToken newer = StoreToken.nonExpiring("install-2");
-        // A store in which the new installation's token arrives between the read and the delete of the revocation
-        java.util.concurrent.atomic.AtomicBoolean raced = new java.util.concurrent.atomic.AtomicBoolean();
+        // A store over a database with optimistic writes: the new installation's token arrives between its
+        // read and its write, so it reads again and runs the update a second time
+        java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
         io.github.astroryan.commerce.auth.InMemoryTokenStore racing = new io.github.astroryan.commerce.auth.InMemoryTokenStore() {
             @Override
-            public reactor.core.publisher.Mono<StoreToken> load(StoreRef store) {
-                return super.load(store).flatMap(loaded ->
-                    raced.compareAndSet(false, true) ? save(store, newer).thenReturn(loaded) : reactor.core.publisher.Mono.just(loaded));
+            public reactor.core.publisher.Mono<io.github.astroryan.commerce.auth.CredentialState> updateAtomically(
+                StoreRef store, java.util.function.UnaryOperator<io.github.astroryan.commerce.auth.CredentialState> update) {
+                return super.updateAtomically(store, state -> {
+                    runs.incrementAndGet();
+                    return state;
+                }).doOnNext(update::apply).then(save(store, newer)).then(super.updateAtomically(store, update));
             }
         };
         racing.save(STORE, revoked).block();
@@ -357,6 +368,128 @@ class ShoplineAsiaAuthTest {
         StepVerifier.create(racingAuth.acceptInstallationToken(installationWebhook("access_token/app_installation_token_revoke", "install-1")))
             .expectNext(true).expectComplete().verify(TIMEOUT);
 
+        assertThat(runs).hasValue(1);
         assertThat(racing.load(STORE).block()).as("the token that replaced the revoked one").isEqualTo(newer);
+    }
+
+    private static final String CREATE = "access_token/app_installation_token_create";
+    private static final String REVOKE = "access_token/app_installation_token_revoke";
+
+    private boolean accept(String topic, String token, String timestamp) {
+        return Boolean.TRUE.equals(auth.acceptInstallationToken(installationWebhook(topic, token, timestamp)).block(TIMEOUT));
+    }
+
+    private String storedToken() {
+        StoreToken stored = runtime.tokenStore().load(STORE).block();
+        return stored == null ? null : stored.accessToken();
+    }
+
+    // Re-review of 2026-12-10: two signed creates delivered in the wrong order left the older token
+    @Test
+    @DisplayName("Should keep the newer of two installation tokens when their events arrive in the wrong order")
+    void anOlderCreateDoesNotReplaceANewerOne() {
+        // A was created at 100 and B at 200; B is delivered first
+        assertThat(accept(CREATE, "install-B", "1683038500")).isTrue();
+        assertThat(accept(CREATE, "install-A", "1683038400")).isFalse();
+        assertThat(storedToken()).isEqualTo("install-B");
+
+        // In the order of their times both are applied
+        assertThat(accept(CREATE, "install-C", "1683038600")).isTrue();
+        assertThat(storedToken()).isEqualTo("install-C");
+        // A revocation older than the stored token's event changes nothing either
+        assertThat(accept(REVOKE, "install-C", "1683038550")).isFalse();
+        assertThat(storedToken()).isEqualTo("install-C");
+    }
+
+    @Test
+    @DisplayName("Should not bring a revoked token back when its create event is delivered again")
+    void aRepeatedCreateAfterTheRevocationRestoresNothing() {
+        assertThat(accept(CREATE, "install-1", "1683038400")).isTrue();
+        assertThat(accept(REVOKE, "install-1", "1683038500")).isTrue();
+        assertThat(storedToken()).isNull();
+
+        // The same create again, as SHOPLINE sends an event it believes was not received
+        assertThat(accept(CREATE, "install-1", "1683038400")).isFalse();
+        assertThat(storedToken()).isNull();
+
+        // Also when the revocation arrives before the create it revokes was ever seen
+        runtime.tokenStore().updateAtomically(STORE, state -> io.github.astroryan.commerce.auth.CredentialState.EMPTY).block();
+        assertThat(accept(REVOKE, "install-2", "1683038700")).isTrue();
+        assertThat(accept(CREATE, "install-2", "1683038600")).isFalse();
+        assertThat(storedToken()).isNull();
+        // The mark stays when the application deletes the token itself, and a new installation is accepted
+        runtime.tokenStore().delete(STORE).block();
+        assertThat(accept(CREATE, "install-2", "1683038600")).isFalse();
+        assertThat(accept(CREATE, "install-3", "1683038800")).isTrue();
+        assertThat(storedToken()).isEqualTo("install-3");
+    }
+
+    @Test
+    @DisplayName("Should decide two events of the same second the same way in either order of arrival")
+    void eventsOfTheSameSecondAreDecidedByARule() {
+        String second = "1683038400";
+        Runnable reset = () -> runtime.tokenStore().updateAtomically(STORE,
+            state -> io.github.astroryan.commerce.auth.CredentialState.EMPTY).block();
+
+        // Two creates: the token that is greater as a string stays
+        accept(CREATE, "install-A", second);
+        accept(CREATE, "install-B", second);
+        assertThat(storedToken()).isEqualTo("install-B");
+        reset.run();
+        accept(CREATE, "install-B", second);
+        assertThat(accept(CREATE, "install-A", second)).isFalse();
+        assertThat(storedToken()).isEqualTo("install-B");
+        // The same create twice is applied once
+        assertThat(accept(CREATE, "install-B", second)).isFalse();
+
+        // A create and its revocation: no token
+        reset.run();
+        accept(CREATE, "install-A", second);
+        assertThat(accept(REVOKE, "install-A", second)).isTrue();
+        assertThat(storedToken()).isNull();
+        reset.run();
+        accept(REVOKE, "install-A", second);
+        assertThat(accept(CREATE, "install-A", second)).isFalse();
+        assertThat(storedToken()).isNull();
+
+        // The old token revoked and the new one created in one second, as on a new installation: the new one
+        for (boolean revocationFirst : new boolean[] {true, false}) {
+            reset.run();
+            accept(CREATE, "install-old", "1683038300");
+            if (revocationFirst) {
+                accept(REVOKE, "install-old", second);
+                assertThat(accept(CREATE, "install-new", second)).isTrue();
+            } else {
+                assertThat(accept(CREATE, "install-new", second)).isTrue();
+                accept(REVOKE, "install-old", second);
+            }
+            assertThat(storedToken()).as("revocation first: %s", revocationFirst).isEqualTo("install-new");
+        }
+    }
+
+    @Test
+    @DisplayName("Should change nothing for a signed token event whose timestamp is not a time")
+    void anEventThatCannotBeOrderedChangesNothing() {
+        accept(CREATE, "install-1", "1683038400");
+
+        for (String timestamp : new String[] {"yesterday", "-5", "1683038400.5", "9999999999999999999"}) {
+            VerifiedWebhook undated = installationWebhook(CREATE, "install-2", timestamp);
+            assertThat(undated.signedAt()).isEmpty();
+            StepVerifier.create(auth.acceptInstallationToken(undated))
+                .expectErrorSatisfies(error -> assertThat(((CommerceException) error).kind()).isEqualTo(ErrorKind.AUTHENTICATION))
+                .verify(TIMEOUT);
+        }
+        assertThat(storedToken()).isEqualTo("install-1");
+    }
+
+    @Test
+    @DisplayName("Should read the timestamp of a signed delivery as its time, and give an unsigned delivery none")
+    void theTimeOfADeliveryIsTheOneItsSignatureCovers() {
+        assertThat(installationWebhook(CREATE, "install-1", "1683038404").signedAt())
+            .contains(java.time.Instant.ofEpochSecond(1683038404));
+        // A number of milliseconds is read as one
+        assertThat(installationWebhook(CREATE, "install-1", "1683038404039").signedAt())
+            .contains(java.time.Instant.ofEpochMilli(1683038404039L));
+        assertThat(unsignedInstallationWebhook(CREATE, "install-1").signedAt()).isEmpty();
     }
 }

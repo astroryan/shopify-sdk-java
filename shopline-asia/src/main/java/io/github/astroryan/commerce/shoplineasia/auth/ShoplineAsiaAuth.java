@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.auth.CredentialState;
 import io.github.astroryan.commerce.auth.OAuthFlow;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.auth.TokenRefresher;
@@ -25,15 +26,18 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The three kinds of token of SHOPLINE Asia. All are sent the same way; they differ in how they
@@ -246,10 +250,8 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
     /**
      * Saves the installation token of a signed {@code access_token/app_installation_token_create}
      * webhook as the store's token, and deletes the store's token on
-     * {@code access_token/app_installation_token_revoke} when it is the revoked one: the deletion
-     * is conditional on the stored token still being that one
-     * ({@link TokenStore#deleteIfUnchanged}), so a token saved meanwhile stays. Any other topic
-     * does nothing.
+     * {@code access_token/app_installation_token_revoke} when it is the revoked one, so a token
+     * saved meanwhile stays. Any other topic does nothing.
      *
      * <p><b>Only a delivery whose signature was checked changes a credential.</b> A delivery with
      * another assurance than {@link WebhookAssurance#SIGNED_BODY} (the unsigned delivery an
@@ -257,7 +259,33 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
      * who knows the endpoint and the merchant ID can send one, and it could otherwise replace or
      * delete the merchant's token. SHOPLINE signs these two events, which belong to apps.
      *
-     * @return whether the webhook was one of the two and was acted on
+     * <p><b>Events are applied in the order of their time, not of their arrival.</b> Webhooks arrive
+     * in any order and more than once. The time is the one the signature covers
+     * ({@link VerifiedWebhook#signedAt()}, the header {@code x-shopline-developer-event-timestamp}, in
+     * seconds), and the token store keeps the time of the last event that was accepted next to the
+     * token, also after the token was deleted ({@link TokenStore#updateAtomically}). The rule, in one
+     * atomic step of the store:
+     * <ol>
+     *   <li>An event older than the last accepted one is ignored. So of two creates delivered in the
+     *       wrong order the newer token stays, and a create that is delivered again after the
+     *       revocation does not bring the token back.</li>
+     *   <li>A newer event is applied: a create stores its token; a revocation deletes the stored token
+     *       when it is the one it names (a token saved meanwhile stays) and leaves a digest of the
+     *       token it names. Either becomes the last accepted event.</li>
+     *   <li>An event of the <b>same second</b> as the last accepted one: a revocation is applied as
+     *       in 2. A create is ignored when its token is the one the last revocation named (a create
+     *       and its revocation in one second end with no token, in either order of arrival), and
+     *       when a token is stored that is not smaller than its own in the order of
+     *       {@link String#compareTo} (of two creates in one second the same one stays in either
+     *       order; so does a create that is delivered twice). Otherwise it is applied: SHOPLINE can
+     *       revoke the old token and create the new one in the same second.</li>
+     * </ol>
+     * What this cannot decide: three events in one second, and a create that is older than the
+     * revocation of <em>another</em> token and arrives after it (it is ignored as older, and the
+     * token stored before stays). A delivery whose timestamp is not a time cannot be ordered and
+     * fails without a change.
+     *
+     * @return whether the webhook was one of the two and was applied; false for one that was ignored
      */
     public Mono<Boolean> acceptInstallationToken(VerifiedWebhook webhook) {
         boolean create = INSTALLATION_TOKEN_CREATE.equals(webhook.topic());
@@ -275,16 +303,54 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
         if (token.isEmpty()) {
             return Mono.error(failure(ErrorKind.AUTHENTICATION, "The " + webhook.topic() + " webhook carries no token", webhook.store()));
         }
-        if (create) {
-            // expires_in is 9999999999 seconds (the year 2340): kept as a token that does not expire
-            return tokenStore.save(webhook.store(), new StoreToken(token, null, null, null, scopes(resource.path("scopes"))))
-                .thenReturn(true);
+        Instant at = webhook.signedAt().orElse(null);
+        if (at == null) {
+            return Mono.error(failure(ErrorKind.AUTHENTICATION, "The " + webhook.topic()
+                + " webhook carries no timestamp that is a time, so it cannot be put in order with the others", webhook.store()));
         }
-        // Only the token the event names, and only if it is still the stored one when the store deletes
-        return tokenStore.load(webhook.store())
-            .filter(stored -> stored.accessToken().equals(token))
-            .flatMap(stored -> tokenStore.deleteIfUnchanged(webhook.store(), stored))
-            .thenReturn(true);
+        // expires_in is 9999999999 seconds (the year 2340): kept as a token that does not expire
+        StoreToken created = create ? new StoreToken(token, null, null, null, scopes(resource.path("scopes"))) : null;
+        String digest = digest(token);
+        // Set by the last run of the update: the store may run it more than once
+        AtomicBoolean applied = new AtomicBoolean();
+        return tokenStore.updateAtomically(webhook.store(), state -> {
+            applied.set(false);
+            Instant last = state.lastEventAt();
+            if (last != null && at.isBefore(last)) {
+                return state;
+            }
+            boolean sameSecond = at.equals(last);
+            if (created == null) {
+                // Only the token the event names; another one stays
+                StoreToken stored = state.token();
+                applied.set(true);
+                return new CredentialState(stored != null && stored.accessToken().equals(token) ? null : stored, at, digest);
+            }
+            if (digest.equals(state.revokedTokenDigest())) {
+                // The token the last revocation named does not come back: no create of it can be newer
+                return state;
+            }
+            if (sameSecond && state.token() != null && state.token().accessToken().compareTo(token) >= 0) {
+                return state;
+            }
+            applied.set(true);
+            return new CredentialState(created, at, state.revokedTokenDigest());
+        }).map(state -> {
+            if (!applied.get()) {
+                log.info("Ignored a {} webhook for {} dated {}: an event that is not older was applied before",
+                    webhook.topic(), webhook.store(), at);
+            }
+            return applied.get();
+        });
+    }
+
+    /** The hexadecimal SHA-256 of a token: what the store keeps of a revoked one. */
+    private static String digest(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private record TokenAnswer(StoreToken token, String merchantId) {

@@ -22,6 +22,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
@@ -50,9 +51,13 @@ import java.util.Optional;
  * only, and the starter gives an unsigned delivery only to handlers that ask for them.
  *
  * <p><b>What a consumer reads.</b> The signature covers the canonical text, not the bytes, so
- * {@link VerifiedWebhook#json()} and {@code payloadAs} read the canonical text. A body with a key
- * twice in one object is refused: its two values would be one thing to the signer and possibly
- * another to a reader.
+ * {@link VerifiedWebhook#json()} and {@code payloadAs} read the canonical text, and
+ * {@link VerifiedWebhook#body()} is only what arrived. A body is refused when it is not JSON by
+ * RFC 8259 (so a strict reader of {@code body()} never meets bytes it rejects), when a key occurs
+ * twice in one object (its two values would be one thing to the signer and possibly another to a
+ * reader), and when a number is too large for a JavaScript number. An integer beyond 2^53 is
+ * accepted and reads in {@code json()} as the number JavaScript makes of it; its last digits in
+ * {@code body()} are not covered by the signature.
  *
  * <p><b>Handshake.</b> When a subscription is created, SHOPLINE posts
  * {@code {"topic": "webhook/verification"}} to the address, unsigned, and expects the base64 of
@@ -142,7 +147,23 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         String topic = json.path("topic").asText("");
         return new Delivery(signed ? WebhookAssurance.SIGNED_BODY : WebhookAssurance.UNSIGNED,
             StoreRef.of(Platform.SHOPLINE_ASIA, merchantId), topic,
-            unifiedTopic(topic), json.path("trace_id").asText(null), body, canonical, null);
+            unifiedTopic(topic), json.path("trace_id").asText(null), body, canonical, null,
+            // Only a timestamp the signature covered is the platform's
+            signed ? eventTime(request.header(TIMESTAMP_HEADER)) : null);
+    }
+
+    /**
+     * The time of the timestamp header: a whole number of seconds since 1970, as in the documented
+     * example ({@code 1618994178}); a number too large for seconds (from 10^11, the year 5138) is
+     * read as milliseconds. Null for anything else.
+     */
+    static Instant eventTime(String timestamp) {
+        String digits = timestamp == null ? "" : timestamp.trim();
+        if (digits.isEmpty() || digits.length() > 15 || !digits.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            return null;
+        }
+        long number = Long.parseLong(digits);
+        return number < 100_000_000_000L ? Instant.ofEpochSecond(number) : Instant.ofEpochMilli(number);
     }
 
     /** The unified topic of a platform topic; {@code UNKNOWN} for one without a unified counterpart. */
@@ -159,7 +180,7 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         StoreRef store = app.applicationId() == null ? StoreRef.of(Platform.SHOPLINE_ASIA, id) : null;
         byte[] reply = Base64.getEncoder().encode(id.getBytes(StandardCharsets.UTF_8));
         // The platform signs no handshake; it carries nothing but its topic and reaches no handler
-        return new Delivery(WebhookAssurance.UNSIGNED, store, HANDSHAKE_TOPIC, WebhookTopic.UNKNOWN, null, body, canonical, reply);
+        return new Delivery(WebhookAssurance.UNSIGNED, store, HANDSHAKE_TOPIC, WebhookTopic.UNKNOWN, null, body, canonical, reply, null);
     }
 
     private void checkSignature(String signature, String timestamp, String canonical) {
@@ -209,9 +230,11 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         private final byte[] body;
         private final String canonical;
         private final byte[] reply;
+        private final Instant signedAt;
 
         private Delivery(WebhookAssurance assurance, StoreRef store, String topic, WebhookTopic unifiedTopic, String deliveryId,
-                         byte[] body, String canonical, byte[] reply) {
+                         byte[] body, String canonical, byte[] reply, Instant signedAt) {
+            this.signedAt = signedAt;
             this.assurance = assurance;
             this.store = store;
             this.topic = topic;
@@ -258,15 +281,28 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         }
 
         /**
-         * The bytes that arrived. The signature does not cover them but the canonical text made
-         * from them, which {@link #json()} reads: use that, not a parse of these bytes.
+         * The bytes that arrived, a new copy with every call. They are JSON by RFC 8259 in UTF-8 with
+         * no key twice in an object (anything else was refused), but the signature does not cover
+         * them: it covers the canonical text made from them, which {@link #json()} reads. Other bytes
+         * with the same canonical text would have been accepted with the same signature: other white
+         * space, another order of keys, {@code 10.0} for {@code 10}, an escape for a character, and
+         * for an integer beyond 2^53 other last digits. Take values from {@link #json()}; these bytes
+         * say only what arrived.
          */
         @Override
         public byte[] body() {
             return body.clone();
         }
 
-        /** The signed representation: the canonical text, in which every key occurs once. */
+        /**
+         * The signed value: the canonical text read with the SDK's mapper, a new tree with every
+         * call. Every key occurs once, and a number is the binary64 number a JavaScript receiver
+         * reads, written as JavaScript writes it. So {@code 10.0} reads as the integer {@code 10},
+         * and an integer beyond 2^53 reads as the nearest binary64 number: {@code 9007199254740993}
+         * in {@link #body()} is {@code 9007199254740992} here, and {@code 12345678901234567890123} is
+         * the number {@code 1.2345678901234568e+22}. The signature vouches for that number, not for
+         * the digits that arrived.
+         */
         @Override
         public JsonNode json() {
             return parse(canonical);
@@ -278,9 +314,20 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
             return mapper.convertValue(json(), nativeType);
         }
 
+        /** A new copy with every call, like {@link #body()}. */
         @Override
         public Optional<byte[]> replyBody() {
-            return Optional.ofNullable(reply);
+            return Optional.ofNullable(reply).map(byte[]::clone);
+        }
+
+        /**
+         * The time of the header {@code x-shopline-developer-event-timestamp} of a signed delivery:
+         * the signature is over that timestamp and the payload, so nobody but SHOPLINE set it. Empty
+         * for an unsigned delivery, the handshake, and a timestamp that is not a time.
+         */
+        @Override
+        public Optional<Instant> signedAt() {
+            return Optional.ofNullable(signedAt);
         }
     }
 }

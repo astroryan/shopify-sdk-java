@@ -146,6 +146,69 @@ class ShoplineAsiaWebhookVerifierTest {
         assertThat(new String(webhook.body(), StandardCharsets.UTF_8)).isEqualTo(body);
     }
 
+    // Re-review of 2026-12-10: bytes that are not JSON could carry the signature of a valid document, and a
+    // consumer of body() got bytes a strict reader rejects
+    @Test
+    @DisplayName("Should refuse a body that is not JSON even when the signature of what it resembles matches")
+    void refusesBytesOutsideTheJsonGrammarWhateverTheirSignature() {
+        String valid = "{\"merchant_id\":\"" + MERCHANT + "\",\"topic\":\"order/update\",\"resource\":{\"note\":\"line\\nbreak A\"}}";
+        String signature = signed(DOCUMENTED_SECRET, "1700000000", valid).query().get("sign");
+        assertThat(verifier.verify(delivery(valid, "1700000000", signature)).json().path("resource").path("note").asText())
+            .isEqualTo("line\nbreak A");
+
+        // The same text with the line break as a bare control character, and with an escape no JSON reader takes
+        for (String notJson : new String[] {
+            valid.replace("\\n", "\n"),
+            valid.replace("A\"", "\\u+041\""),
+            valid.replace("A\"", "\\u 041\""),
+            valid.replace("A\"", "\\u004１\""),
+            valid + "\u00A0",
+            "\uFEFF" + valid}) {
+            assertThatThrownBy(() -> verifier.verify(delivery(notJson, "1700000000", signature)))
+                .as(notJson).isInstanceOf(WebhookVerificationException.class).hasMessageContaining("not JSON");
+        }
+    }
+
+    @Test
+    @DisplayName("Should give the number a JavaScript receiver reads in json() and the digits that arrived in body(), for an integer beyond 2^53")
+    void anIntegerBeyondTheExactRangeIsSignedAsTheNumberItRoundsTo() {
+        String body = "{\"merchant_id\":\"" + MERCHANT + "\",\"topic\":\"order/update\",\"resource\":{\"id\":9007199254740993,"
+            + "\"big\":12345678901234567890123,\"quantity\":10.0}}";
+        VerifiedWebhook webhook = verifier.verify(signed(DOCUMENTED_SECRET, "1700000000", body));
+
+        // The signed value: what JSON.stringify(JSON.parse(body)) holds
+        assertThat(webhook.json().path("resource").path("id").asLong()).isEqualTo(9007199254740992L);
+        assertThat(webhook.json().path("resource").path("big").decimalValue()).isEqualByComparingTo("1.2345678901234568e22");
+        assertThat(webhook.json().path("resource").path("quantity").isInt()).isTrue();
+        // The bytes that arrived still have the digits, which the signature does not cover:
+        assertThat(new String(webhook.body(), StandardCharsets.UTF_8)).contains("\"id\":9007199254740993,");
+        // another integer that rounds to the same number carries the same signature, a different number does not
+        String signature = signed(DOCUMENTED_SECRET, "1700000000", body).query().get("sign");
+        assertThat(verifier.verify(delivery(body.replace("9007199254740993", "9007199254740992"), "1700000000", signature))
+            .json().path("resource").path("id").asLong()).isEqualTo(9007199254740992L);
+        assertThatThrownBy(() -> verifier.verify(delivery(body.replace("9007199254740993", "9007199254740995"), "1700000000", signature)))
+            .isInstanceOf(WebhookVerificationException.class);
+        // A number no JavaScript number can hold is refused, signed or not
+        String overflowing = body.replace("9007199254740993", "1e400");
+        // with the signature a JavaScript signer would compute: over null, which is what it makes of Infinity
+        String ofNull = signed(DOCUMENTED_SECRET, "1700000000", overflowing.replace("1e400", "null")).query().get("sign");
+        assertThatThrownBy(() -> verifier.verify(delivery(overflowing, "1700000000", ofNull)))
+            .isInstanceOf(WebhookVerificationException.class).hasMessageContaining("beyond the range");
+    }
+
+    @Test
+    @DisplayName("Should hand out the handshake reply as a copy: a caller that changes it changes nothing for the next")
+    void theHandshakeReplyIsACopy() {
+        VerifiedWebhook webhook = verifier.verify(delivery("{\"topic\": \"webhook/verification\"}", null, null));
+
+        byte[] first = webhook.replyBody().orElseThrow();
+        java.util.Arrays.fill(first, (byte) 'x');
+
+        assertThat(new String(webhook.replyBody().orElseThrow(), StandardCharsets.UTF_8)).isEqualTo("NjEzOWQzOTcwYzA5NzIwMDFjZjUyMTgw");
+        assertThat(webhook.replyBody().orElseThrow()).isNotSameAs(webhook.replyBody().orElseThrow());
+        assertThat(webhook.signedAt()).isEmpty();
+    }
+
     @Test
     @DisplayName("Should verify a body that carries <, > and & escaped against a signature over the literal characters")
     void escapedHtmlCharactersAreSignedLiterally() {
