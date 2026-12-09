@@ -102,6 +102,81 @@ class GraphQlOperationInspectorTest {
     }
 
     @Test
+    @DisplayName("An alias or a selection named idempotencyKey is not a key")
+    void aliasOrSelectionIsNoKey() {
+        // The alias of a selection below an ordinary create
+        assertThat(replaySafe("mutation { productCreate(product: {title: \"T\"}) { idempotencyKey: id } }", null)).isFalse();
+        assertThat(replaySafe("mutation { productCreate(product: {title: \"T\"}) { product { idempotencyKey: title } } }", null)).isFalse();
+        // The alias of the root field itself
+        assertThat(replaySafe("mutation { idempotencyKey: productCreate(product: {title: \"T\"}) { product { id } } }", null)).isFalse();
+        // An argument of that name below the root field
+        assertThat(replaySafe("mutation { productCreate(product: {title: \"T\"}) { product { title(idempotencyKey: \"k\") } } }", null)).isFalse();
+        assertThat(replaySafe("mutation { productCreate(product: {idempotencyKey: \"k\"}) { product { id } } }", null)).isFalse();
+        // The directive on a selection, not on the root field
+        assertThat(replaySafe("mutation { productCreate(product: {title: \"T\"}) { product @idempotent(key: \"k\") { id } } }", null)).isFalse();
+        // The directive on the operation
+        assertThat(replaySafe("mutation m @idempotent(key: \"k\") { productCreate(product: {title: \"T\"}) { product { id } } }", null)).isFalse();
+    }
+
+    @Test
+    @DisplayName("null, an empty string and a value that is no string are not a key")
+    void emptyLiteralsAreNoKey() {
+        String create = "mutation { appUsageRecordCreate(description: \"d\", idempotencyKey: %s) { appUsageRecord { id } } }";
+        assertThat(replaySafe(create.formatted("\"key-1\""), null)).isTrue();
+        assertThat(replaySafe(create.formatted("null"), null)).isFalse();
+        assertThat(replaySafe(create.formatted("\"\""), null)).isFalse();
+        assertThat(replaySafe(create.formatted("\"  \""), null)).isFalse();
+        assertThat(replaySafe(create.formatted("\"\"\"\"\"\""), null)).isFalse();
+        assertThat(replaySafe(create.formatted("\"\\n\""), null)).isFalse();
+        assertThat(replaySafe(create.formatted("KEY"), null)).isFalse();
+        assertThat(replaySafe(create.formatted("12"), null)).isFalse();
+        String directive = "mutation { inventoryAdjustQuantities(input: {}) @idempotent(key: %s) { userErrors { message } } }";
+        assertThat(replaySafe(directive.formatted("null"), null)).isFalse();
+        assertThat(replaySafe(directive.formatted("\"\""), null)).isFalse();
+        assertThat(replaySafe("mutation { inventoryAdjustQuantities(input: {}) @idempotent { userErrors { message } } }", null)).isFalse();
+
+        // A variable: the value must be a string that is not blank; a default in the document is not read
+        String variable = "mutation m($k: String = \"default\") { inventoryAdjustQuantities(input: {}) @idempotent(key: $k) { userErrors { message } } }";
+        assertThat(replaySafe(variable, Map.of("k", "key-1"))).isTrue();
+        assertThat(replaySafe(variable, Map.of("k", ""))).isFalse();
+        assertThat(replaySafe(variable, Map.of("k", 12))).isFalse();
+        assertThat(replaySafe(variable, Map.of())).isFalse();
+    }
+
+    @Test
+    @DisplayName("One keyed root field does not protect another")
+    void everyRootFieldNeedsItsKey() {
+        String keyed = "a: inventoryAdjustQuantities(input: {}) @idempotent(key: $k) { userErrors { message } }";
+        String unkeyed = "b: productCreate(product: {title: \"T\"}) { product { id } }";
+        Map<String, Object> variables = Map.of("k", "key-1");
+        assertThat(replaySafe("mutation m($k: String!) { " + keyed + " }", variables)).isTrue();
+        assertThat(replaySafe("mutation m($k: String!) { " + keyed + " " + unkeyed + " }", variables)).isFalse();
+        assertThat(replaySafe("mutation m($k: String!) { " + unkeyed + " " + keyed + " }", variables)).isFalse();
+        // Two keyed root fields
+        assertThat(replaySafe("mutation m($k: String!) { " + keyed
+            + " c: appUsageRecordCreate(description: \"d\", idempotencyKey: \"key-2\") { appUsageRecord { id } } }", variables)).isTrue();
+        // A second mutation in the document, whichever of the two is executed
+        assertThat(replaySafe("mutation m($k: String!) { " + keyed + " } mutation n { " + unkeyed + " }", variables)).isFalse();
+        // Root selections behind a fragment cannot be judged
+        assertThat(replaySafe("mutation m($k: String!) { " + keyed + " ...Other } fragment Other on Mutation { " + unkeyed + " }",
+            variables)).isFalse();
+        assertThat(replaySafe("mutation m($k: String!) { ... on Mutation { " + keyed + " } }", variables)).isFalse();
+        assertThat(replaySafe("mutation m($k: String!) { ... @include(if: true) { " + keyed + " } }", variables)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A document that cannot be read is not replay-safe and counts as a mutation")
+    void unreadableDocument() {
+        assertThat(replaySafe("mutation { productCreate(product: {title: \"T\") { product { id } }", null)).isFalse();
+        assertThat(replaySafe("query { shop { name }", null)).isFalse();
+        assertThat(replaySafe("type Shop { name: String }", null)).isFalse();
+        assertThat(replaySafe("mutation { }", null)).isFalse();
+        assertThat(GraphQlOperationInspector.isMutation("query { shop { name }")).isTrue();
+        assertThat(GraphQlOperationInspector.isMutation("query { shop { name } }")).isFalse();
+        assertThat(GraphQlOperationInspector.isMutation("{ shop { name } }")).isFalse();
+    }
+
+    @Test
     @DisplayName("A request without a document is not replay-safe")
     void emptyRequest() {
         assertThat(replaySafe(null, null)).isFalse();
