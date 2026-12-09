@@ -33,15 +33,19 @@ class ShoplineAsiaRules implements NormaliserRules {
 
     private final File operationIds
     private final Set<String> unsendable
+    private final String server
 
     /**
      * @param operationIds a JSON object: "METHOD /path" to the operationId, one entry per operation
      * @param unsendable   operations left out of the client, as "METHOD /path": the generated client sends
      *                     JSON only, and these take a multipart upload
+     * @param server       when set, only the operations of this server stay: the Storefront section of the
+     *                     documentation mixes two hosts, and a generated client has one
      */
-    ShoplineAsiaRules(File operationIds, List<String> unsendable) {
+    ShoplineAsiaRules(File operationIds, List<String> unsendable, String server = null) {
         this.operationIds = operationIds
         this.unsendable = unsendable as Set
+        this.server = server
     }
 
     @InputFile
@@ -55,11 +59,18 @@ class ShoplineAsiaRules implements NormaliserRules {
         unsendable
     }
 
+    @Input
+    @Optional
+    String getServer() {
+        server
+    }
+
     @Override
     void apply(ObjectNode spec) {
         copyPartialReferences(spec)
         nameOperations(spec)
         removeUnsendable(spec)
+        keepOperationsOfServer(spec)
         Set<JsonNode> parameters = Collections.newSetFromMap(new IdentityHashMap<JsonNode, Boolean>())
         Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
             Specs.elements(operation.get('parameters')).each { parameters.add(it.get('schema')) }
@@ -130,6 +141,28 @@ class ShoplineAsiaRules implements NormaliserRules {
                 throw new SpecException("${key} is listed as left out but is not in the specification")
             }
             ((ObjectNode) spec.get('paths').get(path)).remove(method)
+        }
+    }
+
+    /** An operation is on the server it names itself, otherwise on the server of the document. */
+    private void keepOperationsOfServer(ObjectNode spec) {
+        if (server == null) {
+            return
+        }
+        String ofDocument = spec.path('servers').path(0).path('url').asText()
+        Specs.fields(spec.get('paths')).each { path ->
+            Specs.fields(path.value).each { operation ->
+                String ofOperation = operation.value.path('servers').path(0).path('url').asText(ofDocument)
+                if (ofOperation != server) {
+                    ((ObjectNode) path.value).remove(operation.key)
+                }
+            }
+            if (path.value.isEmpty()) {
+                ((ObjectNode) spec.get('paths')).remove(path.key)
+            }
+        }
+        if (spec.path('paths').isEmpty()) {
+            throw new SpecException("No operation is on the server ${server}")
         }
     }
 
@@ -287,5 +320,20 @@ openApiClients {
         rules = new ShoplineAsiaRules(file('spec/operation-ids.json'), ['POST /media'])
         packageName = 'io.github.astroryan.commerce.shoplineasia.openapi'
         clientName = 'ShoplineAsiaOpenApi'
+    }
+    // The Storefront section of the documentation: 7 operations of the storefront host ...
+    storefront {
+        spec = file('spec/storefront.json')
+        rules = new ShoplineAsiaRules(file('spec/storefront-operation-ids.json'), [],
+                'https://{handle}.shoplineapp.com/storefront-api/v1')
+        packageName = 'io.github.astroryan.commerce.shoplineasia.storefront'
+        clientName = 'ShoplineAsiaStorefrontApi'
+    }
+    // ... and 8 that manage storefront tokens and OAuth applications on the Open API host, with its token
+    storefrontAdmin {
+        spec = file('spec/storefront.json')
+        rules = new ShoplineAsiaRules(file('spec/storefront-operation-ids.json'), [], 'https://open.shopline.io/v1')
+        packageName = 'io.github.astroryan.commerce.shoplineasia.storefront.admin'
+        clientName = 'ShoplineAsiaStorefrontAdminApi'
     }
 }

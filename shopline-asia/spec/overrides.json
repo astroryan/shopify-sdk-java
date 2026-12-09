@@ -1,4 +1,15 @@
 {
+  "components": {
+    "schemas": {
+      "OrderDelivery": {
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/Money"
+          }
+        }
+      }
+    }
+  },
   "paths": {
     "/products/search": {
       "post": {

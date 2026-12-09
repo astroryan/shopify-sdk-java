@@ -95,6 +95,7 @@ class ShoplineAsiaTest {
             + "\"subtotal\":{\"cents\":1160,\"currency_symbol\":\"HK$\",\"currency_iso\":\"HKD\",\"label\":\"HK$11.60\",\"dollars\":11.6},"
             + "\"total\":{\"cents\":99999999900,\"currency_symbol\":\"NT$\",\"currency_iso\":\"TWD\",\"label\":\"NT$99,999,999,900\",\"dollars\":99999999900.0},"
             + "\"subtotal_items\":[{\"item_type\":\"Product\",\"quantity\":2,\"title_translations\":{\"en\":\"Shirt\",\"zh-hant\":\"襯衫\"}}],"
+            + "\"order_delivery\":{\"status\":\"pending\",\"total\":{\"cents\":60,\"currency_iso\":\"TWD\",\"label\":\"NT$60\",\"dollars\":60.0}},"
             + "\"created_at\":\"2019-09-26T09:56:16.803+00:00\",\"a_field_of_tomorrow\":{\"x\":1}}";
     }
 
@@ -116,6 +117,8 @@ class ShoplineAsiaTest {
         assertThat(order.getTotal().getCents()).isEqualTo(99999999900L);
         assertThat(order.getTotal().getDollars()).isEqualByComparingTo(new BigDecimal("99999999900"));
         assertThat(order.getSubtotalItems().get(0).getTitleTranslations().getZhHant()).isEqualTo("襯衫");
+        // The page types the delivery fee as a translation object; overrides.json makes it Money
+        assertThat(order.getOrderDelivery().getTotal().getDollars()).isEqualByComparingTo("60");
         assertThat(page.getPagination().getPerPage()).isEqualTo(2);
 
         RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);

@@ -13,6 +13,9 @@ import io.github.astroryan.commerce.shoplineasia.http.ShoplineAsiaAuthorizer;
 import io.github.astroryan.commerce.shoplineasia.http.ShoplineAsiaErrorDecoder;
 import io.github.astroryan.commerce.shoplineasia.http.ShoplineAsiaThrottle;
 import io.github.astroryan.commerce.shoplineasia.openapi.ShoplineAsiaOpenApi;
+import io.github.astroryan.commerce.shoplineasia.storefront.ShoplineAsiaStorefrontApi;
+import io.github.astroryan.commerce.shoplineasia.storefront.ShoplineAsiaStorefrontInvoker;
+import io.github.astroryan.commerce.shoplineasia.storefront.admin.ShoplineAsiaStorefrontAdminApi;
 import io.github.astroryan.commerce.shoplineasia.webhook.ShoplineAsiaWebhookVerifier;
 import reactor.core.publisher.Mono;
 
@@ -41,16 +44,31 @@ public final class ShoplineAsia {
     public static final String OPEN_API_HOST = "https://open.shopline.io";
     /** The API has this one version and no policy for others. */
     static final String OPEN_API_PATH = "/v1";
+    static final String STOREFRONT_PATH = "/storefront-api/v1";
 
     private final CommerceRuntime runtime;
     private final ApiCallExecutor openApiExecutor;
     private final String openApiUrl;
+    private final ApiCallExecutor storefrontExecutor;
+    private final String storefrontHost;
     private final ShoplineAsiaAuth auth;
     private final ShoplineAsiaWebhookVerifier webhookVerifier;
 
-    private ShoplineAsia(ShoplineAsiaApp app, CommerceRuntime runtime, String openApiHost, String authorizationServer) {
+    /**
+     * @param storefrontHost replaces {@code https://{handle}.shoplineapp.com} for every store; null in production
+     */
+    private ShoplineAsia(ShoplineAsiaApp app, CommerceRuntime runtime, String openApiHost, String authorizationServer,
+                         String storefrontHost) {
         this.runtime = runtime;
         this.openApiUrl = openApiHost + OPEN_API_PATH;
+        this.storefrontHost = storefrontHost;
+        // No token store (the tokens come with each client) and no throttle: the Storefront API documents no limit
+        this.storefrontExecutor = ApiCallExecutor.builder()
+            .transport(runtime.transport())
+            .authorizer((call, token) -> call.withHeader("User-Agent", app.userAgent()))
+            .errorDecoder(new ShoplineAsiaErrorDecoder(runtime.mapper()))
+            .listeners(runtime.listeners())
+            .build();
         this.auth = new ShoplineAsiaAuth(app, runtime.transport(), runtime.tokenStore(), runtime.mapper(), authorizationServer);
         this.webhookVerifier = new ShoplineAsiaWebhookVerifier(app, runtime.mapper());
         // One executor for all stores: it holds the throttle of each
@@ -66,7 +84,7 @@ public final class ShoplineAsia {
 
     public static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime) {
         return new ShoplineAsia(Objects.requireNonNull(app, "app"), Objects.requireNonNull(runtime, "runtime"),
-            OPEN_API_HOST, ShoplineAsiaAuth.AUTHORIZATION_SERVER);
+            OPEN_API_HOST, ShoplineAsiaAuth.AUTHORIZATION_SERVER, null);
     }
 
     /**
@@ -78,13 +96,42 @@ public final class ShoplineAsia {
      */
     public static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime, String baseUrl) {
         Objects.requireNonNull(baseUrl, "baseUrl");
-        return new ShoplineAsia(Objects.requireNonNull(app, "app"), Objects.requireNonNull(runtime, "runtime"), baseUrl, baseUrl);
+        return new ShoplineAsia(Objects.requireNonNull(app, "app"), Objects.requireNonNull(runtime, "runtime"), baseUrl, baseUrl,
+            baseUrl);
     }
 
     /** The generated client of the Open API for one store. Its calls use the token stored for the store. */
     public ShoplineAsiaOpenApi openApi(StoreRef store) {
         checkStore(store);
         return new ShoplineAsiaOpenApi(RestInvoker.create(openApiExecutor, runtime.mapper(), store, openApiUrl));
+    }
+
+    /**
+     * The eight Open API operations that manage storefront tokens and storefront OAuth applications.
+     * They use the store's Open API token and need the scopes {@code storefront_tokens} and
+     * {@code storefront/oauth_applications}.
+     */
+    public ShoplineAsiaStorefrontAdminApi storefrontAdmin(StoreRef store) {
+        checkStore(store);
+        return new ShoplineAsiaStorefrontAdminApi(RestInvoker.create(openApiExecutor, runtime.mapper(), store, openApiUrl));
+    }
+
+    /**
+     * The generated client of the Storefront API (carts and promotions) of one store, at
+     * {@code https://{handle}.shoplineapp.com/storefront-api/v1}.
+     *
+     * @param handle          the store's handle, as {@link #merchantHandle} reports it
+     * @param storefrontToken made with {@code storefrontAdmin(store).storefrontTokens().createStorefrontToken(..)}
+     * @param customerToken   the access token of a logged-in customer, or null for a guest
+     */
+    public ShoplineAsiaStorefrontApi storefront(StoreRef store, String handle, String storefrontToken, String customerToken) {
+        checkStore(store);
+        if (handle == null || !handle.matches("[A-Za-z0-9_-]+")) {
+            throw new IllegalArgumentException("'" + handle + "' is not a store handle (the first part of {handle}.shoplineapp.com)");
+        }
+        String url = (storefrontHost != null ? storefrontHost : "https://" + handle + ".shoplineapp.com") + STOREFRONT_PATH;
+        return new ShoplineAsiaStorefrontApi(new ShoplineAsiaStorefrontInvoker(
+            RestInvoker.create(storefrontExecutor, runtime.mapper(), store, url), storefrontToken, customerToken));
     }
 
     /** The OAuth flow, the token refresh and the installation tokens. */

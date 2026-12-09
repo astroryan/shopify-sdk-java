@@ -16,7 +16,7 @@ were not read).
 | `openapi.json` | The index section "API Reference: SHOPLINE Open API": 319 pages, 319 operations, 179 named schemas. Server `https://open.shopline.io/v1` |
 | `storefront.json` | The index section "API Reference: SHOPLINE Storefront API": 16 pages, 15 operations. 7 are on `https://{handle}.shoplineapp.com/storefront-api/v1`; 8 (storefront tokens and storefront OAuth applications) are on `https://open.shopline.io/v1` and carry their own `servers`. The sixteenth page (`carts-1`) is an overview without a definition |
 | Checksums | SHA-256 of both files, in `assemble-report.md` |
-| Changed by hand | Nothing. Corrections are in `../build.gradle` (`ShoplineAsiaRules`), `operation-ids.json` and `overrides.json`, and are applied when the client is generated |
+| Changed by hand | Nothing. Corrections are in `../build.gradle` (`ShoplineAsiaRules`), the two `*operation-ids.json` and `overrides.json`, and are applied when the clients are generated |
 
 ## Files
 
@@ -24,7 +24,7 @@ were not read).
 | - | - | - |
 | `openapi.json`, `storefront.json` | `tools/assemble.py` | The union of the fragments: `paths` sorted by path, `components` sorted by name, everything else as the pages have it. Each operation has `x-shopline-page`. |
 | `assemble-report.md` | `tools/assemble.py` | Pages read, fragments parsed, fragments not usable, conflicts, operations per tag, checksums |
-| `operation-ids.json` | by hand | The name of every operation (the fragments have no `operationId`) |
+| `operation-ids.json`, `storefront-operation-ids.json` | by hand | The name of every operation (the fragments have no `operationId`) |
 | `overrides.json` | by hand | A JSON merge patch on the normalised Open API document |
 | `tools/collect.py`, `tools/assemble.py` | by hand | The rebuild scripts (Python 3, standard library only) |
 
