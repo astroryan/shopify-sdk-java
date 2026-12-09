@@ -402,8 +402,10 @@ final class Cafe24Adapter implements CommerceAdapter {
 1. **Retry.** Throttled (429, or the platform's throttle code in a 200): sent again for reads and writes, at
    most 3 more times, after `Retry-After` or 1, 2, 4 s; when the platform asks for more than 30 s, not at all
    (the call fails with `RateLimitedException` and that wait). HTTP 5xx: sent again only when the call is
-   `SAFE`. 401: once, after a refresh. Connection failure, timeout, anything else: never. Do not add a retry
-   anywhere else.
+   `SAFE`. 401: once, after a refresh. A dropped connection (reset, or closed before the response): sent again
+   only when the call is `SAFE`, since Task `X3`, because Reactor Netty's own retry is switched off and the
+   policy is the only place that sends a request twice. A timeout, a refused connection, a 3xx (no redirect is
+   followed; the call fails with kind `TRANSPORT`), anything else: never. Do not add a retry anywhere else.
 2. **Replay safety** is decided in one place per call kind. Generated REST: by the normaliser (`GET`/`HEAD`
    `SAFE`, else `UNSAFE`); mark a `POST` that only reads with `"x-commerce-replay-safety": "SAFE"` in the rules
    or overrides. Hand-written REST: the `RestCall` default is the same. GraphQL: set it on the `GraphQlCall`;

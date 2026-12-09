@@ -51,6 +51,8 @@ One rule for the four prefixes `commerce.shopify`, `commerce.shopline-global`, `
 | Key | Type | Default | Meaning |
 | - | - | - | - |
 | `commerce.webhook.enabled` | boolean | `false` | Registers the webhook endpoint `POST /webhooks/{platform key}` for every active platform (section 6). Servlet applications only; without an active platform it registers nothing |
+| `commerce.webhook.max-body-size` | data size | `5MB` | The longest body of a delivery the endpoint reads. A longer one is answered with 413 before it is in memory and before anything is verified, also when it comes in chunks without a length (since Task `X3`) |
+| `commerce.http.max-response-size` | data size | `64MB` | The longest response body the SDK reads from a platform, counted after decompression; a longer one fails the call with kind `TRANSPORT`. For the runtime the starter makes, not for a `CommerceRuntime` bean of the application (since Task `X3`) |
 
 The common beans exist when at least one platform is active. An application replaces one by defining a bean
 of the same type:
@@ -204,6 +206,7 @@ With `commerce.webhook.enabled=true` in a servlet application, the address to re
 | 200, `text/plain` | The verifier gave a reply body: SHOPLINE Asia's subscription handshake. No handler is called |
 | 401 | The verifier refused the delivery. No handler saw it, nothing of it was read by the endpoint |
 | 404 | The platform is not active in this application, or the name is no platform key. The body is not read |
+| 413 | The body is longer than `commerce.webhook.max-body-size`. Nothing was verified and no handler saw it |
 | 500 | A handler threw. The handlers after it are not called; the platform delivers again |
 
 An application receives deliveries with beans of `io.github.astroryan.commerce.starter.webhook.WebhookHandler`:
@@ -219,23 +222,32 @@ WebhookHandler orders() {
 }
 ```
 
-Every handler gets every verified delivery of every platform, in bean order, on the request thread. The
+Every handler gets every authenticated delivery of every platform, in bean order, on the request thread. The
 platform waits for the answer and repeats a delivery it counts as failed, so a handler stores or queues the
 delivery and returns; de-duplicate with `deliveryId()` (it may be null).
+
+**How a delivery was authenticated** is `webhook.assurance()` (since Task `X3`): `SIGNED_BODY` (Shopify, both
+SHOPLINE platforms), `SHARED_KEY` (Cafe24: the sender knew the key, the body is not protected) or `UNSIGNED`.
+A handler for several platforms checks it before it acts. An `UNSIGNED` delivery (SHOPLINE Asia with
+`unsigned-webhook-merchant-id`) is given only to a handler that overrides `acceptsUnsigned()` to return true:
+anyone who knows the endpoint and the merchant ID can send one, so such a handler treats it as a hint and reads
+the state from the API. The starter's own handler for installation tokens never acts on one. `webhook.body()`
+is a copy with every call, and `json()` a new tree: one handler cannot change what the next one reads.
 
 | Platform | What must be configured | What the verification proves |
 | - | - | - |
 | Shopify | Nothing more; `webhook-secret` for admin-made webhooks | The body is signed with the secret (`X-Shopify-Hmac-SHA256`) |
 | SHOPLINE global | Nothing more | The body is signed with the app secret (`X-Shopline-Hmac-Sha256`, base64 or hex) |
-| SHOPLINE Asia | `client-secret` (the signature), `application-id` (the handshake) | Timestamp and body are signed (`?sign=` in the query string). The handshake itself is unsigned. With `unsigned-webhook-merchant-id`, deliveries for that merchant prove nothing |
-| Cafe24 | `webhook-key` | **Only that the sender knows the key** (`X-API-Key`). Cafe24 signs nothing, so a changed body with the right key is accepted. Read the resource back through the API before acting on it |
+| SHOPLINE Asia | `client-secret` (the signature), `application-id` (the handshake) | Timestamp and the canonical JSON of the body are signed (`?sign=` in the query string); a body with a key twice is refused, and `json()` is the signed representation. The handshake itself is unsigned. With `unsigned-webhook-merchant-id`, deliveries for that merchant prove nothing: assurance `UNSIGNED` |
+| Cafe24 | `webhook-key` (a blank key stops the application) | **Only that the sender knows the key** (`X-API-Key`): assurance `SHARED_KEY`. Cafe24 signs nothing, so a changed body with the right key is accepted. Read the resource back through the API before acting on it |
 
 - SHOPLINE Asia: the endpoint must be reachable and `application-id` set before `webhooks().subscribe(..)`,
   or the platform answers 422. The starter saves the app installation token of the topic
   `access_token/app_installation_token_create` into the `TokenStore`, and deletes it on `_revoke`, before the
-  application's handlers run.
+  application's handlers run: for a signed delivery only, and the revocation deletes only the token it names
+  (`TokenStore.deleteIfUnchanged`).
 - Cafe24 has no subscribe API: the address is entered in the Developer Center.
-- The endpoint has no size limit of its own for a body; the servlet container's limits apply.
+- The endpoint reads at most `commerce.webhook.max-body-size` of a body (5 MB by default) and answers 413 to more.
 
 ## 7. The contract of a shared `TokenStore`
 
@@ -252,6 +264,7 @@ for them. An application with more than one instance therefore defines one bean 
 | `load(store)` | The stored token, or an empty `Mono` when the store has none |
 | `save(store, token)` | Replaces the stored token. All five fields of `StoreToken` are kept: access token, its expiry, refresh token, its expiry, scopes. A null expiry means "does not expire" |
 | `delete(store)` | Removes it; a store without a token is no error |
+| `deleteIfUnchanged(store, expected)` | Removes it only if the stored token still equals `expected`, as one atomic step (`DELETE … WHERE access_token = :expected`); answers whether it did. For a revocation that names a token (since Task `X3`) |
 | `refreshExclusively(store, seen, refresher)` | See below |
 
 `refreshExclusively` is the part that protects the grant:
@@ -263,7 +276,12 @@ for them. An application with more than one instance therefore defines one bean 
 3. Otherwise call `refresher` with the stored token, exactly once. It makes the HTTP call to the platform, so
    the lock is held for the length of one request (seconds).
 4. Save the result durably **before** the lock is released and before it is returned: once the platform has
-   answered, the old refresh token is dead, and a result that is lost is a lost grant.
+   answered, the old refresh token is dead, and a result that is lost is a lost grant. Save it **only in place
+   of the token `refresher` was called with** (since Task `X3`): when that token was deleted or replaced while
+   the platform answered (an uninstall, a new authorization from an instance that does not take this lock for
+   `save` and `delete`), drop the result and return what is stored now. A lock that `save` and `delete` also
+   take gives the same. When the save itself fails, fail with its error: `AccessTokenProvider` reports that as
+   kind `TOKEN_NOT_SAVED`, and listeners hear `NOT_SAVED` instead of `REFRESHED`.
 5. When `refresher` fails, leave the stored token as it is and pass the failure on.
 
 Also: the methods return `Mono`; run blocking storage calls on a scheduler for blocking work, not on the
@@ -279,6 +297,9 @@ TokenStore tokenStore(TransactionTemplate tx, StoreTokenDao dao) {   // dao: the
         public Mono<StoreToken> load(StoreRef store) { return blocking(() -> dao.find(store)); }
         public Mono<Void> save(StoreRef store, StoreToken token) { return blocking(() -> { dao.upsert(store, token); return null; }); }
         public Mono<Void> delete(StoreRef store) { return blocking(() -> { dao.delete(store); return null; }); }
+        public Mono<Boolean> deleteIfUnchanged(StoreRef store, StoreToken expected) {   // DELETE ... WHERE access_token = ?
+            return blocking(() -> dao.deleteWhereAccessToken(store, expected.accessToken()) == 1);
+        }
 
         public Mono<StoreToken> refreshExclusively(StoreRef store, StoreToken seen, Function<StoreToken, Mono<StoreToken>> refresher) {
             return blocking(() -> tx.execute(status -> {

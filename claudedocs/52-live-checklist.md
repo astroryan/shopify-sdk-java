@@ -162,6 +162,28 @@ them again. It cannot create orders: the two orders it cancels and ships must be
 | C-20 | `customers().list` in a mall that has operators and suppliers | Only general members are listed (`member_authority` has the default `C`) | `Cafe24CommerceClient` (`customers().list`) | no | X1 |
 | C-21 | Call `POST /admin/orders` and `GET /admin/items`; call the Customer API with a shopper token | Whether they can be called; the base path and the 401 | a future `spec/admin-overrides.json`; `Cafe24.customer` | no | 33 (12-16, A11) |
 
+## 5a. Items added by the review fixes (Task `X3`, report `61`)
+
+Added on 2026-12-09. None is done. "Kit" as above.
+
+| # | Do on the store | Observe | Correct here | Kit | Source |
+| - | - | - | - | - | - |
+| **A** | | | | | |
+| SA-27 | Capture signed deliveries whose body has a number with a fraction (`12.50`, `10.0`), an exponent, an integer beyond 2^53, an array of objects, a key that is not lower-case ASCII and the characters `<`, `>`, `&`; verify each | The signature matches the text `ShoplineAsiaCanonicalJson` makes: numbers as JavaScript writes them, objects inside arrays sorted, keys by code unit (integer-like keys first), the three characters literal | `ShoplineAsiaCanonicalJson` (`javaScriptNumber`, `JAVASCRIPT_KEY_ORDER`, `array`) | no | 61 (canonical JSON) |
+| SA-28 | Run the OAuth flow with a `state` and look at the callback | The authorization server returns `state` unchanged. If it does not, every flow that passes an expected state is refused, and the flow for an unknown merchant cannot be used at all | `ShoplineAsiaAuth.exchange`, `complete(Map, String)` | no | 61 (OAuth) |
+| SA-29 | Install the app, then uninstall it, with the webhook endpoint on | The two `access_token/app_installation_token_*` events arrive signed (they are acted on only then), and the revocation names the token that was stored | `ShoplineAsiaAuth.acceptInstallationToken` | no | 61 (critical 1) |
+| SH-29 | `inventory().set` and `.adjust` without `ShopifyInventory.changeFromQuantity`, then with the right and with a wrong expected quantity | `"changeFromQuantity": null` is accepted as "no check"; a wrong value fails with `CHANGE_FROM_QUANTITY_STALE`; leaving the key out fails (the reason it is always sent) | `ShopifyInventoryOperations.CHANGE_FROM_QUANTITY` | yes (inventory-set, inventory-adjust) | 61 (inventory) |
+| **B** | | | | | |
+| SH-30 | Create a fulfillment naming one open line and one line that is already shipped; update the tracking of a fulfillment under another order's ID | Both fail before any write: no fulfillment, no changed tracking, no mail | `ShopifyFulfillmentOperations.allocate`, `.updateTracking` | no | 61 (fulfillment) |
+| SA-30 | `variants().create` on a store whose default language is not the one of the option values sent; and with a SKU that exists | Whether the answer shows the values as sent. If not, the variation is found by its SKU, or the call fails with `PARTIAL_WRITE` and the product's ID | `ShoplineAsiaVariantOperations.created` | no | 61 (variant identity) |
+| C-22 | `products().create` with a SKU on a product without options | The read after the create shows exactly one variant, to which the SKU is written; if it shows none or several the call fails with `PARTIAL_WRITE` | `Cafe24CommerceClient` (`partlyCreated`) | no | 61 (variant identity) |
+| all-1 | Change the store's currency in the admin while the application runs, then write a price | Within five minutes the old currency is still trusted (the documented race); after that the first write with a price reads the store again and refuses the old currency | `StoreFactCache.STORE_CURRENCY_MAX_AGE` | no | 61 (store currency) |
+| **C** | | | | | |
+| all-2 | Leave a store idle for a minute, then read | A read on a connection the platform closed meanwhile succeeds (sent again by the retry policy, one second later); a write in the same situation fails with kind `TRANSPORT` and is not sent again. Note how often that happens: Reactor Netty's own retry is off | `RetryPolicy.connectionDropped`, `ReactorNettyHttpTransport` (`MAX_IDLE_TIME`) | no | 61 (transport) |
+| all-3 | Look for a 3xx answer of any API (a renamed shop domain on Shopify) | The call fails with kind `TRANSPORT` and the status; nothing is followed. If a platform redirects in normal operation, the SDK must build the final address itself | `ApiCallExecutor.redirectRefused`, the `…Urls` class of the platform | no | 61 (redirects) |
+| C-23 | Send a product create or update whose body has a `BigDecimal` amount | Cafe24 accepts money written as a JSON string in a request, as it sends it in responses | the rule that types `price` as `string`/`number` in `Cafe24Rules` | no | 61 (coverage 7), 26 |
+| SG-28 | `variants().delete`; `paymentSuccessfulNotice` with its body | The delete needs no request body (the specification declared one, the error envelope, which the rules now remove); the notice needs all five members the specification requires | `ShoplineGlobalRules` (`delete-a-variant`) | yes for the delete (`VariantContract.createThenDelete`), no for the notice | 61 (generator) |
+
 ## 6. The first hour with the stores
 
 One request per platform decides most of section A: `storeInfo().get()` with a stored token (SH-10, SG-24, SA-9,
