@@ -63,13 +63,13 @@ module is named.
 | Legacy test | Fate | Now |
 | - | - | - |
 | Should generate valid authorization URL | R | AU `theAuthorizationUrlNamesClientScopesRedirectAndState` |
-| Should reject null parameters in validateCallback | R | AU `aCallbackWithAWrongSignatureStateOrShopIsRefusedBeforeAnyRequest` |
+| Should reject null parameters in validateCallback | R | AU `aCallbackWithAMissingPartIsRefusedBeforeAnyRequest` (no code, shop, state or hmac; a blank code; no parameters; no map). **Corrected by Task X3**: the row named `aCallbackWithAWrongSignatureStateOrShopIsRefusedBeforeAnyRequest`, which sends no callback with a part missing; a signed callback without a code was sent to the token endpoint |
 | Should reject invalid HMAC signature | R | AU, same test |
 | Should generate authorization URL without state | D | **D-bean**: `ShopifyAuth.authorizationUrl` always carries a state and `complete` checks it (design 3.2); a URL without one cannot be made |
 | Should exchange code for access token | R | AU `theAuthorizationCodeIsExchangedForAnExpiringTokenThatIsSaved` |
 | Should handle invalid shop domain in getAuthorizationUrl | R | AC `aStoreThatIsNoShopDomainIsRefusedBeforeAnyRequest` (authorization URL and Admin client) |
 | Should validate webhook signature correctly | R | WR `aGenuineDeliveryIsVerifiedAndNamesItsStoreAndTopic`, `aForgedDeliveryIsRefused` |
-| Should validate HMAC signature correctly | R | AU `theAuthorizationCodeIsExchangedForAnExpiringTokenThatIsSaved` (a correctly signed callback is accepted) |
+| Should validate HMAC signature correctly | R | AU `theAuthorizationCodeIsExchangedForAnExpiringTokenThatIsSaved` (a correctly signed callback is accepted) and, **added by Task X3**, `theSignatureCoversEveryParameterOfTheCallbackInTheOrderOfTheirNames` (further parameters in any order; one changed, removed or added is refused) |
 
 ### `client.ShopifyGraphQLClientTest` (2), `client.StorefrontGraphQLClientTest` (1): R 3
 
@@ -77,7 +77,7 @@ module is named.
 | - | - | - |
 | shouldExecuteSimpleQuery | R | AC `aQueryIsSentWithTheStoresTokenAndReadIntoTheGeneratedType` |
 | shouldExecuteStorefrontQuery | R | SF `aPublicTokenIsSentInItsHeaderToTheStorefrontEndpoint` |
-| shouldUseConfiguredApiVersionInStorefrontUrl | R | SF, same test: the path is `/api/2026-10/graphql.json` |
+| shouldUseConfiguredApiVersionInStorefrontUrl | R | **Changed by design** (**D-ver**: one API version per release, none to configure). SF, same test, holds the one version: the path is `/api/2026-10/graphql.json`. That a configured version reaches the URL is asserted nowhere, because nothing can be configured. *Corrected by Task X3: the row read as an unchanged replacement* |
 
 ### `client.graphql.GraphQLClientTest` (12): R 12
 
@@ -86,8 +86,8 @@ module is named.
 | Should send a mutation again after a 429: Shopify did not process it | R | RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter` |
 | Should not retry a GraphQL error that is not a throttle | R | RP `aGraphQlErrorThatIsNoThrottleIsNotSentAgain` |
 | Should report the GraphQL error when a request stays throttled | R | RP `aRequestThatStaysThrottledGivesUpAfterThreeRetries` |
-| Should wait as long as Retry-After says after a 429 | R | RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter` |
-| Should not send a mutation again after a 502 when its idempotency key has no value | R | RP `aMutationWhoseIdempotencyKeyHasNoValueIsSentOnceAfterA502` (null, empty, blank) |
+| Should wait as long as Retry-After says after a 429 | R | The exact wait: core `GraphQLRetryPolicyTest.tooManyRequestsIsRetriedAfterRetryAfter` (virtual time: no event before the wait is over, the resend at its end). RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter` holds the resend on the wire and only a lower bound of real time. *Corrected by Task X3: the row named the RP test alone* |
+| Should not send a mutation again after a 502 when its idempotency key has no value | R | RP `aMutationWhoseIdempotencyKeyHasNoValueIsSentOnceAfterA502` (null, empty, blank) for generated operations; for a raw document, **since Task X3**, core `GraphQlOperationInspectorTest.emptyLiteralsAreNoKey`, `.aliasOrSelectionIsNoKey`, `.everyRootFieldNeedsItsKey` (the raw classification had accepted a null or empty literal, an alias and one keyed root field for all) |
 | Should send a mutation once when the answer is a 502, and pass the error on | R | AC `aMutationAnsweredWith502IsSentOnceAndWithAnIdempotencyKeyAgain` |
 | Should send a mutation with an idempotency key again after a 502, with the same key | R | AC, same test |
 | Should send Admin requests to the configured API version | R | AC `aQueryIsSentWithTheStoresTokenAndReadIntoTheGeneratedType`: path `/admin/api/2026-10/graphql.json`; WT `aProductWithItsVariantsIsCreatedByOneProductSetAtTheVersionOfTheClient` |
@@ -101,7 +101,7 @@ module is named.
 | Legacy test | Fate | Now |
 | - | - | - |
 | THROTTLED: the delay is (requested - available) / restoreRate, or one second without cost data | R | ED `throttledIsRateLimitedWithTheWaitUntilTheBucketHoldsTheCost`; RP `aThrottledResponseWithoutCostDataWaitsOneSecond` |
-| Should send a request again after the time Retry-After gives | R | RC `a429IsSentAgainAfterRetryAfterAlsoForAWrite` |
+| Should send a request again after the time Retry-After gives | R | RC `a429IsSentAgainAfterRetryAfterAlsoForAWrite` (the resend on the wire); the exact wait is core `RestClientRetryPolicyTest.waitsForRetryAfter` in virtual time (*added to the row by Task X3*) |
 | Should send requests to the configured API version | R | RC `aGetGoesToTheVersionedPathWithTheStoresToken` |
 | Should not send a request again after a server error | R | RC `aWriteAnsweredWith502IsSentOnce`. **Changed by T1a**: a `GET` is sent again after a 5xx (core `RestInvokerTest.resendsGetAfterServerError`), a write is not |
 
@@ -148,7 +148,7 @@ The hand-written DTOs are deleted; the generated types of the 2026-10 schema rea
 | Should read the REST call limit header whatever its case | R | TH `theRestBucketFollowsTheCallLimitHeader` (lower and mixed case) |
 | Should handle null extensions in GraphQL response | R | TH `aResponseWithoutCostDataChangesNothing` |
 | Should update rate limit from REST API headers | R | TH `theRestBucketFollowsTheCallLimitHeader` |
-| Should handle concurrent REST requests | R | core `LeakyBucketThrottleTest` (the bucket is the core's, one per store) |
+| Should handle concurrent REST requests | R | core `LeakyBucketThrottleTest.grantsEachPermitOnceUnderConcurrency`, `.restoresElapsedTimeOnceUnderConcurrency` (the bucket is the core's, one per store). **Corrected by Task X3**: the class had no concurrent test when this row named it; both were added, and the second found that two threads could restore the permits of the same elapsed time |
 | Should acquire GraphQL permit | R | TH `theCostBucketIsUnknownUntilAResponseDescribesIt` |
 
 ### `retry.RetryServiceTest` (5): R 5
@@ -160,7 +160,7 @@ asks for, at most three resends, no jitter.
 | - | - | - |
 | Should add jitter below the maximum and cap an exponential delay at the maximum | R | **Changed by T1a** (no jitter): core `GraphQLRetryPolicyTest.backsOffExponentiallyWithoutRetryAfter` |
 | Should give up with the original error after the configured attempts | R | core `GraphQLRetryPolicyTest.givesUpAfterThreeRetries`; RP `aRequestThatStaysThrottledGivesUpAfterThreeRetries` |
-| Should wait for the Retry-After time of a rate limited request | R | RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter`; RC `a429IsSentAgainAfterRetryAfterAlsoForAWrite` |
+| Should wait for the Retry-After time of a rate limited request | R | core `RestClientRetryPolicyTest.waitsForRetryAfter`, `GraphQLRetryPolicyTest.tooManyRequestsIsRetriedAfterRetryAfter` (the exact wait, virtual time); RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter`; RC `a429IsSentAgainAfterRetryAfterAlsoForAWrite` (*the core tests added to the row by Task X3*) |
 | Should never wait longer than the maximum delay when the backoff is saturated | R | core `GraphQLRetryPolicyTest.backsOffExponentiallyWithoutRetryAfter`, `RestClientRetryPolicyTest.givesUpAfterThreeRetries`: three resends bound the backoff at 4 s |
 | Should not retry a client error | R | RC `errorBodiesAreReadInTheirThreeShapes`; RP `aGraphQlErrorThatIsNoThrottleIsNotSentAgain` |
 
@@ -179,7 +179,7 @@ asks for, at most three resends, no jitter.
 
 | Legacy test | Fate | Now |
 | - | - | - |
-| Should adjust quantities with inventoryAdjustQuantities and an idempotency key | R | WT `anInventoryAdjustmentIsInventoryAdjustQuantitiesWithANewIdempotencyKeyEachTime`; CS:inventory-adjust |
+| Should adjust quantities with inventoryAdjustQuantities and an idempotency key | R | WT `anInventoryAdjustmentIsInventoryAdjustQuantitiesWithANewIdempotencyKeyEachTime`; CS:inventory-adjust (both hold `changeFromQuantity` on the wire since Task X3, see `InventoryIntegrationTest` below) |
 | Should report user errors of an inventory adjustment | R | WT `userErrorsOfAnInventoryAdjustmentReachTheCaller` |
 | Should read the inventory levels of a location | R | FD (`inventory/location-inventory-levels.json`); CS:inventory-get for the levels of a variant |
 | Should read harmonized system codes from the connection | R | FD (`inventory/inventory-item.json`) |
@@ -293,7 +293,7 @@ The session classes stay in the module (design 3.2) and lose their Spring annota
 | Should page through the fulfillment orders of an order | R | FD (`fulfillment/order-fulfillment-orders.json`); CS:fulfillment-create-update-tracking step 01; CT (page sizes of that read) |
 | Should update REST tracking at fulfillments/{id}/update_tracking.json of the configured version | D | **D-rest** |
 | Should report userErrors of fulfillmentCreate as ShopifyApiException | R | WT `userErrorsOfFulfillmentCreateReachTheCaller` |
-| Should create a fulfillment with fulfillmentCreate, not fulfillmentCreateV2 | R | WT `aFulfillmentIsCreatedAndItsTrackingUpdatedWithTheMutationsThatAreNotV2` |
+| Should create a fulfillment with fulfillmentCreate, not fulfillmentCreateV2 | R | WT `aFulfillmentIsCreatedAndItsTrackingUpdatedWithTheMutationsThatAreNotV2` (since Task X3 four requests: the fulfillment is read before its tracking is updated) |
 | Should read a fulfillment order with sub-selections of its objects | R | FD (`fulfillment/fulfillment-order.json`); GV `everyAdminSelectionValidatesAgainstTheStoredSchema` |
 | Should update tracking with fulfillmentTrackingInfoUpdate, not the V2 mutation | R | WT, same test as the creation |
 
@@ -301,7 +301,7 @@ The session classes stay in the module (design 3.2) and lose their Spring annota
 
 | Legacy test | Fate | Now |
 | - | - | - |
-| Should adjust quantities with inventoryAdjustQuantities, an idempotency key and changeFromQuantity | R | WT `anInventoryAdjustmentIsInventoryAdjustQuantitiesWithANewIdempotencyKeyEachTime`. The unified adjustment has no expected quantity, so the adapter sends no `changeFromQuantity` (optional in 2026-10); the generated `InventoryChangeInput` has the field for a native call |
+| Should adjust quantities with inventoryAdjustQuantities, an idempotency key and changeFromQuantity | R | WT `anInventoryAdjustmentIsInventoryAdjustQuantitiesWithANewIdempotencyKeyEachTime` (the exact variables, with `"changeFromQuantity":null`), `inventoryWritesAlwaysCarryChangeFromQuantityAsNullOrAsTheQuantityTheCallerExpects` (set and adjust; the caller's expected quantity from `ShopifyInventory.changeFromQuantity`); CS:inventory-adjust, CS:inventory-set (request fixtures). **Corrected by Task X3**: the row said the adapter sends no `changeFromQuantity` because it is "optional in 2026-10", and the wire test and both fixtures asserted its absence. The stored schema says the opposite ("This field is mandatory - you must explicitly pass in a value (even if it's null)"); the replacement had dropped the wire behaviour of the legacy test |
 | Should update a REST inventory item with PUT and snake_case fields | D | **D-rest** |
 | Should report userErrors of inventoryAdjustQuantities as ShopifyApiException | R | WT `userErrorsOfAnInventoryAdjustmentReachTheCaller` (code `CHANGE_FROM_QUANTITY_STALE`) |
 | Should adjust a REST inventory level with available_adjustment at the configured version | D | **D-rest** |
@@ -351,7 +351,7 @@ The session classes stay in the module (design 3.2) and lose their Spring annota
 | Should read an order in the 2026-10 shape, with new and deprecated fields | R | CS:order-get; FD (`orders/order.json`) |
 | Should list orders with display statuses and enum values added for 2026-10 | R | CS:order-list; WT `aStatusOfALaterApiVersionIsUnknownAndItsNameStaysInTheExtension` |
 | Deprecated cancelOrder should cancel without restock, then read the order | D | **D-dep** |
-| Should cancel an order with reason, restock and refundMethod, and return the job | R | WT `anOrderIsCancelledWithReasonRestockAndNotificationAndReadFromTheJobResult`; CS:order-cancel. `refundMethod` is not part of the unified `CancelOrder`; the generated `orderCancel` has it (GV) |
+| Should cancel an order with reason, restock and refundMethod, and return the job | R | WT `anOrderIsCancelledWithReasonRestockAndNotificationAndReadFromTheJobResult`, `aCancellationRefundsAndNotifiesOnlyWhenTheRequestAsksForIt` (`refundMethod.originalPaymentMethodsRefund`, false and true); CS:order-cancel. *Corrected by Task X3: the row still said `refundMethod` is not sent; since the owner's decision 1 (report `53`) it always is* |
 | Should page through products with the cursor of the previous page | R | CS:paging-pages-and-list-all; AC `paginateFollowsTheCursorUntilTheLastPage` |
 | Should create a product with product: ProductCreateInput | R | AC `userErrorsOfAMutationAreSelectedAndThrown` asserts the document `productCreate(product: $product)`; the adapter creates with `productSet`: WT `aProductWithItsVariantsIsCreatedByOneProductSetAtTheVersionOfTheClient` |
 | Should read a product in the 2026-10 shape, with new and deprecated fields | R | CS:product-create-get-delete; FD (`products/product.json`) |
@@ -398,10 +398,10 @@ types instead.
 | Legacy test | Fate | Now |
 | - | - | - |
 | Should not retry INTERNAL_SERVER_ERROR in a 200 response | R | RP `aGraphQlErrorThatIsNoThrottleIsNotSentAgain` |
-| Should wait as long as Retry-After says after a REST 429, also for a write | R | RC `a429IsSentAgainAfterRetryAfterAlsoForAWrite` |
+| Should wait as long as Retry-After says after a REST 429, also for a write | R | core `RestClientRetryPolicyTest.waitsForRetryAfter` (a `POST`, the exact wait in virtual time); RC `a429IsSentAgainAfterRetryAfterAlsoForAWrite` (the resend on the wire). *The core test added to the row by Task X3* |
 | Should give up after three retries and report the THROTTLED error | R | RP `aRequestThatStaysThrottledGivesUpAfterThreeRetries` |
 | Should wait one second when a THROTTLED response has no cost data | R | RP `aThrottledResponseWithoutCostDataWaitsOneSecond` |
-| Should wait as long as Retry-After says after a GraphQL 429 | R | RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter` |
+| Should wait as long as Retry-After says after a GraphQL 429 | R | core `GraphQLRetryPolicyTest.tooManyRequestsIsRetriedAfterRetryAfter` (the exact wait in virtual time); RP `aMutationIsSentAgainAfterA429AndAfterTheWaitOfRetryAfter` (the resend on the wire, with a lower bound of real time only). *Corrected by Task X3* |
 | Should back off one second after a GraphQL 429 without Retry-After | R | RP `a429WithoutRetryAfterIsSentAgainOneSecondLater` |
 | Should retry a THROTTLED GraphQL request after the cost bucket has refilled | R | AC `aThrottledResponseIsSentAgain` |
 | Should not retry a REST server error | R | RC `aWriteAnsweredWith502IsSentOnce`; changed for `GET` by T1a (see `RestClientImplTest` above) |

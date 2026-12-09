@@ -95,13 +95,14 @@ public final class ShopifyAuth implements OAuthFlow, TokenRefresher {
 
     /**
      * Checks the callback (the {@code hmac} over the other parameters, {@code state}, {@code shop}),
-     * exchanges the code for an expiring offline token and saves it.
+     * exchanges the code for an expiring offline token and saves it. A callback with a part missing
+     * is refused before any request, also one without a code or without parameters at all.
      */
     @Override
     public Mono<StoreToken> complete(StoreRef store, Map<String, String> callbackParameters, String expectedState) {
         return Mono.defer(() -> {
-            if (!validHmac(callbackParameters)) {
-                return Mono.error(refused(store, "The hmac of the authorization callback does not match"));
+            if (callbackParameters == null || !validHmac(callbackParameters)) {
+                return Mono.error(refused(store, "The hmac of the authorization callback is missing or does not match"));
             }
             if (expectedState == null || !expectedState.equals(callbackParameters.get("state"))) {
                 return Mono.error(refused(store, "The state of the authorization callback is not the one that was sent"));
@@ -109,8 +110,12 @@ public final class ShopifyAuth implements OAuthFlow, TokenRefresher {
             if (!store.storeId().equals(callbackParameters.get("shop"))) {
                 return Mono.error(refused(store, "The authorization callback is for another shop"));
             }
+            String code = callbackParameters.get("code");
+            if (code == null || code.isBlank()) {
+                return Mono.error(refused(store, "The authorization callback carries no code"));
+            }
             Map<String, String> form = credentials();
-            form.put("code", callbackParameters.get("code"));
+            form.put("code", code);
             form.put("expiring", "1");
             return requestToken(store, form, ErrorKind.AUTHENTICATION).flatMap(token -> save(store, token));
         });

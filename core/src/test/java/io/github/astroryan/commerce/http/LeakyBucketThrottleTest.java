@@ -147,6 +147,40 @@ class LeakyBucketThrottleTest {
         assertThat(limiter.getAvailableTokens()).isEqualTo(10 * rounds);
     }
 
+    // For the ledger row "Should handle concurrent REST requests" of the Shopify tests, which named this class
+    // as the replacement before it held any concurrent test
+    @Test
+    @DisplayName("Should grant exactly the permits of the bucket to threads that take them at the same time")
+    void grantsEachPermitOnceUnderConcurrency() throws Exception {
+        int threads = 8;
+        AtomicLong clock = new AtomicLong();
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 1000, 1, LeakyBucketThrottle.DEFAULT_MAX_WAIT, clock::get);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CyclicBarrier start = new CyclicBarrier(threads);
+        try {
+            List<Future<Integer>> takers = new ArrayList<>();
+            for (int thread = 0; thread < threads; thread++) {
+                takers.add(pool.submit(() -> {
+                    start.await();
+                    int granted = 0;
+                    // More attempts than there are permits; the clock stands still, so nothing is restored
+                    for (int attempt = 0; attempt < 400; attempt++) {
+                        granted += limiter.tryAcquire() ? 1 : 0;
+                    }
+                    return granted;
+                }));
+            }
+            int granted = 0;
+            for (Future<Integer> taker : takers) {
+                granted += taker.get(10, TimeUnit.SECONDS);
+            }
+            assertThat(granted).isEqualTo(1000);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(limiter.getAvailableTokens()).isZero();
+    }
+
     @Test
     @DisplayName("Should refuse a bucket or a request that makes no sense, at the call")
     void rejectsInvalidArguments() {

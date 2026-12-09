@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -81,6 +82,66 @@ class ShopifyAuthTest {
         assertThat(refused(otherShop, "nonce-1")).hasMessageContaining("another shop");
         assertThat(mock.server.getRequestCount()).isZero();
         assertThat(mock.storedToken()).isNull();
+    }
+
+    // Restored by the review of 2026-12-09: the legacy test "Should reject null parameters in validateCallback"
+    // had been marked replaced by the test above, which sends no callback with a part missing
+    @Test
+    void aCallbackWithAMissingPartIsRefusedBeforeAnyRequest() {
+        Map<String, String> complete = Map.of("code", "code-1", "shop", MockShopify.STORE.storeId(), "state", "nonce-1",
+            "timestamp", "1765270000");
+        // Each is correctly signed for what it holds: only the missing part can be the reason
+        for (String missing : List.of("code", "shop", "state")) {
+            Map<String, String> without = new HashMap<>(complete);
+            without.remove(missing);
+            assertThat(refused(signed(without), "nonce-1")).as("a callback without %s", missing).isNotNull();
+        }
+        Map<String, String> blankCode = new HashMap<>(complete);
+        blankCode.put("code", " ");
+        assertThat(refused(signed(blankCode), "nonce-1")).hasMessageContaining("code");
+        // No signature, no parameters at all, and no map
+        Map<String, String> unsigned = new HashMap<>(callback("nonce-1"));
+        unsigned.remove("hmac");
+        assertThat(refused(unsigned, "nonce-1")).hasMessageContaining("hmac");
+        assertThat(refused(Map.of(), "nonce-1")).isNotNull();
+        assertThat(refused(null, "nonce-1")).isNotNull();
+        // No expected state: the callback cannot be tied to a session
+        assertThat(refused(callback("nonce-1"), null)).hasMessageContaining("state");
+
+        assertThat(mock.server.getRequestCount()).isZero();
+        assertThat(mock.storedToken()).isNull();
+    }
+
+    // Restored by the review of 2026-12-09 for the legacy test "Should validate HMAC signature correctly", whose
+    // replacement only showed that one signed callback is accepted
+    @Test
+    void theSignatureCoversEveryParameterOfTheCallbackInTheOrderOfTheirNames() {
+        mock.enqueueJson(EXPIRING_TOKEN);
+        // Shopify adds parameters (host, embedded): they are part of what is signed, wherever they stand in the map
+        Map<String, String> withMore = new java.util.LinkedHashMap<>();
+        withMore.put("timestamp", "1765270000");
+        withMore.put("state", "nonce-1");
+        withMore.put("host", "YWRtaW4uc2hvcGlmeS5jb20");
+        withMore.put("shop", MockShopify.STORE.storeId());
+        withMore.put("embedded", "1");
+        withMore.put("code", "code-1");
+        Map<String, String> signedCallback = signed(withMore);
+
+        // One parameter changed, added or removed after signing: refused
+        for (String name : List.of("host", "embedded", "timestamp")) {
+            Map<String, String> changed = new HashMap<>(signedCallback);
+            changed.put(name, changed.get(name) + "x");
+            assertThat(refused(changed, "nonce-1")).as("%s changed", name).hasMessageContaining("hmac");
+            Map<String, String> removed = new HashMap<>(signedCallback);
+            removed.remove(name);
+            assertThat(refused(removed, "nonce-1")).as("%s removed", name).hasMessageContaining("hmac");
+        }
+        Map<String, String> added = new HashMap<>(signedCallback);
+        added.put("extra", "1");
+        assertThat(refused(added, "nonce-1")).hasMessageContaining("hmac");
+        assertThat(mock.server.getRequestCount()).isZero();
+
+        assertThat(auth.complete(MockShopify.STORE, signedCallback, "nonce-1").block().accessToken()).isEqualTo("access-2");
     }
 
     @Test

@@ -189,6 +189,36 @@ class ShopifyReplayTest {
     }
 
     @Test
+    void aRawMutationWithoutARealKeyOnEachOfItsRootFieldsIsSentOnceAfterA502() {
+        String adjust = "inventoryAdjustQuantities(input: {reason: \"correction\", name: \"available\", changes: []})";
+        String[] documents = {
+            // a selection alias that reads like a key, on an ordinary create
+            "mutation { productCreate(product: {title: \"Board\"}) { product { idempotencyKey: id } } }",
+            // null and the empty string are no key
+            "mutation { " + adjust + " @idempotent(key: null) { userErrors { message } } }",
+            "mutation { " + adjust + " @idempotent(key: \"\") { userErrors { message } } }",
+            // one keyed root field beside a create without a key
+            "mutation { a: " + adjust + " @idempotent(key: \"key-1\") { userErrors { message } } "
+                + "b: productCreate(product: {title: \"Board\"}) { product { id } } }"};
+        for (String document : documents) {
+            mock.enqueue(502, "");
+
+            CommerceException failure = catchThrowableOfType(CommerceException.class, () -> admin.raw(document, Map.of()).block());
+
+            assertThat(failure).as(document).isNotNull();
+            assertThat(failure.httpStatus()).isEqualTo(502);
+        }
+        // Each was sent once: a second productCreate would have made a second product
+        assertThat(mock.server.getRequestCount()).isEqualTo(documents.length);
+
+        // The control: a raw mutation whose one root field carries a real key is sent again
+        mock.enqueue(502, "");
+        mock.enqueueJson("{\"data\": {\"inventoryAdjustQuantities\": {\"userErrors\": []}}}");
+        admin.raw("mutation { " + adjust + " @idempotent(key: \"key-1\") { userErrors { message } } }", Map.of()).block();
+        assertThat(mock.server.getRequestCount()).isEqualTo(documents.length + 2);
+    }
+
+    @Test
     void aStorefrontMutationIsSentOnceAfterA502() {
         mock.enqueue(502, "");
 
