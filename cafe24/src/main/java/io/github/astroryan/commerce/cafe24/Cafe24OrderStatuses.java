@@ -13,7 +13,7 @@ import java.util.Map;
  *
  * <p>Cafe24 keeps the state of an order per item, as a code of one letter and two digits. The codes
  * are the complete list of the {@code order_status} filter of {@code GET /orders} in the committed
- * specification (57 codes; {@code Cafe24OrderStatusesTest} compares). The order itself carries three
+ * specification (52 codes; {@code Cafe24OrderStatusesTest} compares). The order itself carries three
  * flags: {@code canceled}, {@code paid} and {@code shipping_status}.
  *
  * <p>Which unified state each code means was decided from the code's description, not confirmed

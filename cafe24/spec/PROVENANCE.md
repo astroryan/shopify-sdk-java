@@ -55,6 +55,18 @@ For a new API version: change `VERSION` in the script (and the page paths if the
 unversioned tree), rebuild, rename the files, and change the file and package names in `../build.gradle`
 and `Cafe24Authorizer.API_VERSION`. Compile errors then show every break.
 
+## Contract fixtures
+
+```
+python3 -I cafe24/spec/tools/contract_fixtures.py
+```
+
+writes `../src/test/resources/contract/<scenario>/` (the requests the adapter is expected to send, the
+responses the mock mall gives, and `source.txt`) from the examples in `admin-2026-09-01.json`. It needs no
+network. Each response is the reference's example of the operation with the changes its `source.txt`
+names; no response was recorded from a mall. After a rebuild of the specification, run it again and read
+the diff: a changed example changes a fixture.
+
 ## Known limits of the source
 
 - The published reference is a filtered view: the changelog names operations without a page
