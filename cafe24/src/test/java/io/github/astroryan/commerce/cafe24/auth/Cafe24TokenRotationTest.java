@@ -6,6 +6,7 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.cafe24.Cafe24;
 import io.github.astroryan.commerce.cafe24.Cafe24App;
+import io.github.astroryan.commerce.cafe24.Cafe24TestSupport;
 import io.github.astroryan.commerce.cafe24.admin.v2026_09_01.api.StoreStoreApi.GetStoreRequest;
 import io.github.astroryan.commerce.cafe24.admin.v2026_09_01.model.GetStoreResponse;
 import io.github.astroryan.commerce.error.CommerceException;
@@ -21,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
@@ -43,6 +46,9 @@ class Cafe24TokenRotationTest {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final StoreRef MALL = StoreRef.of(Platform.CAFE24, "acmemall");
+
+    // The token endpoint counts lifetimes on this clock, which stands still at the start of the test
+    private final Clock clock = Clock.fixed(Instant.now(), ZoneOffset.UTC);
 
     private final List<String> tokenRequests = new CopyOnWriteArrayList<>();
     private final List<String> dataRequests = new CopyOnWriteArrayList<>();
@@ -72,8 +78,8 @@ class Cafe24TokenRotationTest {
         });
         server.start();
         runtime = CommerceRuntime.builder().build();
-        cafe24 = Cafe24.create(Cafe24App.builder().clientId("app-id").clientSecret("app-secret").build(), runtime,
-            "http://127.0.0.1:" + server.getPort());
+        cafe24 = Cafe24TestSupport.create(Cafe24App.builder().clientId("app-id").clientSecret("app-secret").build(), runtime,
+            "http://127.0.0.1:" + server.getPort(), clock);
     }
 
     @AfterEach
@@ -117,10 +123,10 @@ class Cafe24TokenRotationTest {
 
         StoreToken stored = runtime.tokenStore().load(MALL).block();
         assertThat(stored.accessToken()).isEqualTo("access-new");
-        // Lifetimes are the differences to issued_at, on this machine's clock: the zone of the fields does not matter
-        assertThat(stored.accessExpiresAt()).isBetween(Instant.now().plusSeconds(7190), Instant.now().plusSeconds(7200));
-        assertThat(stored.refreshExpiresAt()).isBetween(Instant.now().plus(Duration.ofDays(14)).minusSeconds(10),
-            Instant.now().plus(Duration.ofDays(14)));
+        // Lifetimes are the differences to issued_at, counted from the moment the response is read on the
+        // clock given to Cafe24: the zone of the fields does not matter
+        assertThat(stored.accessExpiresAt()).isEqualTo(clock.instant().plus(Duration.ofHours(2)));
+        assertThat(stored.refreshExpiresAt()).isEqualTo(clock.instant().plus(Duration.ofDays(14)));
         assertThat(stored.scopes()).containsExactly("mall.read_store");
     }
 

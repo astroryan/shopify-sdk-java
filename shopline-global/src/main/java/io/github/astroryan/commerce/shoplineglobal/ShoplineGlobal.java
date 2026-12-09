@@ -20,6 +20,7 @@ import io.github.astroryan.commerce.spi.CommerceAdapter;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
 import java.net.URI;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -46,10 +47,10 @@ public final class ShoplineGlobal {
     private final WebhookVerifier webhookVerifier;
     private final CommerceAdapter adapter;
 
-    private ShoplineGlobal(ShoplineGlobalApp app, CommerceRuntime runtime, String baseUrl) {
+    private ShoplineGlobal(ShoplineGlobalApp app, CommerceRuntime runtime, String baseUrl, Clock clock) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.baseUrl = baseUrl;
-        this.auth = new ShoplineGlobalAuth(app, runtime, this::baseUrl);
+        this.auth = new ShoplineGlobalAuth(app, runtime, this::baseUrl, clock);
         AccessTokenProvider tokens = new AccessTokenProvider(runtime.tokenStore(), auth, runtime.listeners());
         this.adminRest = ApiCallExecutor.builder()
             .transport(runtime.transport())
@@ -75,7 +76,7 @@ public final class ShoplineGlobal {
     }
 
     public static ShoplineGlobal create(ShoplineGlobalApp app, CommerceRuntime runtime) {
-        return new ShoplineGlobal(Objects.requireNonNull(app, "app"), runtime, null);
+        return new ShoplineGlobal(Objects.requireNonNull(app, "app"), runtime, null, Clock.systemUTC());
     }
 
     /**
@@ -85,7 +86,12 @@ public final class ShoplineGlobal {
      * @param baseUrl without a trailing slash
      */
     public static ShoplineGlobal create(ShoplineGlobalApp app, CommerceRuntime runtime, String baseUrl) {
-        return new ShoplineGlobal(Objects.requireNonNull(app, "app"), runtime, Objects.requireNonNull(baseUrl, "baseUrl"));
+        return create(app, runtime, baseUrl, Clock.systemUTC());
+    }
+
+    // For the tests of the authorization: the time token requests are signed with and callbacks are checked against
+    static ShoplineGlobal create(ShoplineGlobalApp app, CommerceRuntime runtime, String baseUrl, Clock clock) {
+        return new ShoplineGlobal(Objects.requireNonNull(app, "app"), runtime, Objects.requireNonNull(baseUrl, "baseUrl"), clock);
     }
 
     /** The generated Admin REST client of one store: all 446 operations of {@value #API_VERSION}. */

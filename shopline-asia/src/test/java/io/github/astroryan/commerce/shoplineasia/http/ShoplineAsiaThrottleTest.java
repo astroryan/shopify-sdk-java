@@ -6,6 +6,7 @@ import io.github.astroryan.commerce.http.HttpCall;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.Disposable;
+import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
 import java.net.URI;
@@ -25,10 +26,12 @@ class ShoplineAsiaThrottleTest {
     private final AtomicLong nanos = new AtomicLong(5_000_000_000L);
     private final ShoplineAsiaThrottle throttle = new ShoplineAsiaThrottle(nanos::get);
 
+    // In virtual time a call that had to wait would never complete, however fast or slow the machine is
     private void passAtOnce(int calls) {
-        for (int i = 0; i < calls; i++) {
-            StepVerifier.create(throttle.acquire(CALL)).expectComplete().verify(Duration.ofMillis(200));
-        }
+        StepVerifier.withVirtualTime(() -> Flux.range(0, calls).concatMap(i -> throttle.acquire(CALL)))
+            .expectSubscription()
+            .expectComplete()
+            .verify(Duration.ofSeconds(5));
     }
 
     @Test

@@ -62,7 +62,7 @@ public final class Cafe24 {
         this.app = Objects.requireNonNull(app, "app");
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.urls = new Cafe24Urls(baseUrl);
-        this.auth = new Cafe24Auth(app, urls, runtime.transport(), runtime.mapper(), runtime.tokenStore(), Clock.systemUTC());
+        this.auth = new Cafe24Auth(app, urls, runtime.transport(), runtime.mapper(), runtime.tokenStore(), clock);
         this.tokens = new AccessTokenProvider(runtime.tokenStore(), auth, runtime.listeners());
         this.webhookVerifier = new Cafe24WebhookVerifier(app, runtime.mapper());
         this.admin = executor(Cafe24Authorizer.admin()).tokens(tokens).build();
@@ -83,7 +83,10 @@ public final class Cafe24 {
         return new Cafe24(app, runtime, Objects.requireNonNull(baseUrl, "baseUrl"), Clock.systemUTC());
     }
 
-    /** For tests: {@code clock} is the adapter's "now", the end of an order search without {@code createdBefore}. */
+    /**
+     * For tests: {@code clock} is the adapter's "now", the end of an order search without {@code createdBefore},
+     * and the moment a token response is counted from.
+     */
     static Cafe24 create(Cafe24App app, CommerceRuntime runtime, String baseUrl, Clock clock) {
         return new Cafe24(app, runtime, baseUrl, clock);
     }

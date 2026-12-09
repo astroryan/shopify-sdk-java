@@ -6,7 +6,6 @@ import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.error.ReauthorizationRequiredException;
 import okhttp3.mockwebserver.RecordedRequest;
-import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -32,7 +31,7 @@ class ShoplineGlobalAuthTest extends MockStoreTest {
         parameters.put("code", code);
         parameters.put("customField", customField);
         parameters.put("handle", "acme");
-        parameters.put("timestamp", String.valueOf(System.currentTimeMillis()));
+        parameters.put("timestamp", String.valueOf(clock.millis()));
         return signed(parameters);
     }
 
@@ -52,7 +51,7 @@ class ShoplineGlobalAuthTest extends MockStoreTest {
         query.put("appkey", APP_KEY);
         query.put("handle", "acme");
         query.put("lang", "en");
-        query.put("timestamp", String.valueOf(System.currentTimeMillis()));
+        query.put("timestamp", String.valueOf(clock.millis()));
 
         assertThat(shoplineGlobal.auth().verifyInstallRequest(signed(query))).isEqualTo(STORE);
 
@@ -62,7 +61,7 @@ class ShoplineGlobalAuthTest extends MockStoreTest {
             .isInstanceOf(CommerceException.class).hasMessageContaining("signature");
 
         Map<String, String> old = new LinkedHashMap<>(query);
-        old.put("timestamp", String.valueOf(Instant.now().minus(Duration.ofMinutes(11)).toEpochMilli()));
+        old.put("timestamp", String.valueOf(clock.instant().minus(Duration.ofMinutes(11)).toEpochMilli()));
         assertThatThrownBy(() -> shoplineGlobal.auth().verifyInstallRequest(signed(old)))
             .isInstanceOf(CommerceException.class).hasMessageContaining("timestamp");
 
@@ -86,7 +85,7 @@ class ShoplineGlobalAuthTest extends MockStoreTest {
         assertThat(request.getHeader("Content-Type")).isEqualTo("application/json");
         assertThat(request.getHeader("appkey")).isEqualTo(APP_KEY);
         String timestamp = request.getHeader("timestamp");
-        assertThat(Long.parseLong(timestamp)).isCloseTo(System.currentTimeMillis(), Offset.offset(60_000L));
+        assertThat(Long.parseLong(timestamp)).isEqualTo(clock.millis());
         assertThat(request.getHeader("sign")).isEqualTo(signer.signBody(body, timestamp));
         assertThat(request.getHeader("Authorization")).isNull();
 

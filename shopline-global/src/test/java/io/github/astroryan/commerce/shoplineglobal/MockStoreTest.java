@@ -12,8 +12,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
@@ -28,6 +30,8 @@ abstract class MockStoreTest {
         .scopes("read_products", "read_orders").redirectUri("https://app.example/callback?a=1").build();
 
     final ShoplineGlobalSigner signer = new ShoplineGlobalSigner(APP_SECRET);
+    /** The time of the authorization, standing still at the start of the test: what it signs with and checks against. */
+    final Clock clock = Clock.fixed(Instant.now(), ZoneOffset.UTC);
     MockWebServer server;
     String baseUrl;
     CommerceRuntime runtime;
@@ -40,7 +44,7 @@ abstract class MockStoreTest {
         runtime = CommerceRuntime.builder().build();
         // The address, not "localhost": the name is tried on IPv6 first, which costs the connect timeout
         baseUrl = "http://127.0.0.1:" + server.getPort();
-        shoplineGlobal = ShoplineGlobal.create(APP, runtime, baseUrl);
+        shoplineGlobal = ShoplineGlobal.create(APP, runtime, baseUrl, clock);
     }
 
     @AfterEach

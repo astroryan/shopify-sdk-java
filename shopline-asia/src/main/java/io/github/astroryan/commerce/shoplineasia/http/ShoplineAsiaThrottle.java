@@ -39,7 +39,8 @@ public final class ShoplineAsiaThrottle implements Throttle {
         this(System::nanoTime);
     }
 
-    ShoplineAsiaThrottle(LongSupplier nanoTime) {
+    /** @param nanoTime the clock the window is counted on; {@code System::nanoTime} outside tests */
+    public ShoplineAsiaThrottle(LongSupplier nanoTime) {
         this.nanoTime = nanoTime;
     }
 

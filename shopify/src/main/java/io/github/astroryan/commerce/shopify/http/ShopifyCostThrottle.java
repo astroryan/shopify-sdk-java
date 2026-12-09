@@ -15,6 +15,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.function.LongSupplier;
 
 /**
  * The cost bucket of the Admin GraphQL API for one store. Its size and restore rate depend on the
@@ -28,10 +29,20 @@ public final class ShopifyCostThrottle implements Throttle {
 
     private static final JsonFactory JSON = new ObjectMapper().getFactory();
 
+    private final LongSupplier nanoTime;
     private double available;
     private double maximum;
     private double restoreRate;
     private long updatedNanos;
+
+    public ShopifyCostThrottle() {
+        this(System::nanoTime);
+    }
+
+    /** @param nanoTime the clock the bucket is restored by; a test passes the clock of its virtual time */
+    ShopifyCostThrottle(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+    }
 
     /** Waits until the bucket holds {@code cost} points and takes them. */
     public Mono<Void> reserve(int cost) {
@@ -62,7 +73,7 @@ public final class ShopifyCostThrottle implements Throttle {
                 maximum = status.path("maximumAvailable").asDouble();
                 available = status.path("currentlyAvailable").asDouble();
                 restoreRate = status.path("restoreRate").asDouble();
-                updatedNanos = System.nanoTime();
+                updatedNanos = nanoTime.getAsLong();
             }
         }
     }
@@ -72,7 +83,7 @@ public final class ShopifyCostThrottle implements Throttle {
         if (restoreRate <= 0) {
             return Duration.ZERO;
         }
-        long now = System.nanoTime();
+        long now = nanoTime.getAsLong();
         available = Math.min(maximum, available + (now - updatedNanos) / 1e9 * restoreRate);
         updatedNanos = now;
         // A query above the bucket size can never be covered; Shopify decides about it

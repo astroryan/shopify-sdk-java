@@ -64,6 +64,7 @@ class ShoplineAsiaTest {
 
     private MockWebServer server;
     private CommerceRuntime runtime;
+    private ShoplineAsiaApp app;
     private ShoplineAsia shoplineAsia;
     private ShoplineAsiaOpenApi api;
 
@@ -72,7 +73,7 @@ class ShoplineAsiaTest {
         server = new MockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
-        ShoplineAsiaApp app = ShoplineAsiaApp.builder("sdk-test-handle").clientId("client-1").clientSecret("secret-1")
+        app = ShoplineAsiaApp.builder("sdk-test-handle").clientId("client-1").clientSecret("secret-1")
             .redirectUri("https://app.example.com/oauth_callback").build();
         // The IP address: resolving the host name of the mock server can take seconds
         shoplineAsia = ShoplineAsia.create(app, runtime, "http://127.0.0.1:" + server.getPort());
@@ -310,17 +311,31 @@ class ShoplineAsiaTest {
         for (int i = 0; i < 22; i++) {
             server.enqueue(json(200, "{\"items\":[]}"));
         }
-        // Outside the measurement: the first call of a JVM loads the classes and opens the connection, which
-        // alone took longer than the bound below when this was the first test of a busy build. It goes to the
-        // other store, so the first store still has its 20 calls and the other one 19 more
-        shoplineAsia.openApi(other).orders().getOrders(GetOrdersRequest.builder().build()).block(TIMEOUT);
-        long start = System.nanoTime();
+        // The throttles count on a clock that stands still: the 20 calls of the first store stay inside one
+        // window however long the machine takes for them, and a call that must wait can only go on in virtual
+        // time. Nothing here measures the time of the machine
+        ShoplineAsia frozen = ShoplineAsia.create(app, runtime, "http://127.0.0.1:" + server.getPort(), () -> 0L);
+        ShoplineAsiaOpenApi first = frozen.openApi(STORE);
         for (int i = 0; i < 20; i++) {
-            api.orders().getOrders(GetOrdersRequest.builder().build()).block(TIMEOUT);
+            first.orders().getOrders(GetOrdersRequest.builder().build()).block(TIMEOUT);
         }
 
-        shoplineAsia.openApi(other).orders().getOrders(GetOrdersRequest.builder().build()).block(TIMEOUT);
-
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(900));
+        // The other store has a window of its own: its call is answered without the virtual time being moved
+        StepVerifier.withVirtualTime(() -> frozen.openApi(other).orders().getOrders(GetOrdersRequest.builder().build()))
+            .expectSubscription()
+            .expectNextCount(1)
+            .expectComplete()
+            .verify(TIMEOUT);
+        assertThat(server.getRequestCount()).isEqualTo(21);
+        // The first store's window is full: with one throttle for both stores the call above would have waited like this
+        StepVerifier.withVirtualTime(() -> first.orders().getOrders(GetOrdersRequest.builder().build()))
+            .expectSubscription()
+            .expectNoEvent(Duration.ofMillis(999))
+            .then(() -> assertThat(server.getRequestCount()).isEqualTo(21))
+            .thenAwait(Duration.ofMillis(1))
+            .expectNextCount(1)
+            .expectComplete()
+            .verify(TIMEOUT);
+        assertThat(server.getRequestCount()).isEqualTo(22);
     }
 }

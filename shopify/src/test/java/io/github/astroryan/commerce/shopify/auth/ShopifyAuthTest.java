@@ -13,8 +13,10 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
@@ -30,7 +32,10 @@ class ShopifyAuthTest {
         {"access_token": "access-2", "scope": "read_products,write_products", "expires_in": 3600,
          "refresh_token": "refresh-2", "refresh_token_expires_in": 7776000}""";
 
-    private final MockShopify mock = new MockShopify();
+    // The grants count a token's lifetime on this clock, which stands still
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-09T03:00:00Z"), ZoneOffset.UTC);
+
+    private final MockShopify mock = new MockShopify(false, CLOCK);
     private final ShopifyAuth auth = mock.shopify.auth();
 
     @AfterEach
@@ -60,8 +65,8 @@ class ShopifyAuthTest {
         assertThat(token.accessToken()).isEqualTo("access-2");
         assertThat(token.refreshToken()).isEqualTo("refresh-2");
         assertThat(token.scopes()).containsExactlyInAnyOrder("read_products", "write_products");
-        assertThat(Duration.between(Instant.now(), token.accessExpiresAt())).isCloseTo(Duration.ofHours(1), Duration.ofMinutes(1));
-        assertThat(Duration.between(Instant.now(), token.refreshExpiresAt())).isCloseTo(Duration.ofDays(90), Duration.ofMinutes(1));
+        assertThat(token.accessExpiresAt()).isEqualTo(CLOCK.instant().plus(Duration.ofHours(1)));
+        assertThat(token.refreshExpiresAt()).isEqualTo(CLOCK.instant().plus(Duration.ofDays(90)));
         assertThat(mock.storedToken()).isEqualTo(token);
     }
 
@@ -94,7 +99,7 @@ class ShopifyAuthTest {
 
     @Test
     void clientCredentialsGiveATokenWithoutRefreshTokenThatIsAskedForAgain() {
-        try (MockShopify ownStores = new MockShopify(true)) {
+        try (MockShopify ownStores = new MockShopify(true, CLOCK)) {
             ownStores.enqueueJson("{\"access_token\": \"access-1\", \"scope\": \"read_products\", \"expires_in\": 86399}");
             ownStores.enqueueJson("{\"access_token\": \"access-2\", \"scope\": \"read_products\", \"expires_in\": 86399}");
 
@@ -105,7 +110,7 @@ class ShopifyAuthTest {
                 .isEqualTo("client_id=test-client-id&client_secret=test-client-secret&grant_type=client_credentials");
             assertThat(ownStores.takeRequest().getBody().readUtf8()).contains("grant_type=client_credentials");
             assertThat(first.refreshToken()).isNull();
-            assertThat(Duration.between(Instant.now(), first.accessExpiresAt())).isCloseTo(Duration.ofHours(24), Duration.ofMinutes(1));
+            assertThat(first.accessExpiresAt()).isEqualTo(CLOCK.instant().plusSeconds(86399));
             assertThat(ownStores.storedToken()).isEqualTo(first);
             assertThat(second.accessToken()).isEqualTo("access-2");
         }

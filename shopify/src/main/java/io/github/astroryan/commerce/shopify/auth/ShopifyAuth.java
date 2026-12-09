@@ -70,7 +70,8 @@ public final class ShopifyAuth implements OAuthFlow, TokenRefresher {
         this(app, urls, transport, mapper, tokenStore, Clock.systemUTC());
     }
 
-    ShopifyAuth(ShopifyApp app, ShopifyUrls urls, HttpTransport transport, ObjectMapper mapper, TokenStore tokenStore, Clock clock) {
+    /** @param clock the moment a token response is counted from; a test passes a clock that stands still */
+    public ShopifyAuth(ShopifyApp app, ShopifyUrls urls, HttpTransport transport, ObjectMapper mapper, TokenStore tokenStore, Clock clock) {
         this.app = app;
         this.urls = urls;
         this.transport = transport;

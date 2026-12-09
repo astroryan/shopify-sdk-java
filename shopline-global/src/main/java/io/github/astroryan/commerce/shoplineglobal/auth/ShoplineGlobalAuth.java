@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -57,16 +58,26 @@ public final class ShoplineGlobalAuth implements OAuthFlow, TokenRefresher {
     private final CommerceRuntime runtime;
     private final Function<StoreRef, String> baseUrl;
     private final ShoplineGlobalSigner signer;
+    private final Clock clock;
 
     /**
      * @param baseUrl the URL of a store that the documented paths are appended to
      *                ({@code https://{handle}.myshopline.com})
      */
     public ShoplineGlobalAuth(ShoplineGlobalApp app, CommerceRuntime runtime, Function<StoreRef, String> baseUrl) {
+        this(app, runtime, baseUrl, Clock.systemUTC());
+    }
+
+    /**
+     * @param clock the time a token request is signed with and a signed request of SHOPLINE is checked against;
+     *              a test passes a clock that stands still
+     */
+    public ShoplineGlobalAuth(ShoplineGlobalApp app, CommerceRuntime runtime, Function<StoreRef, String> baseUrl, Clock clock) {
         this.app = Objects.requireNonNull(app, "app");
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.baseUrl = Objects.requireNonNull(baseUrl, "baseUrl");
         this.signer = new ShoplineGlobalSigner(app.appSecret());
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /**
@@ -159,7 +170,7 @@ public final class ShoplineGlobalAuth implements OAuthFlow, TokenRefresher {
     /** A POST signed over body + timestamp, with the headers {@code appkey}, {@code timestamp} and {@code sign}. */
     private Mono<StoreToken> tokenCall(StoreRef store, String path, String body) {
         return Mono.defer(() -> {
-            String timestamp = String.valueOf(System.currentTimeMillis());
+            String timestamp = String.valueOf(clock.millis());
             Map<String, List<String>> headers = new LinkedHashMap<>();
             headers.put("Content-Type", List.of("application/json"));
             headers.put("Accept", List.of("application/json"));
@@ -202,7 +213,7 @@ public final class ShoplineGlobalAuth implements OAuthFlow, TokenRefresher {
         try {
             return OffsetDateTime.parse(expireTime).toInstant();
         } catch (DateTimeParseException | NullPointerException e) {
-            return Instant.now().plus(TOKEN_LIFETIME);
+            return clock.instant().plus(TOKEN_LIFETIME);
         }
     }
 
@@ -220,7 +231,7 @@ public final class ShoplineGlobalAuth implements OAuthFlow, TokenRefresher {
         } catch (NumberFormatException e) {
             throw rejected(expectedStore, "the timestamp is missing or not a number");
         }
-        if (Duration.between(Instant.ofEpochMilli(timestamp), Instant.now()).abs().compareTo(TIMESTAMP_WINDOW) > 0) {
+        if (Duration.between(Instant.ofEpochMilli(timestamp), clock.instant()).abs().compareTo(TIMESTAMP_WINDOW) > 0) {
             throw rejected(expectedStore, "the timestamp is more than " + TIMESTAMP_WINDOW.toMinutes() + " minutes from now");
         }
         if (!app.appKey().equals(parameters.get("appkey"))) {

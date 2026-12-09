@@ -23,6 +23,7 @@ import reactor.core.publisher.Mono;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.LongSupplier;
 
 /**
  * The entry to SHOPLINE Asia: stores on {@code *.shoplineapp.com}, API {@code open.shopline.io},
@@ -60,7 +61,7 @@ public final class ShoplineAsia {
      * @param storefrontHost replaces {@code https://{handle}.shoplineapp.com} for every store; null in production
      */
     private ShoplineAsia(ShoplineAsiaApp app, CommerceRuntime runtime, String openApiHost, String authorizationServer,
-                         String storefrontHost) {
+                         String storefrontHost, LongSupplier nanoTime) {
         this.runtime = runtime;
         this.openApiUrl = openApiHost + OPEN_API_PATH;
         this.storefrontHost = storefrontHost;
@@ -77,7 +78,7 @@ public final class ShoplineAsia {
         this.openApiExecutor = ApiCallExecutor.builder()
             .transport(runtime.transport())
             .authorizer(new ShoplineAsiaAuthorizer(app.userAgent()))
-            .throttle(store -> new ShoplineAsiaThrottle())
+            .throttle(store -> new ShoplineAsiaThrottle(nanoTime))
             .errorDecoder(new ShoplineAsiaErrorDecoder(runtime.mapper()))
             .tokens(new AccessTokenProvider(runtime.tokenStore(), auth, runtime.listeners()))
             .listeners(runtime.listeners())
@@ -88,7 +89,7 @@ public final class ShoplineAsia {
 
     public static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime) {
         return new ShoplineAsia(Objects.requireNonNull(app, "app"), Objects.requireNonNull(runtime, "runtime"),
-            OPEN_API_HOST, ShoplineAsiaAuth.AUTHORIZATION_SERVER, null);
+            OPEN_API_HOST, ShoplineAsiaAuth.AUTHORIZATION_SERVER, null, System::nanoTime);
     }
 
     /**
@@ -99,9 +100,14 @@ public final class ShoplineAsia {
      * @param baseUrl without a trailing slash
      */
     public static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime, String baseUrl) {
+        return create(app, runtime, baseUrl, System::nanoTime);
+    }
+
+    // For the tests of the throttle: the clock every store's throttle counts its window on
+    static ShoplineAsia create(ShoplineAsiaApp app, CommerceRuntime runtime, String baseUrl, LongSupplier nanoTime) {
         Objects.requireNonNull(baseUrl, "baseUrl");
         return new ShoplineAsia(Objects.requireNonNull(app, "app"), Objects.requireNonNull(runtime, "runtime"), baseUrl, baseUrl,
-            baseUrl);
+            baseUrl, nanoTime);
     }
 
     /** The generated client of the Open API for one store. Its calls use the token stored for the store. */

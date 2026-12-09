@@ -20,6 +20,7 @@ import io.github.astroryan.commerce.shopify.storefront.ShopifyStorefrontAccess;
 import io.github.astroryan.commerce.shopify.storefront.ShopifyStorefrontClient;
 import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
 
+import java.time.Clock;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -51,11 +52,11 @@ public final class Shopify {
     // The Admin client reserves query costs in the same bucket that the pipeline corrects from responses
     private final Map<StoreRef, ShopifyCostThrottle> costThrottles = new ConcurrentHashMap<>();
 
-    private Shopify(ShopifyApp app, CommerceRuntime runtime, String baseUrl) {
+    private Shopify(ShopifyApp app, CommerceRuntime runtime, String baseUrl, Clock clock) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         Objects.requireNonNull(app, "app");
         this.urls = new ShopifyUrls(baseUrl);
-        this.auth = new ShopifyAuth(app, urls, runtime.transport(), runtime.mapper(), runtime.tokenStore());
+        this.auth = new ShopifyAuth(app, urls, runtime.transport(), runtime.mapper(), runtime.tokenStore(), clock);
         this.webhookVerifier = new ShopifyWebhookVerifier(app.clientSecret(), runtime.mapper());
         this.errorDecoder = new ShopifyErrorDecoder(runtime.mapper());
 
@@ -81,7 +82,7 @@ public final class Shopify {
     }
 
     public static Shopify create(ShopifyApp app, CommerceRuntime runtime) {
-        return new Shopify(app, runtime, null);
+        return new Shopify(app, runtime, null, Clock.systemUTC());
     }
 
     /**
@@ -89,7 +90,12 @@ public final class Shopify {
      *                the path Shopify documents after the host. For tests against a mock server.
      */
     public static Shopify create(ShopifyApp app, CommerceRuntime runtime, String baseUrl) {
-        return new Shopify(app, runtime, Objects.requireNonNull(baseUrl, "baseUrl"));
+        return new Shopify(app, runtime, Objects.requireNonNull(baseUrl, "baseUrl"), Clock.systemUTC());
+    }
+
+    // For the tests of the token grants: the moment a token response is counted from
+    static Shopify create(ShopifyApp app, CommerceRuntime runtime, String baseUrl, Clock clock) {
+        return new Shopify(app, runtime, Objects.requireNonNull(baseUrl, "baseUrl"), clock);
     }
 
     /** The Admin GraphQL API of the store, called with the store's token from the runtime's token store. */

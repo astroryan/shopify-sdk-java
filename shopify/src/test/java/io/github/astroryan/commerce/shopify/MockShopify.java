@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.concurrent.TimeUnit;
 
 /** A mock server in the place of Shopify, with the entry class pointed at it. For the tests of the new runtime. */
@@ -31,6 +32,11 @@ public final class MockShopify implements AutoCloseable {
     }
 
     public MockShopify(boolean clientCredentials) {
+        this(clientCredentials, Clock.systemUTC());
+    }
+
+    /** @param clock the moment the token grants count a token's lifetime from */
+    public MockShopify(boolean clientCredentials, Clock clock) {
         try {
             server.start();
         } catch (IOException e) {
@@ -40,7 +46,7 @@ public final class MockShopify implements AutoCloseable {
             .scopes("read_products", "write_products").redirectUri(URI.create("https://app.example/callback"))
             .clientCredentials(clientCredentials).build();
         // the address, not "localhost": resolving the name costs seconds per connection on some machines
-        shopify = Shopify.create(app, runtime, "http://127.0.0.1:" + server.getPort());
+        shopify = Shopify.create(app, runtime, "http://127.0.0.1:" + server.getPort(), clock);
     }
 
     /** Stores a token that does not expire. */

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 /**
  * A token bucket: {@code capacity} permits, restored at {@code refillRate} per second. A call
@@ -25,9 +26,10 @@ public class LeakyBucketThrottle implements Throttle {
     private volatile int capacity;
     private volatile int refillRate; // tokens per second
     private final AtomicInteger tokens;
-    private final AtomicLong lastRefill;
+    private final AtomicLong lastRefill; // on the clock of nanoTime
     private final String name;
     private final Duration maxWait;
+    private final LongSupplier nanoTime;
 
     /** How long {@link #acquire()} waits for a permit when no other limit is given. */
     public static final Duration DEFAULT_MAX_WAIT = Duration.ofMinutes(1);
@@ -40,12 +42,23 @@ public class LeakyBucketThrottle implements Throttle {
      * @param maxWait the longest time {@link #acquire()} and {@link #acquire(int)} wait for a permit
      */
     public LeakyBucketThrottle(String name, int capacity, int refillRate, Duration maxWait) {
+        this(name, capacity, refillRate, maxWait, System::nanoTime);
+    }
+
+    /**
+     * @param nanoTime the clock the bucket restores permits and counts deadlines by: a time in nanoseconds
+     *                 that never goes back, {@code System::nanoTime} in production. A test passes the clock
+     *                 of its virtual-time scheduler, so that the waits ({@code Mono.delay}) and the bucket
+     *                 follow the same time
+     */
+    public LeakyBucketThrottle(String name, int capacity, int refillRate, Duration maxWait, LongSupplier nanoTime) {
         this.name = name;
         this.capacity = capacity;
         this.refillRate = refillRate;
         this.maxWait = maxWait;
+        this.nanoTime = nanoTime;
         this.tokens = new AtomicInteger(capacity);
-        this.lastRefill = new AtomicLong(System.currentTimeMillis());
+        this.lastRefill = new AtomicLong(nanoTime.getAsLong());
     }
 
     /** One permit per call. */
@@ -86,7 +99,7 @@ public class LeakyBucketThrottle implements Throttle {
      *         as soon as the tokens cannot be available before the deadline.
      */
     public Mono<Void> acquire(int requestedTokens, Duration maxWait) {
-        return Mono.defer(() -> acquireBefore(requestedTokens, System.nanoTime() + maxWait.toNanos(), maxWait));
+        return Mono.defer(() -> acquireBefore(requestedTokens, nanoTime.getAsLong() + maxWait.toNanos(), maxWait));
     }
 
     private Mono<Void> acquireBefore(int requestedTokens, long deadlineNanos, Duration maxWait) {
@@ -114,7 +127,7 @@ public class LeakyBucketThrottle implements Throttle {
 
             // Not enough tokens, calculate wait time
             long waitTimeMs = Math.max(1, calculateWaitTime(requestedTokens));
-            long remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000;
+            long remainingMs = (deadlineNanos - nanoTime.getAsLong()) / 1_000_000;
             if (waitTimeMs > remainingMs) {
                 return Mono.error(rateLimited(String.format(
                     "Rate limiter '%s' could not grant %d tokens within %d ms: %d available, %d/s restored",
@@ -193,7 +206,7 @@ public class LeakyBucketThrottle implements Throttle {
      */
     public void reset() {
         tokens.set(capacity);
-        lastRefill.set(System.currentTimeMillis());
+        lastRefill.set(nanoTime.getAsLong());
         log.debug("Rate limiter '{}' reset to full capacity", name);
     }
 
@@ -221,7 +234,7 @@ public class LeakyBucketThrottle implements Throttle {
             capacity = maximumAvailable;
             refillRate = restoreRate;
             tokens.set(Math.min(currentlyAvailable, maximumAvailable));
-            lastRefill.set(System.currentTimeMillis());
+            lastRefill.set(nanoTime.getAsLong());
 
             log.debug("Rate limiter '{}' updated from throttle status: {} of {} available, restoring {}/s",
                 name, currentlyAvailable, maximumAvailable, restoreRate);
@@ -232,9 +245,9 @@ public class LeakyBucketThrottle implements Throttle {
      * Refills tokens based on elapsed time.
      */
     private void refillTokens() {
-        long now = System.currentTimeMillis();
+        long now = nanoTime.getAsLong();
         long lastRefillTime = lastRefill.get();
-        long elapsedMs = now - lastRefillTime;
+        long elapsedMs = (now - lastRefillTime) / 1_000_000;
 
         if (elapsedMs > 0) {
             // Calculate tokens to add based on elapsed time
@@ -276,7 +289,9 @@ public class LeakyBucketThrottle implements Throttle {
      */
     public State getState() {
         refillTokens();
-        return new State(name, tokens.get(), capacity, refillRate, Instant.ofEpochMilli(lastRefill.get()));
+        // The bucket counts on a clock without a date: the time of day is this moment less the time since the refill
+        return new State(name, tokens.get(), capacity, refillRate,
+            Instant.now().minusNanos(nanoTime.getAsLong() - lastRefill.get()));
     }
 
     /** A snapshot of a bucket. */

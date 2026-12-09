@@ -4,6 +4,7 @@ import io.github.astroryan.commerce.error.RateLimitedException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
+import reactor.test.scheduler.VirtualTimeScheduler;
 
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -15,7 +16,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A permit that can never be granted, or not before the deadline, must fail with a clear
- * exception and must not wait forever.
+ * exception and must not wait forever. Where a test is about how long the bucket waits, the bucket
+ * counts on the clock of a virtual-time scheduler: no test measures the time of the machine.
  */
 class LeakyBucketThrottleTest {
 
@@ -69,15 +71,18 @@ class LeakyBucketThrottleTest {
     @Test
     @DisplayName("Should wait for a permit that fits into the deadline")
     void waitsForPermitWithinDeadline() {
-        // 100 tokens per second: 20 tokens need 200 ms
-        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 100, 100);
+        // 100 tokens per second: 20 tokens need 200 ms. The bucket counts on the clock of the virtual time
+        VirtualTimeScheduler time = VirtualTimeScheduler.create();
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 100, 100, LeakyBucketThrottle.DEFAULT_MAX_WAIT,
+            () -> time.now(TimeUnit.NANOSECONDS));
         assertThat(limiter.tryAcquire(100)).isTrue();
 
-        Duration elapsed = StepVerifier.create(limiter.acquire(20, Duration.ofSeconds(5)))
+        StepVerifier.withVirtualTime(() -> limiter.acquire(20, Duration.ofSeconds(5)), () -> time, Long.MAX_VALUE)
+            .expectSubscription()
+            .expectNoEvent(Duration.ofMillis(199))
+            .thenAwait(Duration.ofMillis(1))
             .expectComplete()
             .verify(TEST_TIMEOUT);
-
-        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(150));
     }
 
     @Test
@@ -102,21 +107,24 @@ class LeakyBucketThrottleTest {
 
     @Test
     @DisplayName("Should fail at the deadline when a throttle update empties the bucket while a request waits")
-    void failsAtDeadlineWhenBucketIsEmptiedWhileWaiting() throws Exception {
+    void failsAtDeadlineWhenBucketIsEmptiedWhileWaiting() {
         // 10 tokens per second: 10 tokens need one second, and the request allows 1050 ms
-        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10, 10);
+        VirtualTimeScheduler time = VirtualTimeScheduler.create();
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 10, 10, LeakyBucketThrottle.DEFAULT_MAX_WAIT,
+            () -> time.now(TimeUnit.NANOSECONDS));
         assertThat(limiter.tryAcquire(10)).isTrue();
 
-        CompletableFuture<Void> waiting = limiter.acquire(10, Duration.ofMillis(1050)).toFuture();
-        Thread.sleep(500);
-        // The bucket is emptied half way: when the first wait ends it holds about 5 tokens, and
-        // the other 5 need longer than the 50 ms that are left
-        limiter.updateFromThrottleStatus(0, 10, 10);
-
-        assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS))
-            .isInstanceOf(ExecutionException.class)
-            .cause()
-            .isInstanceOf(RateLimitedException.class)
-            .hasMessageContaining("could not grant 10 tokens within 1050 ms");
+        StepVerifier.withVirtualTime(() -> limiter.acquire(10, Duration.ofMillis(1050)), () -> time, Long.MAX_VALUE)
+            .expectSubscription()
+            .thenAwait(Duration.ofMillis(500))
+            // The bucket is emptied half way: when the first wait ends it holds 5 tokens, and
+            // the other 5 need longer than the 50 ms that are left
+            .then(() -> limiter.updateFromThrottleStatus(0, 10, 10))
+            .expectNoEvent(Duration.ofMillis(499))
+            .thenAwait(Duration.ofMillis(1))
+            .expectErrorSatisfies(error -> assertThat(error)
+                .isInstanceOf(RateLimitedException.class)
+                .hasMessageContaining("could not grant 10 tokens within 1050 ms"))
+            .verify(TEST_TIMEOUT);
     }
 }
