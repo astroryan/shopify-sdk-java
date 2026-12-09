@@ -1,5 +1,6 @@
 package io.github.astroryan.commerce.shoplineglobal;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -20,7 +21,8 @@ public final class ShoplineGlobalApp {
     private ShoplineGlobalApp(Builder builder) {
         this.appKey = requireText(builder.appKey, "appKey");
         this.appSecret = requireText(builder.appSecret, "appSecret");
-        this.scopes = Set.copyOf(builder.scopes);
+        // In the order given: it is the order of the authorization URL
+        this.scopes = Collections.unmodifiableSet(new LinkedHashSet<>(builder.scopes));
         this.redirectUri = builder.redirectUri;
     }
 
