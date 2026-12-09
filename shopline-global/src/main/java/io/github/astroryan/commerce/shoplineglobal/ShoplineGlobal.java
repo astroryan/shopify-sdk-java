@@ -10,6 +10,7 @@ import io.github.astroryan.commerce.http.RestInvoker;
 import io.github.astroryan.commerce.shoplineglobal.admin.v20260901.ShoplineGlobalAdminApi;
 import io.github.astroryan.commerce.shoplineglobal.auth.ShoplineGlobalAuth;
 import io.github.astroryan.commerce.shoplineglobal.graphql.ShoplineGlobalAdminGraphQl;
+import io.github.astroryan.commerce.shoplineglobal.graphql.ShoplineGlobalStorefront;
 import io.github.astroryan.commerce.shoplineglobal.http.ShoplineGlobalAuthorizer;
 import io.github.astroryan.commerce.shoplineglobal.http.ShoplineGlobalErrorDecoder;
 import io.github.astroryan.commerce.shoplineglobal.http.ShoplineGlobalThrottle;
@@ -92,6 +93,25 @@ public final class ShoplineGlobal {
         // Refuses a store that is not SHOPLINE global's here, not at the first request
         baseUrl(store);
         return new ShoplineGlobalAdminGraphQl(adminGraphQl, runtime.mapper(), store);
+    }
+
+    /**
+     * The Storefront API of one store, called with the Storefront access token given here. The app gets such a
+     * token from Admin REST (the operation {@code createAnAccessToken},
+     * {@code POST /storefront_access_tokens.json}) once the store has granted it {@code unauthenticated_*} scopes.
+     */
+    public ShoplineGlobalStorefront storefront(StoreRef store, String storefrontAccessToken) {
+        baseUrl(store);
+        Objects.requireNonNull(storefrontAccessToken, "storefrontAccessToken");
+        // No throttle and no token store are involved, so a pipeline per client costs nothing
+        ApiCallExecutor storefront = ApiCallExecutor.builder()
+            .transport(runtime.transport())
+            .authorizer((call, token) -> call.withHeader("Authorization", "Bearer " + storefrontAccessToken))
+            .errorDecoder(ShoplineGlobalErrorDecoder.graphQl(runtime.mapper()))
+            .listeners(runtime.listeners())
+            .build();
+        return new ShoplineGlobalStorefront(new GraphQlInvoker(storefront, runtime.mapper(),
+            target -> URI.create(baseUrl(target) + "/storefront/graph/" + API_VERSION + "/graphql.json")), runtime.mapper(), store);
     }
 
     /** App authorization: the install request, the authorization URL, the callback and the token calls. */

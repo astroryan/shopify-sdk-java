@@ -55,6 +55,20 @@ change the file name, the package name and `ShoplineGlobal.API_VERSION` together
 | `required` on few schemas and not trustworthy | common rule (kept on requests as documentation only) |
 | Empty `info.title`; 65 tags; no enum, no `oneOf`, no date format anywhere: dates, IDs and money are plain strings | not repaired; generated fields are `String` |
 
+## What the Storefront file lacks
+
+The file is the generation source of the Storefront client (`graphQlClients.storefront` in `../build.gradle`:
+239 object types, 1 interface, 3 unions, 56 enums, 46 input types, 13 scalars; 61 queries and 52 mutations).
+Nothing in it is repaired; two gaps matter to whoever reads it with another tool:
+
+| Gap (measured in the stored file) | Effect |
+| - | - |
+| `__schema.directives` is absent | The generator does not read it. graphql-java's converter needs the key: `GeneratedStorefrontValidationTest` adds an empty list in memory |
+| 23 type references have a `name` and no `kind` (`{"name": "PageInfo"}`; 9 `pageInfo` fields, 14 arguments of input types) | The generator reads a reference by its name. The test fills the kind from the type the name declares, in memory, and asserts the number 23 |
+| No interface for the error objects of mutation payloads (`CartUserError`, `CheckoutUserError`, `CustomerUserError`, … are 8 unrelated object types) | The plugin's `userErrorInterface` is not set: a refused mutation is not an exception, the caller reads the errors of the payload |
+| No idempotency directive or argument | Every mutation is not replay-safe |
+| Custom scalars `Date`, `Decimal`, `Double`, `HTML`, `URI`, `URL`, `UUID`, `UnsignedInt64` without a described format | `Decimal` and `Double` are read as `BigDecimal`, the others as `String` |
+
 ## Documentation pages read for the hand-written runtime
 
 Read once on 2026-12-09 as Markdown (`<page URL>.md`), all marked `doc_version: v20260901`:
@@ -72,3 +86,5 @@ Read once on 2026-12-09 as Markdown (`<page URL>.md`), all marked `doc_version: 
   `customers/customer-editing`, `customers/customer-delete`, `product/inventory-level-update`,
   `application/app-installation-status-changed`), for the "Event Identification" of each
 - `https://developer.shopline.com/llms.txt`, the index of all pages
+- `https://developer.shopline.com/docs/apps/api-instructions-for-use/storefront-api/overview` (phase B: the
+  Storefront endpoint `/storefront/graph/{version}/graphql.json` and its bearer token)
