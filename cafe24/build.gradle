@@ -62,6 +62,7 @@ class Cafe24Rules implements NormaliserRules {
                 shapeAsExample(media, 'schema', media.get('example'), true)
             }
             addPartialFailures(operation.path('responses'))
+            untypeEmbedded(operation)
         }
         // A date format stays only where an example confirms it: 15 % of the examples of "date-time"
         // fields are something else ("2023-05-14 11:20:37", "2018-06-20", "null"). Filters lose it too:
@@ -181,6 +182,35 @@ class Cafe24Rules implements NormaliserRules {
             return array(value.isEmpty() ? any() : shapeOf(value.get(0)))
         }
         return schema
+    }
+
+    /**
+     * A sub-resource that the "embed" parameter of an operation names ("Available values: variants
+     * (Variants Resource), options (…)") is a field of the resource that the reference types "string" or
+     * "array of strings" and never shows. It becomes a value of any type, so that a response with
+     * embed=variants can be read: GET /products declared its "variants" a string.
+     */
+    private void untypeEmbedded(ObjectNode operation) {
+        JsonNode embed = operation.path('parameters').find { JsonNode parameter -> parameter.path('name').asText() == 'embed' }
+        if (embed == null) {
+            return
+        }
+        String values = embed.path('description').asText().split('Available values:', 2).last()
+        List<String> names = (values =~ /(\w+) \(/).collect { it[1] }
+        operation.path('responses').each { JsonNode response ->
+            JsonNode media = response.path('content').path('application/json')
+            Specs.fields(media.path('schema').path('properties')).each { resource ->
+                JsonNode schema = resource.value.has('items') ? resource.value.get('items') : resource.value
+                JsonNode example = media.path('example').path(resource.key)
+                JsonNode shown = example.isArray() ? example.path(0) : example
+                names.each { String name ->
+                    if (schema.path('properties').has(name) && !shown.hasNonNull(name)) {
+                        // "this.": inside a closure a bare any() is Groovy's own method of every object
+                        ((ObjectNode) schema.get('properties')).set(name, this.any())
+                    }
+                }
+            }
+        }
     }
 
     /**

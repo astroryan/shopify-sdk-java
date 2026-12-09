@@ -1,0 +1,27 @@
+package io.github.astroryan.commerce.starter.cafe24;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.List;
+
+/**
+ * The Cafe24 app of the application, under {@code commerce.cafe24.*}. The mall is no property: one
+ * app serves many malls, and each call names its mall with a {@code StoreRef}.
+ *
+ * @param clientId     {@code commerce.cafe24.client-id}; setting it switches the Cafe24 beans on
+ * @param clientSecret {@code commerce.cafe24.client-secret}
+ * @param scopes       {@code commerce.cafe24.scopes}: the Admin scopes without the {@code mall.} prefix
+ * @param redirectUri  {@code commerce.cafe24.redirect-uri}: the callback URL registered for the app
+ * @param webhookKey   {@code commerce.cafe24.webhook-key}; without it no webhook is accepted
+ * @param frontApiKey  {@code commerce.cafe24.front-api-key}; optional
+ */
+@ConfigurationProperties(prefix = "commerce.cafe24")
+public record Cafe24Properties(String clientId, String clientSecret, List<String> scopes, String redirectUri,
+                               String webhookKey, String frontApiKey) {
+
+    /** Without the secrets, which a log must not show. */
+    @Override
+    public String toString() {
+        return "Cafe24Properties[clientId=" + clientId + ", scopes=" + scopes + ", redirectUri=" + redirectUri + "]";
+    }
+}

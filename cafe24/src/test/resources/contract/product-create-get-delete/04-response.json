@@ -1,0 +1,26 @@
+{
+ "body": {
+  "variant": {
+   "additional_amount": "0.00",
+   "custom_variant_code": "sdk-contract-sku",
+   "display": "T",
+   "display_order": 1,
+   "duplicated_custom_variant_code": "F",
+   "inventories": {
+    "display_soldout": "T",
+    "important_inventory": "A",
+    "inventory_control_type": "B",
+    "quantity": 0,
+    "safety_inventory": 10,
+    "shop_no": 1,
+    "use_inventory": "T",
+    "variant_code": "P00000BB000A"
+   },
+   "options": null,
+   "selling": "T",
+   "shop_no": 1,
+   "variant_code": "P00000BB000A"
+  }
+ },
+ "status": 200
+}
