@@ -1,0 +1,11 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/patch_orders-id-1 2026-12-09
+   Update Order answers with the order. No example of a whole order in the reference: put together by hand from
+   the fields of the Order schema and their example values, shortened, amounts in TWD. That the tracking number,
+   URL and carrier name of the request come back in "delivery_data" (the carrier as "name_translations") is an
+   assumption (report 43, "Confirm with a live store").
+03 docs https://open-api.docs.shoplineapp.com/reference/patch_orders-id-order-delivery-status-1 2026-12-09
+   The three fields of the 200 answer with their example form.
+04 docs https://open-api.docs.shoplineapp.com/reference/get_orders-id-1 2026-12-09  as 02, delivery "shipped"
+05 as 02, with the new tracking number

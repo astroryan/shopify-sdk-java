@@ -1,0 +1,7 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/post_webhooks 2026-12-09
+   The fields and example values of the Webhook schema, with the address and topic of the request.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_webhooks 2026-12-09
+   The envelope "items" and "pagination"; the second webhook, with two topics, is written by hand.
+03 docs https://open-api.docs.shoplineapp.com/reference/delete_webhooks-id 2026-12-09  the 200 example, text "OK"
+04 as 02. The schema has the status "removed"; whether a deleted webhook stays in the list with that status or
+   leaves it is not documented. The fixture shows the first case, which is the harder one for the adapter.
