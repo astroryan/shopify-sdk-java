@@ -1,0 +1,2 @@
+{"method": "PUT", "path": "/v1/products/000000000000000000000000",
+ "body": {"title_translations": {"zh-hant": "sdk-contract-missing"}}}

@@ -1,0 +1,1 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_customers-id-1 2026-12-09  the 404 example

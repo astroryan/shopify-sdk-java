@@ -1,0 +1,12 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples 2026-12-09
+   The product of the payload example of product/create (no variations), shortened, TWD; values by hand.
+03 docs https://open-api.docs.shoplineapp.com/reference/post_products-product-id-variations-1 2026-12-09
+   Create Product Variation answers with the product. The variation, its variant option and the field title are
+   in the shape of the payload example of product/remove; written by hand. That the first variation of a product
+   leaves the product's own SKU and prices as they are is not documented.
+04 as 03
+05 docs https://open-api.docs.shoplineapp.com/reference/delete_products-product-id-variations-id-1 2026-12-09  the 200 example
+06 as 02. That deleting the last variation leaves a product without variations is not documented: written by hand.
+07 docs https://open-api.docs.shoplineapp.com/reference/delete_products-id-1 2026-12-09  the 200 example

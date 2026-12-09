@@ -127,8 +127,13 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         }
         String topic = json.path("topic").asText("");
         return new Delivery(StoreRef.of(Platform.SHOPLINE_ASIA, merchantId), topic,
-            UNIFIED_TOPICS.getOrDefault(topic, WebhookTopic.UNKNOWN), json.path("trace_id").asText(null),
+            unifiedTopic(topic), json.path("trace_id").asText(null),
             request.body(), null);
+    }
+
+    /** The unified topic of a platform topic; {@code UNKNOWN} for one without a unified counterpart. */
+    public static WebhookTopic unifiedTopic(String platformTopic) {
+        return platformTopic == null ? WebhookTopic.UNKNOWN : UNIFIED_TOPICS.getOrDefault(platformTopic, WebhookTopic.UNKNOWN);
     }
 
     private VerifiedWebhook handshake(byte[] body) {

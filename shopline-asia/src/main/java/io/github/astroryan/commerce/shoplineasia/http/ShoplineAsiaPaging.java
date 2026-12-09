@@ -1,5 +1,8 @@
 package io.github.astroryan.commerce.shoplineasia.http;
 
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.paging.Page;
 import io.github.astroryan.commerce.paging.Pages;
 import reactor.core.publisher.Flux;
@@ -41,14 +44,26 @@ public final class ShoplineAsiaPaging {
      * @param perPage    the wanted page size; more than the SDK's maximum is reduced to it
      * @param fetch      asks the platform for the rows after {@code previous_id} with this {@code per_page}
      * @param idOf       the ID of a row
-     * @return the rows, and as the next cursor the ID of the last row, or none after a short page
+     * @return the rows, and as the next cursor the ID of the last row, or none after a short page. It
+     *         fails with kind {@code UNSUPPORTED} when the page ends at the row of the cursor itself,
+     *         which is what a list that ignores {@code previous_id} answers
      */
     public static <T> Mono<Page<T>> page(String previousId, int perPage,
                                          BiFunction<String, Integer, Mono<List<T>>> fetch, Function<T, String> idOf) {
         int size = ShoplineAsiaPagingLimits.perPage(perPage);
         return fetch.apply(previousId, size)
             .defaultIfEmpty(List.of())
-            .map(rows -> new Page<>(rows, rows.size() < size ? null : idOf.apply(rows.get(rows.size() - 1))));
+            .map(rows -> {
+                String last = rows.isEmpty() ? null : idOf.apply(rows.get(rows.size() - 1));
+                if (previousId != null && previousId.equals(last)) {
+                    // On Get Products and Get Warehouses previous_id is a beta the platform opens per store.
+                    // A store without it answers with the first page again, and following it would never end.
+                    throw CommerceException.builder(ErrorKind.UNSUPPORTED, "The list answered previous_id=" + previousId
+                        + " with a page that ends at the same row: the platform ignored previous_id, so the next page "
+                        + "cannot be read").platform(Platform.SHOPLINE_ASIA).build();
+                }
+                return new Page<>(rows, rows.size() < size ? null : last);
+            });
     }
 
     /** All rows from the start of the list; a page is fetched only when the rows before it were taken. */

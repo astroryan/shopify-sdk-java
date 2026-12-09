@@ -1,0 +1,2 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.

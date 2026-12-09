@@ -1,0 +1,5 @@
+{"method": "POST", "path": "/v1/products",
+ "body": {"product": {
+   "title_translations": {"zh-hant": "sdk-contract-product"},
+   "description_translations": {"zh-hant": "<p>sdk-contract</p>"},
+   "status": "active", "sku": "sdk-contract-sku", "price": 1000, "unlimited_quantity": false}}}

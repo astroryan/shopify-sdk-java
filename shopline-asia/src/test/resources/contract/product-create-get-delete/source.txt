@@ -1,0 +1,9 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and their example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples 2026-12-09
+   The product of the payload example of product/create (a product without variations: "variant_options": [],
+   "variations": []), with the money form of the TWD example of product/remove; values written by hand.
+03 as 02 (Get Product returns the same schema, https://open-api.docs.shoplineapp.com/reference/get_products-id-1)
+04 docs https://open-api.docs.shoplineapp.com/reference/delete_products-id-1 2026-12-09  the 200 example
+05 docs https://open-api.docs.shoplineapp.com/reference/get_products-id-1 2026-12-09  the 404 example
+   That a deleted product answers 404 (and not 200 with "status": "removed") is not documented: written by hand.

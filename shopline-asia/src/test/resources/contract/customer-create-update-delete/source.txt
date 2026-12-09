@@ -1,0 +1,8 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/post_customers-1 2026-12-09
+   Create Customer answers 201 with the customer. No example of a whole customer in the reference: the fields of
+   the Customer schema, shortened, values written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_customers-id-1 2026-12-09  as 01
+03 docs https://open-api.docs.shoplineapp.com/reference/put_customers-id-1 2026-12-09  as 01, with the new name
+04 docs https://open-api.docs.shoplineapp.com/reference/delete_customers-id-1 2026-12-09  the 200 example
+05 docs https://open-api.docs.shoplineapp.com/reference/get_customers-id-1 2026-12-09  the 404 example
+   That a deleted customer answers 404 is not documented: written by hand.

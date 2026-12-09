@@ -1,0 +1,14 @@
+{"status": 200, "body": {
+  "id": "64ed73a1060e20052140d5fe", "status": "active", "retail_status": "active",
+  "title_translations": {"zh-hant": "sdk-contract-product updated"}, "summary_translations": {},
+  "description_translations": {"zh-hant": "<p>sdk-contract</p>"},
+  "price": {"cents": 1000, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$1,000", "dollars": 1000},
+  "price_sale": {"cents": 0, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$0", "dollars": 0},
+  "member_price": {"cents": 0, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$0", "dollars": 0},
+  "cost": {"cents": 0, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$0", "dollars": 0},
+  "hide_price": false, "same_price": false, "quantity": 0, "total_orderable_quantity": 0, "unlimited_quantity": false,
+  "sku": "sdk-contract-sku", "barcode": null, "barcode_type": "Code 128", "gtin": null, "mpn": null, "brand": null,
+  "category_ids": [], "medias": [], "detail_medias": [], "field_titles": [], "variant_options": [], "variations": [],
+  "tags": [], "link": "/sdk-contract-product", "is_preorder": false, "preorder_limit": -1,
+  "out_of_stock_orderable": false, "locked_inventory_count": 0, "weight": 0, "created_by": "openapi",
+  "created_at": "2026-12-09T03:00:00.000Z", "updated_at": "2026-12-09T03:00:05.000Z"}}

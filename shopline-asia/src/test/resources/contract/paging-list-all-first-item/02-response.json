@@ -1,0 +1,14 @@
+{"status": 200, "body": {"items": [
+  {"id": "657fea3f0abede003dde88c3", "status": "active", "title_translations": {"zh-hant": "商品三"},
+   "price": {"cents": 300, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 300, "label": "NT$300"},
+   "price_sale": {"cents": 0, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 0, "label": "NT$0"},
+   "same_price": false, "quantity": 5, "unlimited_quantity": false, "sku": "seed-3", "field_titles": [],
+   "variant_options": [], "variations": [], "tags": [],
+   "created_at": "2023-12-18T08:43:00.956Z", "updated_at": "2023-12-18T08:43:00.956Z"},
+  {"id": "657fea3f0abede003dde88c2", "status": "active", "title_translations": {"zh-hant": "商品二"},
+   "price": {"cents": 200, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 200, "label": "NT$200"},
+   "price_sale": {"cents": 0, "currency_iso": "TWD", "currency_symbol": "NT$", "dollars": 0, "label": "NT$0"},
+   "same_price": false, "quantity": 5, "unlimited_quantity": false, "sku": "seed-2", "field_titles": [],
+   "variant_options": [], "variations": [], "tags": [],
+   "created_at": "2023-12-18T08:42:00.956Z", "updated_at": "2023-12-18T08:42:00.956Z"}],
+  "pagination": {"current_page": 1, "per_page": 2, "total_count": 3, "total_pages": 2}}}

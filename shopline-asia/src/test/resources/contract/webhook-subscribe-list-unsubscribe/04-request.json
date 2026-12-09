@@ -1,0 +1,1 @@
+{"method": "GET", "path": "/v1/webhooks", "query": {"per_page": "50"}}

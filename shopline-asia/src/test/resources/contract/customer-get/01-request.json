@@ -1,0 +1,2 @@
+{"method": "GET", "path": "/v1/customers/5ce0d084e388096bdb229a59",
+ "headers": {"Authorization": "Bearer contract-token", "User-Agent": "sdk-contract"}}

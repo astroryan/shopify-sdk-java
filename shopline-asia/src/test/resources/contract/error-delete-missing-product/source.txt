@@ -1,0 +1,1 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/delete_products-id-1 2026-12-09  the 404 answer (NotFoundError)
