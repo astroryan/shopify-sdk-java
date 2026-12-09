@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** The rules every specification goes through. Each is idempotent. */
 public final class CommonRules {
@@ -74,7 +75,8 @@ public final class CommonRules {
                 duplicates.add("operationId '" + id + "' of " + where + " is also the ID of " + other);
             }
         });
-        SpecException.throwIfAny("Duplicate operation IDs (set a different operationId in overrides.json)", duplicates);
+        SpecException.throwIfAny("Duplicate operation IDs (set a different operationId in the platform's NormaliserRules;"
+                + " the overrides are applied after this check)", duplicates);
     }
 
     static String operationIdOf(String method, String path) {
@@ -137,7 +139,8 @@ public final class CommonRules {
                 }
             }
         });
-        SpecException.throwIfAny("Bodies the generated client cannot handle (correct or remove the operation in overrides.json)", defects);
+        SpecException.throwIfAny("Bodies the generated client cannot handle (correct or remove the operation in the platform's"
+                + " NormaliserRules; the overrides are applied after this check)", defects);
     }
 
     private static boolean keepJson(JsonNode bodyOrResponse) {
@@ -153,6 +156,26 @@ public final class CommonRules {
             }
         }
         return false;
+    }
+
+    /**
+     * Fails when a schema refers to anything but a whole component schema, for example to
+     * {@code #/components/schemas/Line/properties/sku}. The generator resolves only
+     * {@code #/components/schemas/<Name>}; for any other reference it writes the type {@code Schema}, which
+     * does not exist, and the mistake would show only when the generated sources are compiled.
+     */
+    static void refuseUnresolvableReferences(ObjectNode spec) {
+        Set<String> unresolvable = new TreeSet<>();
+        Specs.forEachSchema(spec, schema -> {
+            if (schema.path("$ref").isTextual()) {
+                String ref = schema.get("$ref").asText();
+                if (!ref.startsWith(Specs.SCHEMA_REF_PREFIX) || ref.indexOf('/', Specs.SCHEMA_REF_PREFIX.length()) >= 0) {
+                    unresolvable.add(ref);
+                }
+            }
+        });
+        SpecException.throwIfAny("References the generator cannot resolve (only #/components/schemas/<Name> is; replace"
+                + " each by a copy of its target in the platform's NormaliserRules)", List.copyOf(unresolvable));
     }
 
     /** Marks reads as safe to send again; an override can mark a POST that only reads. */

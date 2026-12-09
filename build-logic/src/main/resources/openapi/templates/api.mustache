@@ -61,6 +61,14 @@ public final class {{classname}} {
     @Deprecated
 {{/isDeprecated}}
     public Mono<RestResponse<{{#returnType}}{{{returnType}}}{{/returnType}}{{^returnType}}Void{{/returnType}}>> {{operationId}}WithResponse({{#hasParams}}{{operationIdCamelCase}}Request request{{/hasParams}}) {
+{{#hasParams}}
+{{^pathParams}}
+        if (request == null) {
+            // every parameter is optional: no request is an empty one
+            request = {{operationIdCamelCase}}Request.builder().build();
+        }
+{{/pathParams}}
+{{/hasParams}}
         var call = RestCall.builder("{{httpMethod}}", "{{{path}}}")
                 .operation("{{{operationIdOriginal}}}")
                 .replaySafety(ReplaySafety.{{{vendorExtensions.x-commerce-replay-safety}}});

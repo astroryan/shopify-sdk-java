@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The client generated from the synthetic specification, compiled against the core and called
@@ -142,6 +143,21 @@ class GeneratedClientOnCoreTest {
         // An exploded array repeats the name
         assertThat(server.takeRequest(1, TimeUnit.SECONDS).getRequestUrl().queryParameterValues("status[]"))
             .containsExactly("confirmed", "completed");
+    }
+
+    @Test
+    void anOperationWhoseParametersAreAllOptionalTakesNoRequest() throws Exception {
+        server.enqueue(json("{\"items\":[]}"));
+        server.enqueue(json("{\"items\":[]}"));
+
+        api.orders().listOrders(null).block(TIMEOUT);
+        api.orders().listOrdersWithResponse(null).block(TIMEOUT);
+
+        // What an empty request sends: no query at all
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getRequestUrl().querySize()).isZero();
+        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getRequestUrl().querySize()).isZero();
+        // A path parameter has no default: without a request the operation still fails
+        assertThatThrownBy(() -> api.products().getAProduct(null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test

@@ -204,6 +204,64 @@ class SpecNormaliserTest {
         assertTrue(failure.getMessage().contains("POST /files: response 200 has no JSON media type"), failure.getMessage());
     }
 
+    @Test
+    void aFailureOfTheFirstPassNamesThePlatformRulesBecauseTheOverridesComeLater() {
+        JsonNode multipart = paths("""
+                "/files": {"post": {"requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object"}}}}, %s}}""".formatted(OK));
+        JsonNode duplicates = paths("""
+                "/orders": {"get": {"operationId": "get_orders", %s}},
+                "/v2/orders": {"get": {"operationId": "getOrders", %s}}""".formatted(OK, OK));
+        // What the old messages told the reader to write: it is never applied, the failure comes first
+        JsonNode removal = SpecNormaliser.read("{\"paths\": {\"/files\": null, \"/v2/orders\": null}}".getBytes(StandardCharsets.UTF_8));
+
+        for (JsonNode raw : List.of(multipart, duplicates)) {
+            SpecException failure = assertThrows(SpecException.class, () -> SpecNormaliser.normalise(raw, null, removal));
+
+            assertTrue(failure.getMessage().contains("NormaliserRules"), failure.getMessage());
+            assertFalse(failure.getMessage().contains("overrides.json"), failure.getMessage());
+        }
+        // The same removal in the rules works
+        NormaliserRules rules = spec -> ((ObjectNode) spec.get("paths")).remove(List.of("/files", "/v2/orders"));
+        assertEquals(List.of(), operationIds(SpecNormaliser.normalise(multipart, rules, null)));
+        assertEquals(List.of("get_orders"), operationIds(SpecNormaliser.normalise(duplicates, rules, null)));
+    }
+
+    // ---- references
+
+    @Test
+    void aReferenceIntoTheMiddleOfAComponentIsRefusedWithEveryPlace() {
+        // The generator resolves only a reference to a whole component; for any other it writes the type "Schema"
+        SpecException failure = assertThrows(SpecException.class, () -> normalise(SpecNormaliser.read("""
+                {"paths": {"/orders": {"get": {
+                    "parameters": [{"name": "sku", "in": "query", "schema": {"$ref": "#/components/schemas/Line/properties/sku"}}],
+                    "responses": {"200": {"description": "OK", "content": {"application/json": {
+                        "schema": {"$ref": "#/components/requestBodies/NewOrder/content/application~1json/schema"},
+                        "example": {"$ref": "not a reference: an example is data"}}}}}}}},
+                 "components": {
+                    "schemas": {"Line": {"type": "object", "properties": {"sku": {"type": "string"}, "next": {"$ref": "#/components/schemas/Line"}}}},
+                    "requestBodies": {"NewOrder": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Line"}}}}}}}
+                """.getBytes(StandardCharsets.UTF_8))));
+
+        assertTrue(failure.getMessage().contains("#/components/schemas/Line/properties/sku"), failure.getMessage());
+        assertTrue(failure.getMessage().contains("#/components/requestBodies/NewOrder/content/application~1json/schema"), failure.getMessage());
+        assertFalse(failure.getMessage().contains("not a reference"), failure.getMessage());
+        assertEquals(3, failure.getMessage().lines().count(), failure.getMessage());
+    }
+
+    @Test
+    void aRequestBodyComponentWhoseNameEndsInBodyKeepsItsName() {
+        ObjectNode spec = normalise(SpecNormaliser.read("""
+                {"paths": {"/products": {"post": {"requestBody": {"$ref": "#/components/requestBodies/CreateProductBody"}, %1$s},
+                                         "put": {"requestBody": {"$ref": "#/components/requestBodies/UpdateProduct"}, %1$s}}},
+                 "components": {"requestBodies": {
+                    "CreateProductBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"title": %2$s}}}}},
+                    "UpdateProduct": {"content": {"application/json": {"schema": {"type": "object", "properties": {"handle": %2$s}}}}}}}}
+                """.formatted(OK, STRING).getBytes(StandardCharsets.UTF_8)));
+
+        // not CreateProductBodyBody
+        assertEquals(List.of("CreateProductBody", "UpdateProductBody"), schemaNames(spec));
+    }
+
     // ---- replay safety
 
     @Test

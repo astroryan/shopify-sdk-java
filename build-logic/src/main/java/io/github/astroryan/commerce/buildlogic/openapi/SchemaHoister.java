@@ -18,7 +18,8 @@ import java.util.TreeMap;
  * Moves every inline schema that becomes a Java type (an object with properties, a composition, a string
  * enum) to {@code components.schemas}, and merges the moved schemas that are structurally identical.
  *
- * <p>Names: {@code <Operation>Body} for a request body, {@code <Operation>Response} for the first success
+ * <p>Names: {@code <Operation>Body} for a request body ({@code <Name>Body} for a request body component, unless
+ * its name ends in {@code Body} already), {@code <Operation>Response} for the first success
  * response and {@code <Operation>Response<code>} for the others, {@code <Operation><Parameter>} for a
  * parameter, {@code <Parent><Property>} for a property, and {@code Item} or {@code Value} appended for the
  * elements of an array or map. A name that is taken by a different schema gets the suffix 2, 3, ...
@@ -54,7 +55,11 @@ final class SchemaHoister {
         }
         JsonNode components = spec.path("components");
         Specs.fields(components.get("parameters")).forEach(e -> move(e.getValue(), "schema", Specs.pascalCase(e.getKey())));
-        Specs.fields(components.get("requestBodies")).forEach(e -> moveContent(e.getValue(), Specs.pascalCase(e.getKey()) + "Body"));
+        Specs.fields(components.get("requestBodies")).forEach(e -> {
+            // A component that is already named CreateProductBody does not become CreateProductBodyBody
+            String name = Specs.pascalCase(e.getKey());
+            moveContent(e.getValue(), name.endsWith("Body") ? name : name + "Body");
+        });
         Specs.fields(components.get("responses")).forEach(e -> moveContent(e.getValue(), Specs.pascalCase(e.getKey()) + "Response"));
         Specs.forEachOperation(spec, (path, method, operation) -> {
             String base = Specs.pascalCase(operation.path("operationId").asText());

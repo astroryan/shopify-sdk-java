@@ -52,6 +52,7 @@ public final class SpecNormaliser {
         CommonRules.addOperationIds(spec);
         CommonRules.removeHeaderParameters(spec, "Authorization", "Content-Type");
         CommonRules.keepJsonBodies(spec);
+        CommonRules.refuseUnresolvableReferences(spec);
         CommonRules.addReplaySafety(spec);
         SchemaHoister.hoist(spec);
         CommonRules.dropResponseRequired(spec);
