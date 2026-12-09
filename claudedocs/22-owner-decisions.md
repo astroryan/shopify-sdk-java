@@ -32,6 +32,11 @@ The owner accepted the recommendation of every one of the 15 questions.
 | 14 | Requests the caller does not see | (a) Accept them, documented in the Javadoc. |
 | 15 | The 14 small decisions | The recommendation of each row. |
 
+## Decisions of 2026-12-09 on the code review `60-codex-review.md`
+
+- All 21 findings are fixed (2 critical, 9 high, 9 medium, 1 low). The release automation finding is done by the release Task; the tracked `.claude/settings.json` is removed by the coordinator before the branch is merged.
+- Store currency (this refines decision 5 above): the currency an adapter read from the store is trusted for a short time only (five minutes) and read again before the first write with a price after that. This applies to all four platforms.
+
 Standing facts:
 
 - Platforms: Shopify, SHOPLINE global (`*.myshopline.com`), SHOPLINE Asia (`*.shoplineapp.com`), Cafe24. The owner chose to support both SHOPLINE platforms.
