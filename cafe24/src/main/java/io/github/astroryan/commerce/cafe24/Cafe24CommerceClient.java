@@ -75,7 +75,6 @@ import io.github.astroryan.commerce.model.ProductOption;
 import io.github.astroryan.commerce.model.ProductQuery;
 import io.github.astroryan.commerce.model.ProductStatus;
 import io.github.astroryan.commerce.model.SetInventory;
-import io.github.astroryan.commerce.model.StoreInfo;
 import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateProduct;
 import io.github.astroryan.commerce.model.UpdateTracking;
@@ -391,10 +390,7 @@ final class Cafe24CommerceClient implements CommerceClient {
                     put(product, "description", request.descriptionHtml());
                     writeStatus(product, request.status(), extension.orElse(null));
                     put(product, "product_tag", request.tags());
-                    extension.ifPresent(own -> {
-                        put(product, "supply_price", own.supplyPrice());
-                        writeExtension(product, own);
-                    });
+                    extension.ifPresent(own -> writeExtension(product, own));
                     PutProductsByProductNoRequest put = PutProductsByProductNoRequest.builder().productNo(productNo)
                         .body(body(product, shopNo, PutProductsByProductNoBody.class)).build();
                     return currency(shopNo).flatMap(currency -> api.productProducts().putProductsByProductNo(put)
