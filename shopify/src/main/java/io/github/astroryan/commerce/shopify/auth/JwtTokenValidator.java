@@ -1,12 +1,13 @@
 package io.github.astroryan.commerce.shopify.auth;
 
-import io.github.astroryan.commerce.shopify.config.ShopifyAuthContext;
-import io.github.astroryan.commerce.shopify.exception.ShopifyApiException;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.error.CommerceException;
+import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.shopify.ShopifyApp;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -18,29 +19,36 @@ import java.util.Map;
  * JWT token validator for Shopify applications.
  */
 @Slf4j
-@Component
 @RequiredArgsConstructor
 public class JwtTokenValidator {
-    
+
     private static final long FUTURE_TOKEN_TOLERANCE_MILLIS = 30 * 1000; // 30 seconds
     private static final long TOKEN_EXPIRATION_SECONDS = 3600; // 1 hour
-    
-    private final ShopifyAuthContext context;
-    
+
+    private final ShopifyApp app;
+
+    private static CommerceException rejected(String message) {
+        return rejected(message, null);
+    }
+
+    private static CommerceException rejected(String message, Throwable cause) {
+        return CommerceException.builder(ErrorKind.AUTHENTICATION, message).platform(Platform.SHOPIFY).cause(cause).build();
+    }
+
     /**
      * Validates and parses a JWT token from Shopify.
      *
      * @param token the JWT token to validate
      * @return the parsed JWT claims
-     * @throws ShopifyApiException if the token is invalid
+     * @throws CommerceException of kind {@code AUTHENTICATION} if the token is invalid
      */
     public JwtClaims validateToken(String token) {
         if (token == null || token.trim().isEmpty()) {
-            throw new ShopifyApiException("JWT token cannot be null or empty");
+            throw rejected("JWT token cannot be null or empty");
         }
         
         try {
-            SecretKey key = Keys.hmacShaKeyFor(context.getApiSecret().getBytes(StandardCharsets.UTF_8));
+            SecretKey key = Keys.hmacShaKeyFor(app.clientSecret().getBytes(StandardCharsets.UTF_8));
             
             Jws<Claims> jws = Jwts.parser()
                 .verifyWith(key)
@@ -56,19 +64,19 @@ public class JwtTokenValidator {
             
         } catch (ExpiredJwtException e) {
             log.warn("JWT token has expired: {}", e.getMessage());
-            throw new ShopifyApiException("JWT token has expired", e);
+            throw rejected("JWT token has expired", e);
         } catch (UnsupportedJwtException e) {
             log.warn("Unsupported JWT token: {}", e.getMessage());
-            throw new ShopifyApiException("Unsupported JWT token", e);
+            throw rejected("Unsupported JWT token", e);
         } catch (MalformedJwtException e) {
             log.warn("Malformed JWT token: {}", e.getMessage());
-            throw new ShopifyApiException("Malformed JWT token", e);
+            throw rejected("Malformed JWT token", e);
         } catch (SignatureException e) {
             log.warn("Invalid JWT signature: {}", e.getMessage());
-            throw new ShopifyApiException("Invalid JWT signature", e);
+            throw rejected("Invalid JWT signature", e);
         } catch (IllegalArgumentException e) {
             log.warn("Invalid JWT token: {}", e.getMessage());
-            throw new ShopifyApiException("Invalid JWT token", e);
+            throw rejected("Invalid JWT token", e);
         }
     }
     
@@ -143,12 +151,12 @@ public class JwtTokenValidator {
      * @return the generated JWT token
      */
     public String createTestToken(String shop, Long userId) {
-        SecretKey key = Keys.hmacShaKeyFor(context.getApiSecret().getBytes(StandardCharsets.UTF_8));
+        SecretKey key = Keys.hmacShaKeyFor(app.clientSecret().getBytes(StandardCharsets.UTF_8));
         
         JwtBuilder builder = Jwts.builder()
             .setIssuer(shop)
             .setSubject(userId != null ? userId.toString() : "1")
-            .setAudience(context.getApiKey())
+            .setAudience(app.clientId())
             .setIssuedAt(Date.from(Instant.now()))
             .setExpiration(Date.from(Instant.now().plusSeconds(TOKEN_EXPIRATION_SECONDS)))
             .claim("dest", "https://" + shop)
@@ -165,24 +173,24 @@ public class JwtTokenValidator {
         // Validate issuer (shop domain)
         String issuer = claims.getIssuer();
         if (issuer == null || !issuer.endsWith(".myshopify.com")) {
-            throw new ShopifyApiException("Invalid or missing issuer claim");
+            throw rejected("Invalid or missing issuer claim");
         }
         
         // Validate audience (API key)
-        if (claims.getAudience() == null || !claims.getAudience().contains(context.getApiKey())) {
-            throw new ShopifyApiException("Invalid audience claim");
+        if (claims.getAudience() == null || !claims.getAudience().contains(app.clientId())) {
+            throw rejected("Invalid audience claim");
         }
         
         // Validate expiration
         Date expiration = claims.getExpiration();
         if (expiration != null && expiration.before(new Date())) {
-            throw new ShopifyApiException("Token has expired");
+            throw rejected("Token has expired");
         }
         
         // Validate issued at time (not too far in the future)
         Date issuedAt = claims.getIssuedAt();
         if (issuedAt != null && issuedAt.after(new Date(System.currentTimeMillis() + FUTURE_TOKEN_TOLERANCE_MILLIS))) {
-            throw new ShopifyApiException("Token issued too far in the future");
+            throw rejected("Token issued too far in the future");
         }
     }
 }

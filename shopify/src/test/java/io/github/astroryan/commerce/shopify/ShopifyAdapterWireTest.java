@@ -300,6 +300,16 @@ class ShopifyAdapterWireTest {
     }
 
     @Test
+    void aStoreWithoutProductsGivesAnEmptyPageWithoutACursor() {
+        mock.enqueueJson("{\"data\": {\"products\": {\"nodes\": [], \"pageInfo\": {\"hasNextPage\": false, \"endCursor\": null}}}}");
+
+        var page = client.products().list(io.github.astroryan.commerce.model.ProductQuery.builder().build()).block();
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextCursor()).isNull();
+    }
+
+    @Test
     void aTopLevelGraphQlErrorReachesTheCallerAsItIs() {
         mock.enqueueFixture("admin-graphql/errors/validation-error.json");
 

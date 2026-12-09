@@ -1,6 +1,8 @@
 package io.github.astroryan.commerce.shopify.admin;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
@@ -177,6 +179,30 @@ class ShopifyAdminClientTest {
 
         assertThat(mock.takeRequest().getPath()).isEqualTo("/admin/oauth/access_token");
         assertThat(mock.takeRequest().getHeader("X-Shopify-Access-Token")).isEqualTo("access-2");
+    }
+
+    @Test
+    void aStoreThatIsNoShopDomainIsRefusedBeforeAnyRequest() {
+        for (String domain : new String[] {"evil.example.com", "snowdevil.myshopify.com.evil.example", "snowdevil.myshopify.com/admin", ""}) {
+            assertThatThrownBy(() -> mock.shopify.admin(StoreRef.of(Platform.SHOPIFY, domain)))
+                .as(domain).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> mock.shopify.auth().authorizationUrl(StoreRef.of(Platform.SHOPIFY, domain), "nonce-1"))
+                .as(domain).isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(mock.server.getRequestCount()).isZero();
+    }
+
+    @Test
+    void consecutiveRequestsReuseTheConnection() {
+        mock.enqueueFixture("admin-graphql/products/product.json");
+        mock.enqueueFixture("admin-graphql/products/product.json");
+
+        admin.execute(AdminQueries.product(PRODUCT_ID)).block();
+        admin.execute(AdminQueries.product(PRODUCT_ID)).block();
+
+        // the number of a request on its connection
+        assertThat(mock.takeRequest().getSequenceNumber()).isZero();
+        assertThat(mock.takeRequest().getSequenceNumber()).isEqualTo(1);
     }
 
     @Test
