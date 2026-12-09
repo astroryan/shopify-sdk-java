@@ -16,19 +16,22 @@ final class Cafe24Capabilities {
             + "variant, which gives the price: Cafe24 makes the variants from the product's options")
         .unsupported(Capability.VARIANT_CREATE, "Cafe24 makes the variants from the product's options; change the "
             + "options with the native client (productProducts().putProductsByProductNoOptions)")
-        .limited(Capability.INVENTORY_GET, "no locations: one level whose locationId is null")
+        .limited(Capability.INVENTORY_GET, "one level without a location: Cafe24 has no locations")
         .limited(Capability.INVENTORY_SET, "no locations: a locationId is rejected")
         .limited(Capability.INVENTORY_ADJUST, "no locations: a locationId is rejected")
         .unsupported(Capability.LOCATION_LIST, "Cafe24 has no locations")
         .limited(Capability.ORDER_LIST, "the filters updatedAfter, updatedBefore and status are unsupported. A search "
             + "is read in date windows of at most three months, newest first, each counted before its first page; "
             + "without createdAfter it goes back to 2003")
-        .limited(Capability.ORDER_CANCEL, "the whole order is cancelled in Cafe24 and the payment gateway is not asked "
-            + "to refund; notifyCustomer is rejected")
+        .limited(Capability.ORDER_CANCEL, "no refund is made: the whole order is cancelled in Cafe24 and the payment "
+            + "gateway is not asked to refund; the items are restocked only with restock = true; "
+            + "notifyCustomer = true is rejected")
         .requires(Capability.FULFILLMENT_CREATE, Cafe24Fulfillment.class, "Cafe24Fulfillment.shippingCompanyCode and a "
-            + "tracking number are required. A line is a whole order item: a quantity is rejected")
+            + "tracking number are required. A line is a whole order item: a quantity is rejected. trackingUrl and "
+            + "notifyCustomer = true are rejected")
         .requires(Capability.FULFILLMENT_UPDATE_TRACKING, Cafe24Fulfillment.class,
-            "Cafe24Fulfillment.shippingCompanyCode and the tracking number are required together")
+            "Cafe24Fulfillment.shippingCompanyCode and a tracking number are required; trackingUrl and "
+                + "notifyCustomer = true are rejected")
         .limited(Capability.CUSTOMER_GET, "needs the OAuth scope mall.read_privacy")
         .limited(Capability.CUSTOMER_LIST, "needs the OAuth scope mall.read_privacy")
         .unsupported(Capability.CUSTOMER_CREATE, "members sign up in the storefront; Cafe24's API creates none")

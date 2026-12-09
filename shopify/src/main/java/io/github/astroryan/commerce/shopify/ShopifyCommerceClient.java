@@ -54,21 +54,22 @@ final class ShopifyCommerceClient implements CommerceClient {
         .limited(Capability.PRODUCT_LIST, "at most " + ShopifyPageLimits.PRODUCTS + " products per page, each with its first "
             + ShopifyPageLimits.LIST_VARIANTS + " variants and " + ShopifyPageLimits.LIST_IMAGES
             + " images: one query may cost 1,000 points. ShopifyProduct.moreVariants says when there are more")
-        .limited(Capability.PRODUCT_CREATE, "the currency of a variant's price is not sent: prices are in the shop's currency")
+        .limited(Capability.PRODUCT_CREATE, "prices are in the store's currency: the currency of a price is not sent and not checked")
         .limited(Capability.INVENTORY_GET, "the levels of the first " + ShopifyPageLimits.INVENTORY_LEVELS + " locations")
         .limited(Capability.INVENTORY_SET, "locationId is required")
         .limited(Capability.INVENTORY_ADJUST, "locationId is required")
         .limited(Capability.ORDER_GET, "shows the first " + ShopifyPageLimits.GET_LINES + " lines; ShopifyOrder.moreLines says when there are more")
         .limited(Capability.ORDER_LIST, "at most " + ShopifyPageLimits.ORDERS + " orders per page, each with its first "
             + ShopifyPageLimits.LIST_LINES + " lines: one query may cost 1,000 points. ShopifyOrder.moreLines says when there are more")
-        .limited(Capability.ORDER_CANCEL, "no refund is made; Shopify cancels in a job, and an order whose job has not "
-            + "finished is returned as it is then")
+        .limited(Capability.ORDER_CANCEL, "no refund is made; the items are restocked only with restock = true; a reason "
+            + "that is not one of Shopify's six names is sent as OTHER with the text as the staff note; Shopify cancels "
+            + "in a job, and an order whose job has not finished is returned as it is then")
         .limited(Capability.FULFILLMENT_LIST, "the first " + ShopifyPageLimits.FULFILLMENTS + " fulfillments of the order")
         .limited(Capability.FULFILLMENT_CREATE, "what is fulfilled must be at one location; an order split over "
             + "locations is fulfilled per location with " + NATIVE)
         .limited(Capability.CUSTOMER_CREATE, "fullName cannot be set: Shopify derives it from firstName and lastName")
-        .limited(Capability.CUSTOMER_UPDATE, "fullName and defaultAddress cannot be changed here: Shopify derives the "
-            + "name, and addresses have their own mutations in " + NATIVE)
+        .limited(Capability.CUSTOMER_UPDATE, "fullName cannot be set: Shopify derives it from firstName and lastName; "
+            + "defaultAddress is rejected (addresses have their own mutations in " + NATIVE + ")")
         .limited(Capability.CUSTOMER_LIST, "at most " + ShopifyPageLimits.CUSTOMERS + " customers per page")
         .build();
 

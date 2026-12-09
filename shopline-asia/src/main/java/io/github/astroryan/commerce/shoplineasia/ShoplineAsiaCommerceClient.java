@@ -40,14 +40,14 @@ final class ShoplineAsiaCommerceClient implements CommerceClient {
         .limited(Capability.VARIANT_UPDATE, "a barcode and the option values cannot be written; a product without "
             + "variations takes prices and SKU in separate updates")
         .limited(Capability.INVENTORY_GET, "one level without a location: the total of all warehouses")
-        .limited(Capability.INVENTORY_SET, "the total quantity; a locationId is rejected (per warehouse: native updateProductStocks)")
-        .limited(Capability.INVENTORY_ADJUST, "the total quantity; a locationId is rejected (per warehouse: native updateProductStocks)")
-        .limited(Capability.ORDER_CANCEL, "the payment is refunded and the items return to inventory; restock = false "
-            + "is rejected (without a refund: native cancelOrder with refund_order = false)")
+        .limited(Capability.INVENTORY_SET, "the total of all warehouses: a locationId is rejected (per warehouse: native updateProductStocks)")
+        .limited(Capability.INVENTORY_ADJUST, "the total of all warehouses: a locationId is rejected (per warehouse: native updateProductStocks)")
+        .limited(Capability.ORDER_CANCEL, "the payment is refunded, which is the platform's default (without a refund: "
+            + "native cancelOrder with refund_order = false); the items are always restocked: restock = false is rejected")
         .limited(Capability.FULFILLMENT_LIST, "an order has one delivery: at most one fulfillment, with the order's ID")
         .limited(Capability.FULFILLMENT_CREATE, "the whole order only: lines are refused; with tracking data it is two "
             + "requests")
-        .limited(Capability.FULFILLMENT_UPDATE_TRACKING, "sends the customer no notification")
+        .limited(Capability.FULFILLMENT_UPDATE_TRACKING, "notifyCustomer = true is rejected")
         .limited(Capability.CUSTOMER_CREATE, "one name field; the platform sends its welcome message")
         .limited(Capability.CUSTOMER_UPDATE, "a phone needs ShoplineAsiaCustomer.phoneCountryCode; defaultAddress is rejected")
         .limited(Capability.WEBHOOK_LIST, "at most 49 webhooks; one subscription per topic of a webhook")
