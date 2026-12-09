@@ -1,0 +1,5 @@
+{"body": {"data": {"productVariant": {
+  "id": "gid://shopify/ProductVariant/2001", "sku": "SEED-1", "barcode": "0012345678905", "price": "699.95", "compareAtPrice": "749.95",
+  "inventoryQuantity": 10, "title": "154", "selectedOptions": [{"name": "Size", "value": "154"}],
+  "inventoryItem": {"id": "gid://shopify/InventoryItem/3001", "tracked": true},
+  "product": {"id": "gid://shopify/Product/1001", "priceRangeV2": {"minVariantPrice": {"currencyCode": "USD"}}}}}}}

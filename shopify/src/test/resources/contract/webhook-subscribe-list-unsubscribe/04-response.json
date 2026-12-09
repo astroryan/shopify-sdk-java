@@ -1,0 +1,3 @@
+{"body": {"data": {"webhookSubscriptions": {"nodes": [
+  {"id": "gid://shopify/WebhookSubscription/9001", "topic": "THEMES_PUBLISH", "uri": "https://sdk-contract.example/webhooks/themes"}],
+  "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo5MDAxfQ=="}}}}}

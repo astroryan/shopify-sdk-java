@@ -1,0 +1,6 @@
+{"method": "POST", "path": "/admin/api/2026-10/graphql.json", "headers": {"X-Shopify-Access-Token": "contract-token"},
+ "variables": {
+   "fulfillment": {
+     "trackingInfo": {"number": "sdk-contract-track-1", "company": "Other", "url": "https://sdk-contract.example/track/1"},
+     "lineItemsByFulfillmentOrder": [{"fulfillmentOrderId": "gid://shopify/FulfillmentOrder/6001"}]},
+   "first": 20}}

@@ -15,6 +15,7 @@ import io.github.astroryan.commerce.shopify.http.ShopifyGraphQl;
 import io.github.astroryan.commerce.shopify.http.ShopifyRestThrottle;
 import io.github.astroryan.commerce.shopify.http.ShopifyUrls;
 import io.github.astroryan.commerce.shopify.rest.ShopifyRestClient;
+import io.github.astroryan.commerce.spi.CommerceAdapter;
 import io.github.astroryan.commerce.shopify.storefront.ShopifyStorefrontAccess;
 import io.github.astroryan.commerce.shopify.storefront.ShopifyStorefrontClient;
 import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
@@ -22,6 +23,7 @@ import io.github.astroryan.commerce.shopify.webhook.ShopifyWebhookVerifier;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * The entry to Shopify for one app: the native clients of a store, the authorization flows and the
@@ -123,6 +125,16 @@ public final class Shopify {
 
     public ShopifyWebhookVerifier webhookVerifier() {
         return webhookVerifier;
+    }
+
+    /** The adapter of this platform for {@code Commerce.of(..)}. */
+    public CommerceAdapter adapter() {
+        return new ShopifyAdapter(this, runtime);
+    }
+
+    // For the tests of the adapter: idempotency keys that can be predicted
+    CommerceAdapter adapter(Supplier<String> idempotencyKeys) {
+        return new ShopifyAdapter(this, runtime, idempotencyKeys);
     }
 
     private ShopifyCostThrottle costThrottle(StoreRef store) {
