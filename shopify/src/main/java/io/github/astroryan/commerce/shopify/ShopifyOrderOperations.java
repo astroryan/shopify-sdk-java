@@ -23,11 +23,16 @@ import java.util.Locale;
  *
  * <p>{@code cancel} is the mutation {@code orderCancel}, which Shopify runs as a job: the order comes
  * back with the job's result when the job has finished by then, otherwise it is read once more and
- * returned as it is at that moment, which may be not yet cancelled. No refund is made. The mutation
- * carries no idempotency key and is not sent again after an HTTP 5xx; {@code get} shows whether the
- * order was cancelled.
+ * returned as it is at that moment, which may be not yet cancelled. No refund is made, and the items go
+ * back into inventory only when the request says {@code restock = true}. The reason is free text: the
+ * name of one of Shopify's six reasons is sent as that reason, any other text as {@code OTHER} with the
+ * text as the staff note. The mutation carries no idempotency key and is not sent again after an HTTP
+ * 5xx; {@code get} shows whether the order was cancelled.
  */
 final class ShopifyOrderOperations implements OrderOperations {
+
+    /** {@code staffNote} of {@code orderCancel}: "Maximum length of 255 characters". */
+    static final int STAFF_NOTE_LENGTH = 255;
 
     private final ShopifyCommerceClient client;
 
@@ -93,12 +98,16 @@ final class ShopifyOrderOperations implements OrderOperations {
         return client.call(Capability.ORDER_CANCEL, () -> {
             client.ignoreForeign(request.scope());
             OrderCancelReason reason = reason(request.reason());
+            String staffNote = reason == OrderCancelReason.OTHER ? staffNote(request.reason()) : null;
             AdminMutations.OrderCancelMutation cancel = AdminMutations
                 .orderCancel(orderId, Boolean.TRUE.equals(request.restock()), reason)
                 .select(payload -> payload.jobResult(result -> result.done()
                     .order(order -> ShopifyMapping.order(order, ShopifyPageLimits.GET_LINES))));
             if (request.notifyCustomer() != null) {
                 cancel.notifyCustomer(request.notifyCustomer());
+            }
+            if (staffNote != null) {
+                cancel.staffNote(staffNote);
             }
             return client.execute(cancel).flatMap(payload -> {
                 var result = payload.jobResult();
@@ -111,19 +120,32 @@ final class ShopifyOrderOperations implements OrderOperations {
         });
     }
 
-    /** One of Shopify's reasons by its name in any case; without a reason, {@code OTHER}. */
-    private OrderCancelReason reason(String reason) {
+    /**
+     * Shopify's reason for the unified one, which is free text: a text that is the name of one of Shopify's
+     * reasons in any case ({@code CUSTOMER}, {@code DECLINED}, {@code FRAUD}, {@code INVENTORY}, {@code STAFF},
+     * {@code OTHER}) is that reason; any other text, and no text, is {@code OTHER}.
+     */
+    private static OrderCancelReason reason(String reason) {
         if (reason == null || reason.isBlank()) {
             return OrderCancelReason.OTHER;
         }
         try {
             OrderCancelReason known = OrderCancelReason.valueOf(reason.trim().toUpperCase(Locale.ROOT));
-            if (known != OrderCancelReason.UNKNOWN_TO_SDK) {
-                return known;
-            }
+            return known != OrderCancelReason.UNKNOWN_TO_SDK ? known : OrderCancelReason.OTHER;
         } catch (IllegalArgumentException e) {
-            // refused below
+            return OrderCancelReason.OTHER;
         }
-        throw client.invalid("reason", "must be one of CUSTOMER, DECLINED, FRAUD, INVENTORY, STAFF, OTHER");
+    }
+
+    /** The text of a reason that is none of Shopify's names: it is kept as the staff note of the cancellation. */
+    private String staffNote(String reason) {
+        if (reason == null || reason.isBlank() || reason.trim().equalsIgnoreCase(OrderCancelReason.OTHER.name())) {
+            return null;
+        }
+        if (reason.length() > STAFF_NOTE_LENGTH) {
+            throw client.invalid("reason", "is longer than the " + STAFF_NOTE_LENGTH + " characters of a staff note, where Shopify "
+                + "keeps a reason that is not one of CUSTOMER, DECLINED, FRAUD, INVENTORY, STAFF, OTHER");
+        }
+        return reason;
     }
 }

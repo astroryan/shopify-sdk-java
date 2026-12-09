@@ -50,6 +50,14 @@ final class ShopifyProductOperations implements ProductOperations {
     static final String DEFAULT_OPTION = "Title";
     static final String DEFAULT_OPTION_VALUE = "Default Title";
 
+    /**
+     * The search of a product list: every status the stored schema lists for the {@code status} term. The
+     * schema gives that term the default {@code active}, so a list without it would leave out the draft, the
+     * archived and the unlisted products. To confirm with a store: when the default turns out not to apply,
+     * a list without a search reads the same products without going through Shopify's search.
+     */
+    static final String EVERY_STATUS = "status:active,archived,draft,unlisted";
+
     private final ShopifyCommerceClient client;
 
     ShopifyProductOperations(ShopifyCommerceClient client) {
@@ -69,6 +77,7 @@ final class ShopifyProductOperations implements ProductOperations {
             client.ignoreForeign(query.scope());
             AdminQueries.ProductsQuery products = AdminQueries.products()
                 .first(ShopifyPageLimits.pageSize(query.pageSize(), ShopifyPageLimits.PRODUCTS))
+                .query(EVERY_STATUS)
                 .select(product -> ShopifyMapping.product(product, ShopifyPageLimits.LIST_VARIANTS, ShopifyPageLimits.LIST_IMAGES));
             if (query.cursor() != null) {
                 products.after(query.cursor());

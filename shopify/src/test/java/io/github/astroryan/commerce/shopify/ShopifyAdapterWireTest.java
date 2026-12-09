@@ -15,6 +15,7 @@ import io.github.astroryan.commerce.model.FulfillmentStatus;
 import io.github.astroryan.commerce.model.InventoryLevel;
 import io.github.astroryan.commerce.model.Order;
 import io.github.astroryan.commerce.model.PaymentStatus;
+import io.github.astroryan.commerce.model.ProductQuery;
 import io.github.astroryan.commerce.model.UpdateTracking;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.shopify.ext.ShopifyInventory;
@@ -198,6 +199,49 @@ class ShopifyAdapterWireTest {
         assertThat(sent.path("variables").path("reason").asText()).isEqualTo("CUSTOMER");
         assertThat(sent.path("variables").path("restock").asBoolean()).isTrue();
         assertThat(sent.path("variables").path("notifyCustomer").asBoolean(true)).isFalse();
+    }
+
+    /** {@code CancelOrder.reason} is free text for the merchant on every platform; Shopify's own reasons are six names. */
+    @Test
+    void aCancelReasonThatIsNoneOfShopifysNamesIsSentAsOtherWithTheTextAsTheStaffNote() {
+        enqueueContract("order-cancel", "01");
+        enqueueContract("order-cancel", "01");
+
+        client.orders().cancel("gid://shopify/Order/5002", CancelOrder.builder().reason("The customer ordered twice").build()).block();
+        client.orders().cancel("gid://shopify/Order/5002", CancelOrder.builder().reason(" fraud ").build()).block();
+
+        JsonNode freeText = mock.takeJson();
+        assertThat(freeText.path("query").asText()).contains("staffNote: $staffNote");
+        assertThat(freeText.path("variables").path("reason").asText()).isEqualTo("OTHER");
+        assertThat(freeText.path("variables").path("staffNote").asText()).isEqualTo("The customer ordered twice");
+        JsonNode named = mock.takeJson();
+        assertThat(named.path("variables").path("reason").asText()).isEqualTo("FRAUD");
+        assertThat(named.path("variables").has("staffNote")).isFalse();
+    }
+
+    @Test
+    void aCancelReasonLongerThanAStaffNoteIsRefusedBeforeAnyRequest() {
+        ValidationException failure = catchThrowableOfType(ValidationException.class, () -> client.orders()
+            .cancel("gid://shopify/Order/5002", CancelOrder.builder().reason("x".repeat(256)).build()).block());
+
+        assertThat(failure.fieldErrors()).extracting(FieldError::field).containsExactly("reason");
+        assertThat(mock.server.getRequestCount()).isZero();
+    }
+
+    /** The stored schema gives the {@code status} term of the product search the default {@code active}. */
+    @Test
+    void aProductListNamesEveryStatusSoThatDraftAndArchivedProductsAreListedToo() {
+        enqueueContract("paging-pages-and-list-all", "01");
+        enqueueContract("paging-pages-and-list-all", "02");
+
+        String cursor = client.products().list(ProductQuery.builder().pageSize(2).build()).block().nextCursor();
+        client.products().list(ProductQuery.builder().pageSize(2).cursor(cursor).build()).block();
+
+        JsonNode first = mock.takeJson();
+        assertThat(first.path("query").asText()).contains("products(first: $first, query: $query)");
+        assertThat(first.path("variables").path("query").asText()).isEqualTo("status:active,archived,draft,unlisted");
+        // a GraphQL cursor continues the search it came from only when the search is sent again
+        assertThat(mock.takeJson().path("variables").path("query").asText()).isEqualTo("status:active,archived,draft,unlisted");
     }
 
     @Test
