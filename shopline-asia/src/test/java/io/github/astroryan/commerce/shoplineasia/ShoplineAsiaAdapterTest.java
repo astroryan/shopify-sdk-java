@@ -672,6 +672,26 @@ class ShoplineAsiaAdapterTest {
     }
 
     @Test
+    @DisplayName("A status the generated enum does not know reads as UNKNOWN and stays as the platform wrote it in the extension")
+    void anUnknownStatusKeepsItsRawValueInTheExtension() {
+        merchant("zh-hant", "TWD", "TW");
+        answer("""
+            {"id": "o1", "status": "under_review", "currency_iso": "TWD",
+             "order_payment": {"status": "charged_back"},
+             "order_delivery": {"status": "lost_in_transit", "delivery_status": "in_orbit"}}""");
+
+        Order order = client.orders().get("o1").block(TIMEOUT);
+
+        assertThat(order.status()).isEqualTo(OrderStatus.UNKNOWN);
+        assertThat(order.paymentStatus()).isEqualTo(PaymentStatus.UNKNOWN);
+        ShoplineAsiaOrder extension = order.extension(ShoplineAsiaOrder.class).orElseThrow();
+        // Before the review these three were null: the generated enum had lost what the platform sent
+        assertThat(extension.rawStatus()).isEqualTo("under_review");
+        assertThat(extension.paymentStatus()).isEqualTo("charged_back");
+        assertThat(extension.deliveryStatus()).isEqualTo("lost_in_transit");
+    }
+
+    @Test
     @DisplayName("The adapter registers with Commerce, and the unified client gives the native clients of the store")
     void registersWithCommerce() {
         Commerce commerce = Commerce.of(shoplineAsia.adapter());

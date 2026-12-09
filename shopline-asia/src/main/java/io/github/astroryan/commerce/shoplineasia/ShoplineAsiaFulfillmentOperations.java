@@ -47,7 +47,7 @@ final class ShoplineAsiaFulfillmentOperations implements FulfillmentOperations {
         return support.callMany(Capability.FULFILLMENT_LIST, () -> support.facts().flatMapMany(facts ->
             orders.read(orderId)
                 .filter(order -> order.getOrderDelivery() != null
-                    && ShoplineAsiaStatuses.shipped(ShoplineAsiaSupport.raw(order.getOrderDelivery().getStatus())))
+                    && ShoplineAsiaStatuses.shipped(order.getOrderDelivery().getStatusRaw()))
                 .map(order -> mapper.fulfillment(order, facts.defaultLanguage()))));
     }
 
@@ -79,15 +79,15 @@ final class ShoplineAsiaFulfillmentOperations implements FulfillmentOperations {
                     .build()));
             if (request.trackingNumber() == null && request.trackingCompany() == null && request.trackingUrl() == null) {
                 return ship.map(answer -> Fulfillment.builder().store(support.store).id(orderId).orderId(orderId)
-                    .status(ShoplineAsiaStatuses.fulfillment(ShoplineAsiaSupport.raw(answer.getStatus())))
+                    .status(ShoplineAsiaStatuses.fulfillment(answer.getStatusRaw()))
                     .createdAt(ShoplineAsiaSupport.instant(answer.getUpdatedAt()))
-                    .extension(new ShoplineAsiaFulfillment(ShoplineAsiaSupport.raw(answer.getStatus()), null, null, null))
+                    .extension(new ShoplineAsiaFulfillment(answer.getStatusRaw(), null, null, null))
                     .build());
             }
             return support.facts().flatMap(facts ->
                 writeTracking(orderId, request.trackingNumber(), request.trackingCompany(), request.trackingUrl(), facts)
                     .flatMap(order -> ship.map(answer -> mapper.fulfillment(order, facts.defaultLanguage(),
-                        ShoplineAsiaSupport.raw(answer.getStatus()), ShoplineAsiaSupport.instant(answer.getUpdatedAt())))));
+                        answer.getStatusRaw(), ShoplineAsiaSupport.instant(answer.getUpdatedAt())))));
         });
     }
 

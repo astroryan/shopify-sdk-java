@@ -13,6 +13,13 @@ public final class {{classname}} {
     @JsonFormat(shape = JsonFormat.Shape.STRING)
 {{/isDecimal}}
     private {{{dataType}}} {{name}};
+{{#isEnumRef}}
+{{^isContainer}}
+
+    // {{{baseName}}} as the platform wrote it: a value without a constant reads as UNKNOWN_TO_SDK, and this keeps it
+    private transient String {{name}}Raw;
+{{/isContainer}}
+{{/isEnumRef}}
 {{/vars}}
 {{#vendorExtensions.x-commerce-nullable-members}}
 
@@ -26,6 +33,11 @@ public final class {{classname}} {
     private {{classname}}(Builder builder) {
 {{#vars}}
         this.{{name}} = builder.{{name}};
+{{#isEnumRef}}
+{{^isContainer}}
+        this.{{name}}Raw = builder.{{name}} == null ? null : builder.{{name}}.getValue();
+{{/isContainer}}
+{{/isEnumRef}}
 {{/vars}}
 {{#vendorExtensions.x-commerce-nullable-members}}
         Map<String, Object> sentAsNull = new java.util.LinkedHashMap<>();
@@ -49,6 +61,30 @@ public final class {{classname}} {
     public {{{dataType}}} {{getter}}() {
         return {{name}};
     }
+{{#isEnumRef}}
+{{^isContainer}}
+
+    /**
+     * {@code {{{baseName}}}} as the platform wrote it, also when it is a value this version of the SDK has no
+     * constant for and {@link #{{getter}}()} is {@code UNKNOWN_TO_SDK}; null when the member is absent.
+     */
+    public String {{getter}}Raw() {
+        return {{name}}Raw;
+    }
+
+    @JsonSetter("{{{baseName}}}")
+    private void {{name}}FromJson(String raw) {
+        this.{{name}}Raw = raw;
+        this.{{name}} = raw == null ? null : {{{dataType}}}.fromValue(raw);
+    }
+
+    // Written as it was read, so that a value without a constant survives a copy of the model
+    @JsonGetter("{{{baseName}}}")
+    private String {{name}}ForJson() {
+        return {{name}}Raw != null ? {{name}}Raw : ({{name}} == null ? null : {{name}}.getValue());
+    }
+{{/isContainer}}
+{{/isEnumRef}}
 {{/vars}}
 {{#vendorExtensions.x-commerce-nullable-members}}
 

@@ -176,7 +176,8 @@ final class ShoplineAsiaSupport {
 
     /**
      * A generated enum as the platform wrote it; null for a value this version of the SDK does not
-     * know, which the generated enum cannot keep.
+     * know, which the generated enum cannot keep. Only for an enum inside a list: a single enum
+     * member of a generated model has a {@code get…Raw()} that keeps the unknown value too.
      */
     static String raw(Enum<?> constant) {
         // The generated enums print the platform's value, and "null" for UNKNOWN_TO_SDK

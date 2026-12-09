@@ -46,9 +46,10 @@ final class ShoplineAsiaOrderMapper {
         OrderDelivery delivery = order.getOrderDelivery();
         OrderPayment payment = order.getOrderPayment();
         OrderDeliveryAddress address = order.getDeliveryAddress();
-        String rawStatus = ShoplineAsiaSupport.raw(order.getStatus());
-        String paymentStatus = payment == null ? null : ShoplineAsiaSupport.raw(payment.getStatus());
-        String deliveryStatus = delivery == null ? null : ShoplineAsiaSupport.raw(delivery.getStatus());
+        // The values as the platform wrote them, also one the generated enum has no constant for
+        String rawStatus = order.getStatusRaw();
+        String paymentStatus = payment == null ? null : payment.getStatusRaw();
+        String deliveryStatus = delivery == null ? null : delivery.getStatusRaw();
         List<OrderLine> lines = new ArrayList<>();
         if (order.getSubtotalItems() != null) {
             order.getSubtotalItems().forEach(item -> lines.add(line(item, language)));
@@ -70,9 +71,9 @@ final class ShoplineAsiaOrderMapper {
             .createdAt(ShoplineAsiaSupport.instant(order.getCreatedAt()))
             .updatedAt(ShoplineAsiaSupport.instant(order.getUpdatedAt()))
             .extension(new ShoplineAsiaOrder(rawStatus, paymentStatus, deliveryStatus,
-                delivery == null ? null : ShoplineAsiaSupport.raw(delivery.getDeliveryStatus()),
-                ShoplineAsiaSupport.raw(order.getCreatedBy()),
-                order.getOrderSource() == null ? null : ShoplineAsiaSupport.raw(order.getOrderSource().getType()),
+                delivery == null ? null : delivery.getDeliveryStatusRaw(),
+                order.getCreatedByRaw(),
+                order.getOrderSource() == null ? null : order.getOrderSource().getTypeRaw(),
                 order.getRefOrderId(), order.getInvoice() == null ? null : order.getInvoice().getInvoiceNumber(),
                 order.getParentOrderId(), address == null ? null : address.getDistrict(),
                 address == null ? null : address.getLayer1(), address == null ? null : address.getLayer2(),
@@ -83,7 +84,7 @@ final class ShoplineAsiaOrderMapper {
     /** The delivery of the order as its fulfillment, in the state the order shows. */
     Fulfillment fulfillment(io.github.astroryan.commerce.shoplineasia.openapi.model.Order order, String language) {
         OrderDelivery delivery = order.getOrderDelivery();
-        return fulfillment(order, language, delivery == null ? null : ShoplineAsiaSupport.raw(delivery.getStatus()),
+        return fulfillment(order, language, delivery == null ? null : delivery.getStatusRaw(),
             delivery == null ? null : ShoplineAsiaSupport.instant(delivery.getShippedAt()));
     }
 
@@ -99,14 +100,14 @@ final class ShoplineAsiaOrderMapper {
             .trackingUrl(data == null ? null : data.getUrl())
             .createdAt(shippedAt)
             .extension(new ShoplineAsiaFulfillment(deliveryStatus,
-                delivery == null ? null : ShoplineAsiaSupport.raw(delivery.getDeliveryStatus()),
+                delivery == null ? null : delivery.getDeliveryStatusRaw(),
                 delivery == null ? null : delivery.getDeliveryOptionId(),
                 delivery == null ? null : delivery.getPlatform()))
             .build();
     }
 
     private OrderLine line(OrderItem item, String language) {
-        String itemType = ShoplineAsiaSupport.raw(item.getItemType());
+        String itemType = item.getItemTypeRaw();
         String variantId = item.getItemVariationKey() != null && !item.getItemVariationKey().isBlank()
             ? item.getItemVariationKey()
             // A product without variations is its own variant; an addon product or a gift has no variant

@@ -113,6 +113,14 @@ class GeneratedClientOnCoreTest {
         assertThat(response.body().getProducts().get(0).getTitle()).isEqualTo("Shirt");
         // The core's mapper and the generated enum agree on a value the SDK does not know
         assertThat(response.body().getProducts().get(1).getStatus()).isEqualTo(GetProductsStatus.UNKNOWN_TO_SDK);
+        // and the model keeps what the platform wrote, for a known value and for an unknown one
+        assertThat(response.body().getProducts().get(0).getStatusRaw()).isEqualTo("active");
+        assertThat(response.body().getProducts().get(1).getStatusRaw()).isEqualTo("frozen");
+        // also through a copy of the model with the SDK's mapper, as an adapter makes it
+        var copied = CommerceJson.mapper().convertValue(response.body(), GetProductsResponse.class);
+        assertThat(copied.getProducts().get(1).getStatusRaw()).isEqualTo("frozen");
+        assertThat(copied.getProducts().get(1).getStatus()).isEqualTo(GetProductsStatus.UNKNOWN_TO_SDK);
+        assertThat(copied).isEqualTo(response.body());
 
         RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
         assertThat(request.getMethod()).isEqualTo("GET");
