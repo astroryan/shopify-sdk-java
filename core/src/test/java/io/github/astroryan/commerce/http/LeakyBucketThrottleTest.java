@@ -207,6 +207,30 @@ class LeakyBucketThrottleTest {
         assertThat(limiter.getRefillRate()).isEqualTo(1);
     }
 
+    // Re-review of 2026-12-10: the header's level was stored with the time of the acquisition, so the next
+    // acquire restored the seconds the request had taken on top of a level that already counted them
+    @Test
+    @DisplayName("Should count the time from the header's arrival once the platform has reported its level")
+    void theLevelOfAHeaderIsTheLevelAtItsArrival() {
+        AtomicLong clock = new AtomicLong();
+        LeakyBucketThrottle limiter = new LeakyBucketThrottle("test", 40, 2, LeakyBucketThrottle.DEFAULT_MAX_WAIT, clock::get);
+        assertThat(limiter.tryAcquire()).isTrue();
+
+        // The request takes five seconds, and its response says that nothing is left
+        clock.addAndGet(Duration.ofSeconds(5).toNanos());
+        limiter.updateFromHeaders(0, 40);
+
+        assertThat(limiter.getAvailableTokens()).isZero();
+        assertThat(limiter.tryAcquire()).isFalse();
+        // Permits come back at the bucket's rate from the moment of the header
+        clock.addAndGet(Duration.ofMillis(400).toNanos());
+        assertThat(limiter.tryAcquire()).isFalse();
+        clock.addAndGet(Duration.ofMillis(100).toNanos());
+        assertThat(limiter.getAvailableTokens()).isEqualTo(1);
+        clock.addAndGet(Duration.ofSeconds(2).toNanos());
+        assertThat(limiter.getAvailableTokens()).isEqualTo(5);
+    }
+
     @Test
     @DisplayName("Should fail at the deadline when a throttle update empties the bucket while a request waits")
     void failsAtDeadlineWhenBucketIsEmptiedWhileWaiting() {

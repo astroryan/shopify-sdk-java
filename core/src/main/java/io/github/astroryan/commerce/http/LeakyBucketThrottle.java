@@ -238,13 +238,16 @@ public class LeakyBucketThrottle implements Throttle {
     }
 
     /**
-     * Updates the bucket from a platform's call-limit header (used and maximum calls).
+     * Updates the bucket from a platform's call-limit header (used and maximum calls). What the
+     * platform reports is the level at this moment: restoring starts again from now, so the time a
+     * request took is not restored on top of a level that already accounts for it.
      */
     public void updateFromHeaders(int remainingRequests, int maxRequests) {
         if (remainingRequests >= 0 && maxRequests > 0) {
             // Update tokens based on actual API response
             int newTokens = Math.min(remainingRequests, capacity);
-            level.updateAndGet(current -> new Level(newTokens, current.refilledAt()));
+            // The permits and the time of the observation in one step, as everywhere else
+            level.set(new Level(newTokens, nanoTime.getAsLong()));
 
             log.debug("Rate limiter '{}' updated from headers: {} remaining of {} max, set to {} tokens",
                 name, remainingRequests, maxRequests, newTokens);
