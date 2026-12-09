@@ -2,3 +2,6 @@
    filtered by its ID with nothing in it. The specification (shopline-global/spec/openapi-v20260901.json) has no such
    example of get-orders; the shape is the one of get-customers' example "The queried customer does not exist"
    ({"customers": []})
+02 to 06 written by hand 2026-12-09, the same answer: get-orders documents "fulfillment_status" with the default
+   "unshipped" and "hidden_order" with the default "false" and no value for all, so the adapter asks once for each of
+   the six combinations before it says that the order does not exist

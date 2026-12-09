@@ -241,6 +241,10 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
         server.enqueue(json(200, "{\"orders\":[]}").setHeader("link",
             "<https://acme.myshopline.com/admin/openapi/v20260901/orders.json?limit=100&page_info=next-1>; rel=\"next\""));
         server.enqueue(json(200, "{\"orders\":[]}"));
+        // the five other slices of the list, which the second call passes over because they are empty
+        for (int i = 0; i < 5; i++) {
+            server.enqueue(json(200, "{\"orders\":[]}"));
+        }
         CommerceClient client = client();
         OrderQuery query = OrderQuery.builder().createdAfter(Instant.parse("2024-10-21T03:32:55Z")).status(OrderStatus.OPEN)
             .pageSize(500).build();
@@ -255,6 +259,100 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
         RecordedRequest second = takeRequest();
         assertThat(second.getRequestUrl().queryParameterNames()).containsExactlyInAnyOrder("limit", "page_info");
         assertThat(second.getRequestUrl().queryParameter("page_info")).isEqualTo("next-1");
+        // The first request of a later slice has the filters of the query again
+        RecordedRequest third = takeRequest();
+        assertThat(third.getRequestUrl().queryParameter("status")).isEqualTo("open");
+        assertThat(third.getRequestUrl().queryParameter("created_at_min")).isEqualTo("2024-10-21T03:32:55Z");
+        assertThat(third.getRequestUrl().queryParameter("fulfillment_status")).isEqualTo("partial");
+        assertThat(server.getRequestCount()).isEqualTo(7);
+    }
+
+    private static String orders(String... ids) {
+        return "{\"orders\":[" + String.join(",", java.util.Arrays.stream(ids).map(id -> "{\"id\":\"" + id + "\",\"name\":\"TU-" + id
+            + "\",\"status\":\"open\",\"currency\":\"USD\",\"created_at\":\"2024-10-21T11:32:56+08:00\",\"line_items\":[]}").toList()) + "]}";
+    }
+
+    /**
+     * The stored specification gives {@code fulfillment_status} the default {@code unshipped} and
+     * {@code hidden_order} the default {@code false}, and neither a value for "all": a list that names neither
+     * leaves out every shipped and every archived order.
+     */
+    @Test
+    void anUnfilteredOrderListReadsTheOrdersOfEveryShipmentStateArchivedOrNot() throws Exception {
+        server.enqueue(json(200, orders("unshipped-1")));
+        server.enqueue(json(200, orders()));
+        server.enqueue(json(200, orders("shipped-1")));
+        server.enqueue(json(200, orders()));
+        server.enqueue(json(200, orders()));
+        server.enqueue(json(200, orders("shipped-and-archived-1")));
+
+        List<Order> all = client().orders().listAll(OrderQuery.builder().build()).collectList().block(TIMEOUT);
+
+        assertThat(all).extracting(Order::id).containsExactly("unshipped-1", "shipped-1", "shipped-and-archived-1");
+        assertThat(server.getRequestCount()).isEqualTo(6);
+        List<String> asked = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            RecordedRequest request = takeRequest();
+            assertThat(request.getRequestUrl().queryParameter("status")).isEqualTo("any");
+            asked.add(request.getRequestUrl().queryParameter("fulfillment_status") + " " + request.getRequestUrl().queryParameter("hidden_order"));
+        }
+        assertThat(asked).containsExactly("unshipped false", "partial false", "shipped false",
+            "unshipped true", "partial true", "shipped true");
+    }
+
+    @Test
+    void anOrderThatIsShippedAndArchivedIsFoundByItsId() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            server.enqueue(json(200, orders()));
+        }
+        server.enqueue(json(200, orders("21066966839327957070363424")));
+
+        Order order = client().orders().get("21066966839327957070363424").block(TIMEOUT);
+
+        assertThat(order).as("the order is in the last of the six states the list is asked for").isNotNull();
+        assertThat(order.id()).isEqualTo("21066966839327957070363424");
+        RecordedRequest last = null;
+        for (int i = 0; i < 6; i++) {
+            last = takeRequest();
+            assertThat(last.getRequestUrl().queryParameter("ids")).isEqualTo("21066966839327957070363424");
+        }
+        assertThat(last.getRequestUrl().queryParameter("fulfillment_status")).isEqualTo("shipped");
+        assertThat(last.getRequestUrl().queryParameter("hidden_order")).isEqualTo("true");
+    }
+
+    @Test
+    void anOrderInTheFirstStateIsFoundWithOneRequestAndAMissingOneIsEmptyAfterSix() {
+        server.enqueue(json(200, orders("o-1")));
+        for (int i = 0; i < 6; i++) {
+            server.enqueue(json(200, orders()));
+        }
+        CommerceClient client = client();
+
+        assertThat(client.orders().get("o-1").block(TIMEOUT)).isNotNull();
+        assertThat(server.getRequestCount()).isEqualTo(1);
+        assertThat(client.orders().get("o-missing").block(TIMEOUT)).isNull();
+        assertThat(server.getRequestCount()).isEqualTo(7);
+    }
+
+    /**
+     * The stored specification gives {@code combined_listing_role} of the product list the default
+     * {@code child,no_role}: a list that does not name the parameter leaves out the parent products.
+     */
+    @Test
+    void anUnfilteredProductListAsksForTheParentsOfCombinedListingsToo() throws Exception {
+        server.enqueue(json(200, SHOP));
+        server.enqueue(json(200, "{\"products\":[]}").setHeader("link",
+            "<https://acme.myshopline.com/admin/openapi/v20260901/products/products.json?limit=50&page_info=next-1>; rel=\"next\""));
+        server.enqueue(json(200, "{\"products\":[]}"));
+        CommerceClient client = client();
+
+        String cursor = client.products().list(io.github.astroryan.commerce.model.ProductQuery.builder().build()).block(TIMEOUT).nextCursor();
+        client.products().list(io.github.astroryan.commerce.model.ProductQuery.builder().cursor(cursor).build()).block(TIMEOUT);
+
+        takeRequest();
+        assertThat(takeRequest().getRequestUrl().queryParameter("combined_listing_role")).isEqualTo("parent,child,no_role");
+        // the cursor holds the filter
+        assertThat(takeRequest().getRequestUrl().queryParameterNames()).containsExactly("page_info");
     }
 
     @Test
@@ -282,6 +380,10 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
         server.enqueue(json(200, orderPage.formatted("o-1")).setHeader("link",
             "<https://acme.myshopline.com/admin/openapi/v20260901/orders.json?limit=100&page_info=next-1>; rel=\"next\""));
         server.enqueue(json(200, orderPage.formatted("o-2")));
+        // the partly shipped, the shipped and the archived orders: none
+        for (int i = 0; i < 5; i++) {
+            server.enqueue(json(200, "{\"orders\":[]}"));
+        }
         server.enqueue(json(200, "{\"refunds\":[]}"));
         storeToken("token-1");
         Instant since = Instant.parse("2024-10-01T00:00:00Z");
@@ -326,8 +428,9 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
             "{\"product\":{\"title\":\"Linen shirt\",\"body_html\":\"<p>Washed linen.</p>\",\"status\":\"draft\",\"subtitle\":\"Summer 2027\","
                 + "\"spu\":\"LS\",\"options\":[{\"name\":\"Size\"}],"
                 + "\"variants\":[{\"sku\":\"LS-01\",\"price\":\"39.00\",\"inventory_policy\":\"continue\",\"option1\":\"M\"}]}}"));
-        takeRequest();
-        takeRequest();
+        for (int i = 0; i < 7; i++) {
+            takeRequest();
+        }
         assertThat(takeRequest().getPath()).isEqualTo("/admin/openapi/v20260901/orders/o-1/refunds.json");
     }
 

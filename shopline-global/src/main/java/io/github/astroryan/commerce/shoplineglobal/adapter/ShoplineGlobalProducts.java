@@ -44,6 +44,13 @@ final class ShoplineGlobalProducts implements ProductOperations {
     /** {@code options}: "Maximum size: 5". */
     static final int MOST_OPTIONS = 5;
 
+    /**
+     * {@code combined_listing_role} of the product list for "every product". The specification gives the
+     * parameter the default {@code child,no_role}, which leaves out the parent product of a combined listing;
+     * this is the default with the third value the parameter has.
+     */
+    static final String EVERY_COMBINED_LISTING_ROLE = "parent,child,no_role";
+
     private final ShoplineGlobalContext context;
 
     ShoplineGlobalProducts(ShoplineGlobalContext context) {
@@ -59,7 +66,11 @@ final class ShoplineGlobalProducts implements ProductOperations {
                 .map(response -> ShoplineGlobalProductMapper.product(context, response.getProduct(), currency))));
     }
 
-    /** One page of at most 50 products; the cursor is the {@code page_info} of SHOPLINE's {@code link} header. */
+    /**
+     * One page of at most 50 products; the cursor is the {@code page_info} of SHOPLINE's {@code link} header,
+     * and a request with a cursor carries no filter, because the cursor holds them. The first page names
+     * every role of a combined listing ({@link #EVERY_COMBINED_LISTING_ROLE}).
+     */
     @Override
     public Mono<Page<Product>> list(ProductQuery query) {
         return context.mono(Capability.PRODUCT_LIST, () -> {
@@ -67,6 +78,7 @@ final class ShoplineGlobalProducts implements ProductOperations {
             GetProductsRequest request = GetProductsRequest.builder()
                 .limit(ShoplineGlobalPagingLimits.limit(query.pageSize(), ShoplineGlobalPagingLimits.PRODUCTS))
                 .pageInfo(query.cursor())
+                .combinedListingRole(query.cursor() == null ? EVERY_COMBINED_LISTING_ROLE : null)
                 .build();
             return context.currency().flatMap(currency -> context.api.product().getProductsWithResponse(request)
                 .map(response -> {

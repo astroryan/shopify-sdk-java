@@ -1,1 +1,1 @@
-{"method": "GET", "path": "/admin/openapi/v20260901/products/products.json", "query": {"limit": "2"}, "headers": {"Authorization": "Bearer contract-token"}}
+{"method": "GET", "path": "/admin/openapi/v20260901/products/products.json", "query": {"limit": "2", "combined_listing_role": "parent,child,no_role"}, "headers": {"Authorization": "Bearer contract-token"}}
