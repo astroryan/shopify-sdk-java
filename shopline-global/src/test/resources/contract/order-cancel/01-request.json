@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/orders/21066966839327957070363425/cancel.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"cancel_reason": "customer", "restock": true, "email": false}}

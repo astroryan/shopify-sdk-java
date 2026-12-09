@@ -1,0 +1,3 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/orders/21066966839327957070363426/fulfillments/22067011542659047173883426/update_tracking.json",
+ "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"fulfillment": {"tracking_info_list": [{"tracking_number": "SDK-CONTRACT-2"}]}}}

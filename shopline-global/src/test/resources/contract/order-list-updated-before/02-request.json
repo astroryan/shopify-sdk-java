@@ -1,0 +1,2 @@
+{"method": "GET", "path": "/admin/openapi/v20260901/orders.json", "query": {"status": "any", "updated_at_max": "2024-10-24T06:01:24Z"},
+ "headers": {"Authorization": "Bearer contract-token"}}

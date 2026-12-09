@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/inventory_levels/set.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"inventory_item_id": "7499994235886367103", "location_id": "5421703880295066100", "available": 7}}

@@ -1,0 +1,2 @@
+{"method": "PUT", "path": "/admin/openapi/v20260901/products/variants/18074999942357493081752925.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"variant": {"sku": "sdk-contract-sku-updated"}}}

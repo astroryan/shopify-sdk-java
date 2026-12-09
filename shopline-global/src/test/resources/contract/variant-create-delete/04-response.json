@@ -1,0 +1,2 @@
+{"status": 201, "headers": {"traceId": "contract-trace-04"},
+ "body": {"variant": {"barcode": "", "compare_at_price": null, "created_at": "2026-04-27T20:44:30-11:00", "id": "18074999942357493081762926", "inventory_item_id": "7499994235886367104", "inventory_policy": "deny", "inventory_tracker": true, "option1": "L", "price": "12.00", "product_id": "16074999942357157537392925", "required_shipping": true, "sku": "sdk-contract-sku-2", "taxable": true, "updated_at": "2026-04-27T20:44:30-11:00", "weight": "0.00", "weight_unit": "kg"}}}

@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/customers.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"customer": {"email": "sdk-contract-customer@example.com", "first_name": "Sdk", "last_name": "Contract", "tags": "sdk-contract"}}}

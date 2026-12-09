@@ -1,0 +1,6 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example "Get orders" of get-orders: its one order as an open, paid and shipped one, shortened to the fields
+   the adapter reads, personal data replaced
+02 the same order, which is open: the request filters with status=open

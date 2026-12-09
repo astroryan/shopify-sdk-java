@@ -1,0 +1,7 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+PAGING = docs https://developer.shopline.com/docs/apps/api-instructions-for-use/paging-mechanism 2026-12-09
+
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed
+02 SPEC, example "Get products by product IDs" of get-products, its products shortened to ones without options and
+   media; the "link" header as PAGING describes it, with a page_info value written by hand. The next page is never asked for

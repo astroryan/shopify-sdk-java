@@ -1,0 +1,2 @@
+{"status": 200, "headers": {"traceId": "contract-trace-01"},
+ "body": {"webhook": {"address": "https://sdk-contract.example/webhooks/shopline-global", "api_version": "v20260901", "created_at": "2025-02-13T17:01:29+08:00", "id": 45852, "topic": "orders/create", "updated_at": "2025-02-13T17:01:32+08:00"}}}

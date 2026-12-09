@@ -1,0 +1,12 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed
+02 SPEC, example "Create a product" of create-a-product, with the title, option and variant of the scenario's request
+03 SPEC, example "Get all the information about a product" of get-a-product, for the product of 02, shortened. It is
+   read before the variant is created, for the names of the product's options
+04 SPEC, example "Create a variant" of create-a-variant (status 201), for the variant of the scenario's request
+05 as 03, with the variant of 04: the variants are listed from their product
+06 SPEC: delete-a-variant has no example; its response body ({"code", "message"}) is not read
+07 as 03: the product without the deleted variant
+08 SPEC: delete-a-product declares no response body

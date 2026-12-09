@@ -1,0 +1,2 @@
+{"method": "GET", "path": "/admin/openapi/v20260901/inventory_levels.json", "query": {"inventory_item_ids": "7499977528863367103"},
+ "headers": {"Authorization": "Bearer contract-token"}}

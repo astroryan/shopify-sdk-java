@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/orders/21066966839327957070363426/fulfillments.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"fulfillment": {"tracking_info_list": [{"tracking_number": "SDK-CONTRACT-1", "tracking_company": "DHL"}]}}}

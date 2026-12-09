@@ -6,6 +6,7 @@ plugins {
     id 'commerce.publish'
     id 'commerce.live-test'
     id 'commerce.openapi-client'
+    id 'commerce.graphql-client'
 }
 
 description = 'Commerce SDK for SHOPLINE global (*.myshopline.com)'
@@ -14,6 +15,23 @@ dependencies {
     api project(':core')
 
     testImplementation testFixtures(project(':core'))
+    // Validates the generated Storefront documents against spec/storefront-v20260901.json
+    testImplementation "com.graphql-java:graphql-java:${graphqlJavaVersion}"
+}
+
+// The Storefront GraphQL client, generated from the published introspection result. The schema has no
+// interface for the error objects of its mutation payloads (CartUserError, CustomerUserError, … are plain
+// objects) and SHOPLINE has no idempotency key, so neither option of the plugin is set.
+graphQlClients {
+    clients {
+        storefront {
+            schema = file('spec/storefront-v20260901.json')
+            packageName = 'io.github.astroryan.commerce.shoplineglobal.storefront.v20260901'
+            clientName = 'Storefront'
+            // Both are JSON numbers of money and quantities; every other custom scalar is read as a String
+            scalars = ['Decimal': 'java.math.BigDecimal', 'Double': 'java.math.BigDecimal']
+        }
+    }
 }
 
 // Repairs of spec/openapi-v20260901.json that are structural; spec/PROVENANCE.md lists what the file lacks.
