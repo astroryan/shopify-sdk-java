@@ -1,6 +1,14 @@
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.node.JsonNodeFactory
+import com.fasterxml.jackson.databind.node.ObjectNode
+import io.github.astroryan.commerce.buildlogic.openapi.CommonRules
+import io.github.astroryan.commerce.buildlogic.openapi.NormaliserRules
+import io.github.astroryan.commerce.buildlogic.openapi.Specs
+
 plugins {
     id 'commerce.publish'
     id 'commerce.live-test'
+    id 'commerce.openapi-client'
 }
 
 description = 'Commerce SDK for Cafe24'
@@ -9,4 +17,203 @@ dependencies {
     api project(':core')
 
     testImplementation testFixtures(project(':core'))
+}
+
+/**
+ * Repairs of the operations embedded in Cafe24's reference pages (spec/PROVENANCE.md). The reference
+ * declares a type for every field and shows one example per request and response, and the two disagree
+ * in about a thousand places. The example is what a mall sends, so the example decides. Each kind of
+ * repair is shown on one named operation by Cafe24SpecDefectsTest, and Cafe24SpecExamplesTest reads
+ * every example with the generated classes.
+ */
+class Cafe24Rules implements NormaliserRules {
+
+    /** On a schema that an example has reshaped; a second, different shape makes it a value of any type. */
+    private static final String SHAPED = 'x-cafe24-shaped'
+    private static final String ANY = 'x-cafe24-any'
+    /** On a date schema: whether the examples confirm its format. */
+    private static final String DATE = 'x-cafe24-date'
+    private static final Map<String, String> DATE_FORMATS = [
+            'date-time': /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})/,
+            'date'     : /\d{4}-\d{2}-\d{2}/]
+
+    /** The Front API: its operations declare OAuth scopes but are called with the Front API key. */
+    @Input
+    boolean front = false
+
+    @Override
+    void apply(ObjectNode spec) {
+        // The version header is added by the call pipeline
+        CommonRules.removeHeaderParameters(spec, 'X-Cafe24-Api-Version')
+        // The host is the mall's (Cafe24Urls); the server URL names a variable that it does not declare
+        spec.remove('servers')
+        if (front) {
+            spec.withObjectProperty('components').putObject('securitySchemes')
+                    .putObject('frontKey').put('type', 'http').put('scheme', 'basic')
+        }
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            if (front) {
+                operation.putArray('security').addObject().putArray('frontKey')
+            }
+            JsonNode body = operation.path('requestBody').path('content').path('application/json')
+            shapeAsExample(body, 'schema', body.get('example'), false)
+            operation.path('responses').each { JsonNode response ->
+                JsonNode media = response.path('content').path('application/json')
+                shapeAsExample(media, 'schema', media.get('example'), true)
+            }
+            addPartialFailures(operation.path('responses'))
+        }
+        // A date format stays only where an example confirms it: 15 % of the examples of "date-time"
+        // fields are something else ("2023-05-14 11:20:37", "2018-06-20", "null"). Filters lose it too:
+        // they accept the short form "2026-12-01", which a typed date-time could not send.
+        Specs.forEachSchema(spec) { ObjectNode schema ->
+            String format = schema.path('format').asText()
+            // "uri" goes as well: the examples hold placeholders such as https://{domain}/... that are no URI
+            if (format == 'uri' || (DATE_FORMATS.containsKey(format) && !schema.path(DATE).asBoolean())) {
+                schema.remove('format')
+            }
+        }
+    }
+
+    /**
+     * Where the declared type and the example disagree, the schema takes the shape of the example:
+     * a list typed as the object of one element becomes an array of it; money typed number and written
+     * as a string becomes a decimal string; any other JSON type that the declared one could not read
+     * (an object typed string, a string typed integer or boolean, a number typed object, an integer
+     * beyond 32 bits) becomes the type of the example. A number shown for a declared string is left:
+     * a string reads either.
+     *
+     * In a response, an "array of strings" that the example does not show is not trusted either: it is
+     * the reference's type for every array it does not describe, sub-resources returned by "embed"
+     * (an order's items, receivers, buyer) among them. It becomes a value of any type.
+     */
+    private void shapeAsExample(JsonNode holder, String field, JsonNode example, boolean response) {
+        if (!(holder instanceof ObjectNode) || !(holder.get(field) instanceof ObjectNode) || holder.get(field).has(ANY)) {
+            return
+        }
+        ObjectNode schema = holder.get(field)
+        String type = schema.path('type').asText()
+        String format = schema.path('format').asText()
+        boolean undescribed = response && type == 'array' && schema.path('items').path('type').asText() == 'string' &&
+                !schema.path('items').has('enum')
+        if (example == null || example.isNull()) {
+            if (undescribed) {
+                replace(holder, field, any())
+            }
+        } else if (example.isArray()) {
+            if (example.isEmpty()) {
+                // An empty array says nothing about the elements, and is also how an empty object is written
+                if (type != 'array') {
+                    replace(holder, field, any())
+                } else if (undescribed) {
+                    schema.set('items', any())
+                }
+                return
+            }
+            if (type != 'array') {
+                schema = replace(holder, field, array(schema.has('properties') ? schema : shapeOf(example.get(0))))
+            }
+            example.each { JsonNode element -> shapeAsExample(schema, 'items', element, response) }
+        } else if (example.isObject()) {
+            if (type == 'array' && schema.path('items').has('properties')) {
+                schema = replace(holder, field, schema.get('items'))
+            } else if (!schema.has('properties') && type != 'object') {
+                schema = replace(holder, field, shapeOf(example))
+            }
+            Specs.fields(schema.get('properties')).each { property ->
+                shapeAsExample(schema.get('properties'), property.key, example.get(property.key), response)
+            }
+        } else if (example.isTextual() && (type == 'number' || format.startsWith('$') || format == 'number')) {
+            // "1100.00" is money; "5.5cm" under a declared number is text
+            schema.put('type', 'string')
+            if (example.asText() ==~ /-?\d+(\.\d+)?|/ && (type == 'number' || format != '')) {
+                schema.put('format', 'number')
+            } else {
+                schema.remove('format')
+            }
+        } else if (type in ['array', 'object'] || (example.isTextual() && type in ['integer', 'boolean'])) {
+            replace(holder, field, shapeOf(example))
+        } else if (type == 'integer' && example.isIntegralNumber() && !example.canConvertToInt()) {
+            schema.put('format', 'int64')
+        } else if (DATE_FORMATS.containsKey(format) && example.isTextual()) {
+            boolean confirmed = example.asText() ==~ DATE_FORMATS[format]
+            if (!confirmed || !schema.has(DATE)) {
+                schema.put(DATE, confirmed)
+            }
+        }
+    }
+
+    private ObjectNode replace(JsonNode holder, String field, ObjectNode replacement) {
+        JsonNode old = holder.get(field)
+        // Two examples of one field with different shapes: only a value of any type reads both
+        ObjectNode schema = old.has(SHAPED) ? any() : replacement.put(SHAPED, true)
+        if (old.has('description') && !schema.has('description')) {
+            schema.set('description', old.get('description'))
+        }
+        holder.set(field, schema)
+        return schema
+    }
+
+    private ObjectNode any() {
+        return JsonNodeFactory.instance.objectNode().put(ANY, true)
+    }
+
+    private ObjectNode array(ObjectNode items) {
+        ObjectNode array = JsonNodeFactory.instance.objectNode().put('type', 'array')
+        array.set('items', items)
+        return array
+    }
+
+    /** The schema of a value the reference gives no usable schema for; an object becomes a map. */
+    private ObjectNode shapeOf(JsonNode value) {
+        ObjectNode schema = JsonNodeFactory.instance.objectNode()
+        if (value.isTextual()) {
+            schema.put('type', 'string')
+        } else if (value.isIntegralNumber()) {
+            schema.put('type', 'integer').put('format', 'int64')
+        } else if (value.isNumber()) {
+            schema.put('type', 'number')
+        } else if (value.isBoolean()) {
+            schema.put('type', 'boolean')
+        } else if (value.isObject()) {
+            schema.put('type', 'object').put('additionalProperties', true)
+        } else if (value.isArray()) {
+            return array(value.isEmpty() ? any() : shapeOf(value.get(0)))
+        }
+        return schema
+    }
+
+    /**
+     * A bulk call that succeeds in part answers 207 with the results and "errors". The generated method
+     * returns the type of the 200 or 201 response, so that type gets the "errors" of the 207.
+     */
+    private void addPartialFailures(JsonNode responses) {
+        JsonNode errors = responses.path('207').path('content').path('application/json').path('schema').path('properties').path('errors')
+        String main = Specs.fields(responses).collect { it.key }.findAll { it.startsWith('2') }.min()
+        JsonNode properties = responses.path(main ?: '').path('content').path('application/json').path('schema').path('properties')
+        if (errors instanceof ObjectNode && properties instanceof ObjectNode && !properties.has('errors')) {
+            properties.set('errors', errors.deepCopy())
+        }
+    }
+}
+
+openApiClients {
+    admin {
+        spec = file('spec/admin-2026-09-01.json')
+        rules = new Cafe24Rules()
+        packageName = 'io.github.astroryan.commerce.cafe24.admin.v2026_09_01'
+        clientName = 'Cafe24AdminApi'
+    }
+    front {
+        spec = file('spec/front-2026-09-01.json')
+        rules = new Cafe24Rules(front: true)
+        packageName = 'io.github.astroryan.commerce.cafe24.front.v2026_09_01'
+        clientName = 'Cafe24FrontApi'
+    }
+    customer {
+        spec = file('spec/customer-2026-09-01.json')
+        rules = new Cafe24Rules()
+        packageName = 'io.github.astroryan.commerce.cafe24.customer.v2026_09_01'
+        clientName = 'Cafe24CustomerApi'
+    }
 }
