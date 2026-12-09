@@ -34,6 +34,11 @@ public class InMemoryTokenStore implements TokenStore {
     }
 
     @Override
+    public Mono<Boolean> deleteIfUnchanged(StoreRef store, StoreToken expected) {
+        return Mono.fromSupplier(() -> expected != null && tokens.remove(store, expected));
+    }
+
+    @Override
     public Mono<StoreToken> refreshExclusively(StoreRef store, StoreToken seen,
                                                Function<StoreToken, Mono<StoreToken>> refresher) {
         return Mono.defer(() -> refreshes.computeIfAbsent(store, key -> Mono
@@ -43,7 +48,10 @@ public class InMemoryTokenStore implements TokenStore {
                     // Refreshed (or deleted) by another caller since this one looked
                     return Mono.justOrEmpty(stored);
                 }
-                return refresher.apply(stored).doOnNext(fresh -> tokens.put(key, fresh));
+                // Only in place of the token the refresh started from: a grant that was deleted or
+                // replaced while the platform answered is not brought back or overwritten
+                return refresher.apply(stored).flatMap(fresh ->
+                    tokens.replace(key, stored, fresh) ? Mono.just(fresh) : Mono.justOrEmpty(tokens.get(key)));
             })
             .doFinally(signal -> refreshes.remove(key))
             // One run for all subscribers, and it finishes even when the first caller cancels

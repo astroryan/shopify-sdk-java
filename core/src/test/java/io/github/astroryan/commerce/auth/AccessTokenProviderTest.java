@@ -23,8 +23,10 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * When a token is refreshed, and that a store's token is never refreshed twice at the same time.
@@ -186,6 +188,86 @@ class AccessTokenProviderTest {
 
         assertThat(provider(refresher()).token(STORE).block(TIMEOUT).accessToken()).isEqualTo("access-new");
         assertThat(refreshes).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("A refresh that ends after the grant was deleted gives the caller no token, stores none and reports no refresh")
+    void aRefreshOvertakenByADeleteIsNotReportedOrStored() {
+        store.save(STORE, token("old", Duration.ofMinutes(1))).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+
+        CompletableFuture<StoreToken> caller = provider(refresher(platform.asMono())).token(STORE).toFuture();
+        store.delete(STORE).block();
+        platform.tryEmitValue(token("new", Duration.ofHours(2)));
+
+        assertThatThrownBy(caller::join).hasCauseInstanceOf(ReauthorizationRequiredException.class);
+        assertThat(store.load(STORE).block()).isNull();
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A refresh that ends after a new authorization gives the caller the new grant and reports no refresh")
+    void aRefreshOvertakenByANewAuthorizationYieldsTheNewGrant() {
+        store.save(STORE, token("old", Duration.ofMinutes(1))).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+
+        CompletableFuture<StoreToken> caller = provider(refresher(platform.asMono())).token(STORE).toFuture();
+        store.save(STORE, token("reauthorized", Duration.ofHours(3))).block();
+        platform.tryEmitValue(token("new", Duration.ofHours(2)));
+
+        assertThat(caller.join().accessToken()).isEqualTo("access-reauthorized");
+        assertThat(store.load(STORE).block().accessToken()).isEqualTo("access-reauthorized");
+        assertThat(events).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A token store that fails after the platform rotated the pair: kind TOKEN_NOT_SAVED, and the listener hears NOT_SAVED, never REFRESHED")
+    void aStoreFailureAfterTheRotationIsItsOwnError() {
+        StoreToken old = token("old", Duration.ofMinutes(1));
+        IllegalStateException databaseDown = new IllegalStateException("database down");
+        // A store over a database that cannot write the rotated pair
+        TokenStore failing = new InMemoryTokenStore() {
+            @Override
+            public Mono<StoreToken> refreshExclusively(StoreRef store, StoreToken seen,
+                                                       Function<StoreToken, Mono<StoreToken>> refresher) {
+                return refresher.apply(seen).flatMap(fresh -> Mono.error(databaseDown));
+            }
+        };
+        failing.save(STORE, old).block();
+        AccessTokenProvider provider = new AccessTokenProvider(failing, refresher(), List.of(listener), CLOCK);
+
+        StepVerifier.create(provider.token(STORE))
+            .expectErrorSatisfies(error -> {
+                assertThat(error).isInstanceOf(CommerceException.class).hasCause(databaseDown)
+                    .isNotInstanceOf(ReauthorizationRequiredException.class);
+                assertThat(((CommerceException) error).kind()).isEqualTo(ErrorKind.TOKEN_NOT_SAVED);
+                assertThat(((CommerceException) error).store()).isEqualTo(STORE);
+                assertThat(error.getMessage()).doesNotContain("access-new", "refresh-new");
+            })
+            .verify(TIMEOUT);
+
+        assertThat(refreshes).hasValue(1);
+        assertThat(events).extracting(TokenEvent::outcome).containsExactly(TokenEvent.Outcome.NOT_SAVED);
+    }
+
+    @Test
+    @DisplayName("A token store that fails before the platform was asked passes its failure on unchanged")
+    void aStoreFailureBeforeTheRefreshIsPassedOn() {
+        IllegalStateException databaseDown = new IllegalStateException("database down");
+        TokenStore failing = new InMemoryTokenStore() {
+            @Override
+            public Mono<StoreToken> refreshExclusively(StoreRef store, StoreToken seen,
+                                                       Function<StoreToken, Mono<StoreToken>> refresher) {
+                return Mono.error(databaseDown);
+            }
+        };
+        failing.save(STORE, token("old", Duration.ofMinutes(1))).block();
+
+        StepVerifier.create(new AccessTokenProvider(failing, refresher(), List.of(listener), CLOCK).token(STORE))
+            .expectErrorSatisfies(error -> assertThat(error).isSameAs(databaseDown))
+            .verify(TIMEOUT);
+        assertThat(refreshes).hasValue(0);
+        assertThat(events).isEmpty();
     }
 
     @Test

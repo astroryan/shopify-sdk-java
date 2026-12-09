@@ -4,6 +4,12 @@ package io.github.astroryan.commerce.error;
 public enum ErrorKind {
     AUTHENTICATION,
     REAUTHORIZATION_REQUIRED,
+    /**
+     * The platform refreshed a store's token and the application's token store failed to save the
+     * new one. The stored token may no longer work (a platform that rotates refresh tokens has
+     * revoked it): repair the store, or have the merchant authorize the app again.
+     */
+    TOKEN_NOT_SAVED,
     PERMISSION,
     NOT_FOUND,
     VALIDATION,

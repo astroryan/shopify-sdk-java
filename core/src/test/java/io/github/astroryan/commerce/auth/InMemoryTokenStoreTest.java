@@ -5,9 +5,11 @@ import io.github.astroryan.commerce.StoreRef;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
 
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -78,6 +80,54 @@ class InMemoryTokenStoreTest {
 
         assertThat(store.refreshExclusively(STORE, old, current -> Mono.just(StoreToken.nonExpiring("new")))
             .block(TIMEOUT).accessToken()).isEqualTo("new");
+    }
+
+    @Test
+    @DisplayName("refreshExclusively: a refresh that ends after the grant was deleted does not bring it back")
+    void aRefreshThatEndsAfterADeleteDoesNotResurrectTheToken() {
+        StoreToken old = StoreToken.nonExpiring("old");
+        store.save(STORE, old).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+
+        CompletableFuture<StoreToken> refresh = store.refreshExclusively(STORE, old, current -> platform.asMono()).toFuture();
+        // The merchant uninstalls the app while the platform answers the refresh
+        store.delete(STORE).block();
+        platform.tryEmitValue(StoreToken.nonExpiring("refreshed"));
+
+        assertThat(refresh.join()).as("the store has no token any more").isNull();
+        StepVerifier.create(store.load(STORE)).expectComplete().verify(TIMEOUT);
+    }
+
+    @Test
+    @DisplayName("refreshExclusively: a refresh that ends after a new authorization was saved does not overwrite it")
+    void aRefreshThatEndsAfterANewAuthorizationDoesNotOverwriteIt() {
+        StoreToken old = StoreToken.nonExpiring("old");
+        StoreToken reauthorized = StoreToken.nonExpiring("reauthorized");
+        store.save(STORE, old).block();
+        Sinks.One<StoreToken> platform = Sinks.one();
+
+        CompletableFuture<StoreToken> refresh = store.refreshExclusively(STORE, old, current -> platform.asMono()).toFuture();
+        store.save(STORE, reauthorized).block();
+        platform.tryEmitValue(StoreToken.nonExpiring("refreshed"));
+
+        // The caller is given the token that is stored now
+        assertThat(refresh.join()).isEqualTo(reauthorized);
+        assertThat(store.load(STORE).block()).isEqualTo(reauthorized);
+    }
+
+    @Test
+    @DisplayName("deleteIfUnchanged: deletes the token it names and leaves one that replaced it")
+    void deletesOnlyTheTokenNamed() {
+        StoreToken revoked = StoreToken.nonExpiring("revoked");
+        store.save(STORE, StoreToken.nonExpiring("newer")).block();
+
+        assertThat(store.deleteIfUnchanged(STORE, revoked).block()).isFalse();
+        assertThat(store.load(STORE).block().accessToken()).isEqualTo("newer");
+        assertThat(store.deleteIfUnchanged(OTHER, revoked).block()).isFalse();
+
+        store.save(STORE, revoked).block();
+        assertThat(store.deleteIfUnchanged(STORE, StoreToken.nonExpiring("revoked")).block()).isTrue();
+        StepVerifier.create(store.load(STORE)).expectComplete().verify(TIMEOUT);
     }
 
     @Test
