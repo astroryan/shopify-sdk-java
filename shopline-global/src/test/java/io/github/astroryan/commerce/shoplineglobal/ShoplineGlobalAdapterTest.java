@@ -31,7 +31,10 @@ import io.github.astroryan.commerce.model.UpdateCustomer;
 import io.github.astroryan.commerce.model.UpdateTracking;
 import io.github.astroryan.commerce.model.Variant;
 import io.github.astroryan.commerce.model.WebhookTopic;
+import io.github.astroryan.commerce.paging.Page;
 import io.github.astroryan.commerce.shoplineglobal.admin.v20260901.ShoplineGlobalAdminApi;
+import io.github.astroryan.commerce.shoplineglobal.admin.v20260901.api.OrderManagementApi.GetRefundsAssociatedWithAnOrderRequest;
+import io.github.astroryan.commerce.shoplineglobal.admin.v20260901.model.GetRefundsAssociatedWithAnOrderResponse;
 import io.github.astroryan.commerce.shoplineglobal.ext.ShoplineGlobalOrder;
 import io.github.astroryan.commerce.shoplineglobal.ext.ShoplineGlobalProduct;
 import io.github.astroryan.commerce.shoplineglobal.ext.ShoplineGlobalVariant;
@@ -43,6 +46,7 @@ import reactor.core.publisher.Flux;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -266,6 +270,65 @@ class ShoplineGlobalAdapterTest extends MockStoreTest {
             .block(TIMEOUT))
             .isInstanceOfSatisfying(CommerceException.class, e -> assertThat(e.kind()).isEqualTo(ErrorKind.NOT_FOUND));
         assertThat(server.getRequestCount()).as("two reads of the variant, no inventory call").isEqualTo(2);
+    }
+
+    /** The example of {@code claudedocs/42-shopline-global-adapter.md}, section 5, call for call. */
+    @Test
+    void theCallersExampleOfTheReport() throws Exception {
+        String orderPage = "{\"orders\":[{\"id\":\"%s\",\"name\":\"TU1\",\"status\":\"open\",\"currency\":\"USD\",\"po_number\":\"PO-7\","
+            + "\"created_at\":\"2024-10-21T11:32:56+08:00\",\"line_items\":[]}]}";
+        server.enqueue(json(200, SHOP));
+        server.enqueue(json(200, PRODUCT));
+        server.enqueue(json(200, orderPage.formatted("o-1")).setHeader("link",
+            "<https://acme.myshopline.com/admin/openapi/v20260901/orders.json?limit=100&page_info=next-1>; rel=\"next\""));
+        server.enqueue(json(200, orderPage.formatted("o-2")));
+        server.enqueue(json(200, "{\"refunds\":[]}"));
+        storeToken("token-1");
+        Instant since = Instant.parse("2024-10-01T00:00:00Z");
+
+        Commerce commerce = Commerce.of(shoplineGlobal.adapter());
+        CommerceClient client = commerce.client(StoreRef.of(Platform.SHOPLINE_GLOBAL, "acme"));
+
+        Product created = client.products().create(CreateProduct.builder()
+            .title("Linen shirt")
+            .descriptionHtml("<p>Washed linen.</p>")
+            .status(ProductStatus.DRAFT)
+            .options(List.of(new ProductOption("Size", List.of("M"))))
+            .variant(CreateVariant.builder().sku("LS-01").price(Money.of("39.00", "USD"))
+                .optionValues(List.of(new OptionValue("Size", "M")))
+                .extension(ShoplineGlobalVariant.builder().inventoryPolicy("continue").build()).build())
+            .extension(ShoplineGlobalProduct.builder().subtitle("Summer 2027").spu("LS").build())
+            .build()).block(TIMEOUT);
+
+        OrderQuery query = OrderQuery.builder().createdAfter(since).pageSize(100).build();
+        List<Order> orders = new ArrayList<>();
+        Page<Order> page = client.orders().list(query).block(TIMEOUT);
+        orders.addAll(page.items());
+        while (page.hasNext()) {
+            page = client.orders().list(query.withCursor(page.nextCursor())).block(TIMEOUT);
+            orders.addAll(page.items());
+        }
+
+        Order order = orders.get(0);
+        String purchaseOrder = order.extension(ShoplineGlobalOrder.class).map(ShoplineGlobalOrder::poNumber).orElse(null);
+        String itemId = created.variants().get(0).extension(ShoplineGlobalVariant.class).orElseThrow().inventoryItemId();
+
+        ShoplineGlobalAdminApi api = commerce.client(order.store()).unwrap(ShoplineGlobalAdminApi.class);
+        GetRefundsAssociatedWithAnOrderResponse refunds = api.orderManagement().getRefundsAssociatedWithAnOrder(
+            GetRefundsAssociatedWithAnOrderRequest.builder().orderId(order.id()).build()).block(TIMEOUT);
+
+        assertThat(orders).extracting(Order::id).containsExactly("o-1", "o-2");
+        assertThat(purchaseOrder).isEqualTo("PO-7");
+        assertThat(itemId).isEqualTo("7499977528863367103");
+        assertThat(refunds).isNotNull();
+        takeRequest();
+        assertThat(runtime.mapper().readTree(takeRequest().getBody().readUtf8())).isEqualTo(runtime.mapper().readTree(
+            "{\"product\":{\"title\":\"Linen shirt\",\"body_html\":\"<p>Washed linen.</p>\",\"status\":\"draft\",\"subtitle\":\"Summer 2027\","
+                + "\"spu\":\"LS\",\"options\":[{\"name\":\"Size\"}],"
+                + "\"variants\":[{\"sku\":\"LS-01\",\"price\":\"39.00\",\"inventory_policy\":\"continue\",\"option1\":\"M\"}]}}"));
+        takeRequest();
+        takeRequest();
+        assertThat(takeRequest().getPath()).isEqualTo("/admin/openapi/v20260901/orders/o-1/refunds.json");
     }
 
     @Test
