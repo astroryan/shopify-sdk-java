@@ -241,6 +241,8 @@ class SpecNormaliserTest {
                 """.getBytes(StandardCharsets.UTF_8)));
 
         assertTrue(spec.at("/components/schemas/Price").path(CommonRules.NULLABLE_MEMBERS).asBoolean());
+        assertTrue(spec.at("/components/schemas/Price/properties/compare_at").path(CommonRules.NULLABLE_MEMBER).asBoolean());
+        assertFalse(spec.at("/components/schemas/Price/properties/amount").has(CommonRules.NULLABLE_MEMBER));
         assertFalse(spec.at("/components/schemas/Tag").has(CommonRules.NULLABLE_MEMBERS));
     }
 

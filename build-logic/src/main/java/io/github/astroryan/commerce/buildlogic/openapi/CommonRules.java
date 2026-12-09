@@ -279,16 +279,29 @@ public final class CommonRules {
     /** Read by the model template: the schema has a member that is {@code nullable}, which a request can send as an explicit null. */
     public static final String NULLABLE_MEMBERS = "x-commerce-nullable-members";
 
+    /** Read by the model template: the property is declared {@code nullable}. */
+    public static final String NULLABLE_MEMBER = "x-commerce-nullable";
+
     /**
-     * Marks every component schema that has a {@code nullable} property. The generated class of such a
-     * schema can tell a member that is absent from one that is to be sent as {@code "key": null}.
+     * Marks every property the specification declares {@code nullable}, and every component schema that
+     * has one. The generated class of such a schema can tell a member that is absent from one that is to
+     * be sent as {@code "key": null}. The marks, not the generator's own notion of "nullable" (which also
+     * holds for a property without a type), decide where the class offers that.
      */
     static void markNullableMembers(ObjectNode spec) {
         for (Map.Entry<String, JsonNode> schema : Specs.fields(spec.path("components").get("schemas"))) {
             if (schema.getValue() instanceof ObjectNode object) {
                 boolean nullable = false;
                 for (Map.Entry<String, JsonNode> property : Specs.fields(object.get("properties"))) {
-                    nullable |= property.getValue().path("nullable").asBoolean(false);
+                    boolean declared = property.getValue().path("nullable").asBoolean(false);
+                    if (property.getValue() instanceof ObjectNode member) {
+                        if (declared) {
+                            member.put(NULLABLE_MEMBER, true);
+                        } else {
+                            member.remove(NULLABLE_MEMBER);
+                        }
+                    }
+                    nullable |= declared;
                 }
                 if (nullable) {
                     object.put(NULLABLE_MEMBERS, true);

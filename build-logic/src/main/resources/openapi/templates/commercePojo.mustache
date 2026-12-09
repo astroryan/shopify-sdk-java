@@ -42,11 +42,11 @@ public final class {{classname}} {
 {{#vendorExtensions.x-commerce-nullable-members}}
         Map<String, Object> sentAsNull = new java.util.LinkedHashMap<>();
 {{#vars}}
-{{#isNullable}}
+{{#vendorExtensions.x-commerce-nullable}}
         if (builder.{{name}}SentAsNull) {
             sentAsNull.put("{{{baseName}}}", null);
         }
-{{/isNullable}}
+{{/vendorExtensions.x-commerce-nullable}}
 {{/vars}}
         this.membersSentAsNull = java.util.Collections.unmodifiableMap(sentAsNull);
 {{/vendorExtensions.x-commerce-nullable-members}}
@@ -127,9 +127,9 @@ public final class {{classname}} {
 
 {{#vars}}
         private {{{dataType}}} {{name}};
-{{#isNullable}}
+{{#vendorExtensions.x-commerce-nullable}}
         private boolean {{name}}SentAsNull;
-{{/isNullable}}
+{{/vendorExtensions.x-commerce-nullable}}
 {{/vars}}
 
         private Builder() {
@@ -138,12 +138,12 @@ public final class {{classname}} {
 
         public Builder {{name}}({{{dataType}}} {{name}}) {
             this.{{name}} = {{name}};
-{{#isNullable}}
+{{#vendorExtensions.x-commerce-nullable}}
             this.{{name}}SentAsNull = false;
-{{/isNullable}}
+{{/vendorExtensions.x-commerce-nullable}}
             return this;
         }
-{{#isNullable}}
+{{#vendorExtensions.x-commerce-nullable}}
 
         /**
          * Sends {@code {{{baseName}}}} as an explicit JSON {@code null}: the key is present and its value is null.
@@ -154,7 +154,7 @@ public final class {{classname}} {
             this.{{name}}SentAsNull = true;
             return this;
         }
-{{/isNullable}}
+{{/vendorExtensions.x-commerce-nullable}}
 {{/vars}}
 
         /**
@@ -163,15 +163,15 @@ public final class {{classname}} {
         public {{classname}} build() {
 {{#vars}}
 {{#required}}
-{{#isNullable}}
+{{#vendorExtensions.x-commerce-nullable}}
             if ({{name}} == null && !{{name}}SentAsNull) {
                 throw new NullPointerException("{{classname}}.{{name}} is required by the specification: give it a value,"
                         + " or call {{name}}SentAsNull() to send an explicit null");
             }
-{{/isNullable}}
-{{^isNullable}}
+{{/vendorExtensions.x-commerce-nullable}}
+{{^vendorExtensions.x-commerce-nullable}}
             Objects.requireNonNull({{name}}, "{{classname}}.{{name}} (required by the specification)");
-{{/isNullable}}
+{{/vendorExtensions.x-commerce-nullable}}
 {{/required}}
 {{/vars}}
             return new {{classname}}(this);
