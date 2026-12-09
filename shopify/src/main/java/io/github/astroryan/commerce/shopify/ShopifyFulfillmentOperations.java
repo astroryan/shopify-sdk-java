@@ -41,7 +41,10 @@ import java.util.Set;
  * mutation takes the fulfillment's ID alone, so the read is where the order named by the caller is
  * checked: a fulfillment of another order fails with {@code NOT_FOUND} and nothing is written. The
  * mutation replaces the tracking information as a whole, so a field the request does not set is
- * taken from what was read.
+ * taken from what was read. <b>The read and the write are not one step</b>: when something else
+ * changes the tracking information of the same fulfillment between them, its change to a field this
+ * request does not set is overwritten with the value that was read, and is lost. A caller that
+ * cannot rule that out sets all three fields.
  *
  * <p>Neither write carries an idempotency key, so neither is sent again after an HTTP 5xx;
  * {@code list} shows whether the fulfillment was created.
@@ -101,6 +104,20 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
     }
 
     /**
+     * What a request asks of one order line. "All that is left" (a line without a quantity) is a
+     * request of its own kind and not a very large number: a caller may name any quantity, also the
+     * largest an {@code Integer} holds, and gets that quantity or a refusal.
+     */
+    private static final class Wanted {
+        /** A request line named the order line without a quantity; it then outweighs any quantity named beside it. */
+        private boolean allThatIsLeft;
+        /** The sum of the quantities the request lines name; a long, because several lines may name one order line. */
+        private long quantity;
+        /** How much of it the open fulfillment orders gave. */
+        private long found;
+    }
+
+    /**
      * Which fulfillment orders, and which of their lines, the request fulfils.
      *
      * @param lines empty for everything that is not shipped yet
@@ -113,11 +130,16 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
         }
         Map<String, List<FulfillmentOrderLineItemInput>> chosen = new LinkedHashMap<>();
         Set<String> locations = new LinkedHashSet<>();
-        // Per requested order line: how much is still wanted (MAX_VALUE for "all that is left"), and how much was found
-        Map<String, Integer> wanted = new LinkedHashMap<>();
-        Map<String, Integer> found = new LinkedHashMap<>();
-        lines.forEach(line -> wanted.merge(line.orderLineId(), line.quantity() == null ? Integer.MAX_VALUE : line.quantity(),
-            (a, b) -> a == Integer.MAX_VALUE || b == Integer.MAX_VALUE ? Integer.MAX_VALUE : a + b));
+        // Per requested order line: what is asked of it, over all the request lines that name it
+        Map<String, Wanted> wanted = new LinkedHashMap<>();
+        for (FulfillmentLine line : lines) {
+            Wanted want = wanted.computeIfAbsent(line.orderLineId(), id -> new Wanted());
+            if (line.quantity() == null) {
+                want.allThatIsLeft = true;
+            } else {
+                want.quantity += line.quantity();
+            }
+        }
         for (FulfillmentOrder fulfillmentOrder : fulfillmentOrders) {
             if (!FULFILLABLE.contains(fulfillmentOrder.status())) {
                 continue;
@@ -132,12 +154,14 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
                 int remaining = line.remainingQuantity() == null ? 0 : line.remainingQuantity();
                 open |= remaining > 0;
                 String orderLine = line.lineItem() != null ? line.lineItem().id() : null;
-                Integer want = wanted.get(orderLine);
-                if (want != null && want > 0 && remaining > 0) {
-                    int quantity = Math.min(want, remaining);
-                    items.add(FulfillmentOrderLineItemInput.builder().id(line.id()).quantity(quantity).build());
-                    wanted.put(orderLine, want == Integer.MAX_VALUE ? want : want - quantity);
-                    found.merge(orderLine, quantity, Integer::sum);
+                Wanted want = wanted.get(orderLine);
+                if (want != null && remaining > 0) {
+                    // At most what is left on this fulfillment order line, so it is an int again
+                    int quantity = want.allThatIsLeft ? remaining : (int) Math.min(want.quantity - want.found, remaining);
+                    if (quantity > 0) {
+                        items.add(FulfillmentOrderLineItemInput.builder().id(line.id()).quantity(quantity).build());
+                        want.found += quantity;
+                    }
                 }
             }
             if (lines.isEmpty() ? open : !items.isEmpty()) {
@@ -149,11 +173,11 @@ final class ShopifyFulfillmentOperations implements FulfillmentOperations {
         }
         // Each requested line by itself: one line that can be fulfilled does not carry another that cannot.
         // "All that is left" needs at least one unit of that line; a quantity needs all of it
-        wanted.forEach((orderLine, left) -> {
-            boolean satisfied = left == Integer.MAX_VALUE ? found.getOrDefault(orderLine, 0) > 0 : left == 0;
+        wanted.forEach((orderLine, want) -> {
+            boolean satisfied = want.allThatIsLeft ? want.found > 0 : want.found == want.quantity;
             if (!satisfied) {
                 throw client.invalid("lines", "name order line " + orderLine + ", of which "
-                    + (found.containsKey(orderLine) ? "not that much" : "nothing") + " is left to fulfil; nothing was fulfilled");
+                    + (want.found > 0 ? "not that much" : "nothing") + " is left to fulfil; nothing was fulfilled");
             }
         });
         if (chosen.isEmpty()) {

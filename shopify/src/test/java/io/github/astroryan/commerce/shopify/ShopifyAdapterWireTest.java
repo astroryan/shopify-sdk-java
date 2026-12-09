@@ -478,6 +478,60 @@ class ShopifyAdapterWireTest {
                 + "\"fulfillmentOrderLineItems\":[{\"id\":\"gid://shopify/FulfillmentOrderLineItem/6101\",\"quantity\":2}]}]");
     }
 
+    // Re-review of 2026-12-10: the largest int stood for "all that is left", so a request for 2,147,483,647 units
+    // shipped the 2 that were left, and quantities of one line added up in an int
+    @Test
+    void aQuantityIsNeverTakenForAllThatIsLeftHoweverLargeItIs() {
+        String order = "gid://shopify/Order/5003";
+        String line = "gid://shopify/LineItem/5301";
+        // The order has one open line, 5301, of which 2 are left
+        List<List<FulfillmentLine>> refused = List.of(
+            List.of(new FulfillmentLine(line, Integer.MAX_VALUE)),
+            // the same line named several times: the quantities add up, beyond an int too
+            List.of(new FulfillmentLine(line, Integer.MAX_VALUE), new FulfillmentLine(line, Integer.MAX_VALUE)),
+            List.of(new FulfillmentLine(line, Integer.MAX_VALUE), new FulfillmentLine(line, Integer.MAX_VALUE),
+                new FulfillmentLine(line, 4)),
+            List.of(new FulfillmentLine(line, 1), new FulfillmentLine(line, 1), new FulfillmentLine(line, 1)),
+            List.of(new FulfillmentLine(line, 2), new FulfillmentLine(line, 1)));
+        for (List<FulfillmentLine> lines : refused) {
+            enqueueContract("fulfillment-create-update-tracking", "01");
+
+            ValidationException failure = catchThrowableOfType(ValidationException.class, () -> client.fulfillments()
+                .create(order, CreateFulfillment.builder().lines(lines).build()).block());
+
+            assertThat(failure).as("%s was fulfilled", lines).isNotNull();
+            assertThat(failure).hasMessageContaining("not that much");
+        }
+        assertThat(mock.server.getRequestCount()).as("no fulfillmentCreate was sent").isEqualTo(refused.size());
+        for (int i = 0; i < refused.size(); i++) {
+            assertThat(mock.takeJson().path("query").asText()).startsWith("query order(");
+        }
+
+        // Repeated lines that add up to what is left are fulfilled as their sum, and a line without a quantity
+        // beside one with a quantity is "all that is left"
+        for (List<FulfillmentLine> lines : List.of(
+            List.of(new FulfillmentLine(line, 1), new FulfillmentLine(line, 1)),
+            List.of(new FulfillmentLine(line, 1), new FulfillmentLine(line, null)),
+            List.of(new FulfillmentLine(line, Integer.MAX_VALUE), new FulfillmentLine(line, null)))) {
+            enqueueContract("fulfillment-create-update-tracking", "01");
+            enqueueContract("fulfillment-create-update-tracking", "02");
+
+            client.fulfillments().create(order, CreateFulfillment.builder().lines(lines).build()).block();
+
+            mock.takeRequest();
+            assertThat(mock.takeJson().path("variables").path("fulfillment").path("lineItemsByFulfillmentOrder").toString())
+                .as("%s", lines).isEqualTo("[{\"fulfillmentOrderId\":\"gid://shopify/FulfillmentOrder/6001\","
+                    + "\"fulfillmentOrderLineItems\":[{\"id\":\"gid://shopify/FulfillmentOrderLineItem/6101\",\"quantity\":2}]}]");
+        }
+        // One unit of the two is a quantity like any other
+        enqueueContract("fulfillment-create-update-tracking", "01");
+        enqueueContract("fulfillment-create-update-tracking", "02");
+        client.fulfillments().create(order, CreateFulfillment.builder().lines(List.of(new FulfillmentLine(line, 1))).build()).block();
+        mock.takeRequest();
+        assertThat(mock.takeJson().path("variables").path("fulfillment").path("lineItemsByFulfillmentOrder").path(0)
+            .path("fulfillmentOrderLineItems").path(0).path("quantity").asInt()).isEqualTo(1);
+    }
+
     @Test
     void userErrorsOfFulfillmentCreateReachTheCaller() {
         enqueueContract("fulfillment-create-update-tracking", "01");
