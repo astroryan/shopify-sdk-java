@@ -4,10 +4,12 @@ import io.github.astroryan.commerce.Commerce;
 import io.github.astroryan.commerce.CommerceRuntime;
 import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.auth.TokenStore;
 import io.github.astroryan.commerce.cafe24.Cafe24;
 import io.github.astroryan.commerce.cafe24.Cafe24App;
 import io.github.astroryan.commerce.cafe24.webhook.Cafe24WebhookVerifier;
 import io.github.astroryan.commerce.spi.CommerceAdapter;
+import io.github.astroryan.commerce.starter.CommerceAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -19,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class Cafe24AutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(Cafe24AutoConfiguration.class));
+        .withConfiguration(AutoConfigurations.of(CommerceAutoConfiguration.class, Cafe24AutoConfiguration.class));
 
     @Configuration(proxyBeanMethods = false)
     static class RuntimeOfTheApplication {
@@ -44,6 +46,9 @@ class Cafe24AutoConfigurationTest {
                 assertThat(app.frontApiKey()).isEqualTo("front-key");
                 assertThat(context.getBean(Cafe24.class).app()).isSameAs(app);
                 assertThat(context).hasSingleBean(Cafe24WebhookVerifier.class);
+                // The runtime is the application's; the common configuration adds none beside it
+                assertThat(context).hasSingleBean(CommerceRuntime.class);
+                assertThat(context).hasBean("commerceRuntime").doesNotHaveBean("commerceTokenStore");
 
                 CommerceAdapter adapter = context.getBean(CommerceAdapter.class);
                 assertThat(adapter.platform()).isEqualTo(Platform.CAFE24);
@@ -63,8 +68,14 @@ class Cafe24AutoConfigurationTest {
     }
 
     @Test
-    void withoutARuntimeThereIsNoCafe24Bean() {
+    void withoutARuntimeOfTheApplicationCafe24RunsOnTheCommonRuntime() {
         runner.withPropertyValues("commerce.cafe24.client-id=app-id", "commerce.cafe24.client-secret=app-secret")
-            .run(context -> assertThat(context).doesNotHaveBean(Cafe24.class));
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).hasSingleBean(Cafe24.class);
+                assertThat(context).hasSingleBean(CommerceRuntime.class);
+                assertThat(context.getBean(CommerceRuntime.class).tokenStore()).isSameAs(context.getBean(TokenStore.class));
+                assertThat(context.getBean(Commerce.class).platforms()).containsExactly(Platform.CAFE24);
+            });
     }
 }

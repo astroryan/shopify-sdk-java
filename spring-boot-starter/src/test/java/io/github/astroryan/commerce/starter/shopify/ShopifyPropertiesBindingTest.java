@@ -1,8 +1,10 @@
 package io.github.astroryan.commerce.starter.shopify;
 
 import io.github.astroryan.commerce.shopify.ShopifyApp;
+import io.github.astroryan.commerce.starter.CommerceAutoConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.net.URI;
@@ -16,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ShopifyPropertiesBindingTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-        .withUserConfiguration(ShopifyAutoConfiguration.class)
+        .withConfiguration(AutoConfigurations.of(CommerceAutoConfiguration.class, ShopifyAutoConfiguration.class))
         .withPropertyValues(
             "commerce.shopify.client-id=test-client-id",
             "commerce.shopify.client-secret=test-client-secret");
@@ -41,7 +43,7 @@ class ShopifyPropertiesBindingTest {
     @DisplayName("Should bind the credentials in the other spellings Spring Boot accepts, when the SDK is switched on")
     void testBindsRelaxedNames() {
         new ApplicationContextRunner()
-            .withUserConfiguration(ShopifyAutoConfiguration.class)
+            .withConfiguration(AutoConfigurations.of(CommerceAutoConfiguration.class, ShopifyAutoConfiguration.class))
             .withPropertyValues("commerce.shopify.clientId=id-in-camel-case", "commerce.shopify.client_secret=secret-with-underscore",
                 "commerce.shopify.enabled=true")
             .run(context -> {

@@ -6,6 +6,7 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.shoplineglobal.ShoplineGlobal;
 import io.github.astroryan.commerce.shoplineglobal.ShoplineGlobalApp;
 import io.github.astroryan.commerce.spi.CommerceAdapter;
+import io.github.astroryan.commerce.starter.CommerceAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -17,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ShoplineGlobalAutoConfigurationTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(ShoplineGlobalAutoConfiguration.class));
+        .withConfiguration(AutoConfigurations.of(CommerceAutoConfiguration.class, ShoplineGlobalAutoConfiguration.class));
 
     @Configuration(proxyBeanMethods = false)
     static class SharedRuntime {

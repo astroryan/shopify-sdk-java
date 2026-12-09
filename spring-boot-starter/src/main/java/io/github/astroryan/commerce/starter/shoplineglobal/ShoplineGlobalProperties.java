@@ -21,7 +21,13 @@ public class ShoplineGlobalProperties {
 
     static final String PREFIX = "commerce.shopline-global";
 
-    /** The app key. Setting it switches the SHOPLINE global beans on. */
+    /**
+     * Switches the SHOPLINE global beans on or off. Not set: they are registered when the app key or
+     * the app secret has a value.
+     */
+    private Boolean enabled;
+
+    /** The app key. */
     private String appKey;
 
     /** The app secret: it signs the token calls and verifies install requests, callbacks and webhooks. */
@@ -32,6 +38,14 @@ public class ShoplineGlobalProperties {
 
     /** One of the app's callback URLs; needed only by an application that starts authorizations. */
     private String redirectUri;
+
+    public Boolean getEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(Boolean enabled) {
+        this.enabled = enabled;
+    }
 
     public String getAppKey() {
         return appKey;
