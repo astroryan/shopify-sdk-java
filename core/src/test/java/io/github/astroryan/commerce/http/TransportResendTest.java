@@ -70,36 +70,77 @@ class TransportResendTest {
         }
     }
 
+    /**
+     * An order request that arrives as a later request of a connection (a pooled one) is dropped, the first
+     * time it arrives; as the first request of a connection it is answered, and so are a second arrival of
+     * the same request and every warm-up.
+     */
+    private static Script dropOrdersOnAPooledConnection(Action drop) {
+        java.util.Set<String> arrived = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        return (method, path, numberOnConnection) ->
+            path.startsWith("/orders") && arrived.add(path) && numberOnConnection > 0 ? drop : Action.ANSWER;
+    }
+
+    /**
+     * Runs a warm-up and then the call, until the call went out on the connection of a warm-up. The pool
+     * gets a connection back a moment after its response was handed to the caller, so under load the next
+     * request can open a second connection instead: such a round shows nothing and is repeated. What every
+     * round holds, pooled or not, is checked by {@code round} itself.
+     *
+     * @param round takes the path of the call and returns the call's failure, or null when it was answered
+     * @return the failure of the round whose call was dropped on a pooled connection
+     */
+    private CommerceException onAPooledConnection(String method, java.util.function.Function<String, CommerceException> round) {
+        for (int number = 0; number < 50; number++) {
+            get("/warm-up/" + number, ReplaySafety.SAFE);
+            String path = "/orders/" + number;
+            CommerceException failure = round.apply(path);
+            boolean pooled = server.requests.stream()
+                .anyMatch(request -> request.startsWith(method + " " + path + " ") && !request.contains("(request 0 of"));
+            if (pooled) {
+                return failure;
+            }
+            // Not pooled: the server answered it as the first request of a new connection, once
+            assertThat(failure).as("%s was not dropped by the server: %s", path, server.requests).isNull();
+            assertThat(server.count(method + " " + path)).isEqualTo(1);
+        }
+        throw new AssertionError("In 50 rounds no call went out on a pooled connection: " + server.requests);
+    }
+
     @Test
     @DisplayName("An unsafe POST whose pooled connection is reset after the request was read is sent once and fails")
     void anUnsafePostOnAPooledConnectionThatIsResetIsSentOnce() {
         // The second request of a connection gets a TCP reset instead of an answer; a POST that came
         // again would be the first request of a new connection and would be answered
-        server = new ScriptedServer((method, numberOnConnection) ->
-            method.equals("POST") && numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
-        get("/warm-up", ReplaySafety.SAFE);
+        server = new ScriptedServer(dropOrdersOnAPooledConnection(Action.RESET));
+        String[] dropped = new String[1];
 
-        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> post("/orders"));
+        CommerceException failure = onAPooledConnection("POST", path -> {
+            dropped[0] = path;
+            return catchThrowableOfType(CommerceException.class, () -> post(path));
+        });
 
         assertThat(failure).as("the POST was answered, so it was sent a second time: %s", server.requests).isNotNull();
         assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
-        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
-            "POST /orders (request 1 of connection 0)");
+        assertThat(server.count("POST " + dropped[0])).as("deliveries of the dropped POST: %s", server.requests).isEqualTo(1);
+        assertThat(retries).isEmpty();
     }
 
     @Test
     @DisplayName("An unsafe POST whose pooled connection is closed without an answer is sent once and fails")
     void anUnsafePostOnAPooledConnectionThatIsClosedWithoutAnAnswerIsSentOnce() {
-        server = new ScriptedServer((method, numberOnConnection) ->
-            method.equals("POST") && numberOnConnection > 0 ? Action.CLOSE : Action.ANSWER);
-        get("/warm-up", ReplaySafety.SAFE);
+        server = new ScriptedServer(dropOrdersOnAPooledConnection(Action.CLOSE));
+        String[] dropped = new String[1];
 
-        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> post("/orders"));
+        CommerceException failure = onAPooledConnection("POST", path -> {
+            dropped[0] = path;
+            return catchThrowableOfType(CommerceException.class, () -> post(path));
+        });
 
         assertThat(failure).as("the POST was answered, so it was sent a second time: %s", server.requests).isNotNull();
         assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
-        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
-            "POST /orders (request 1 of connection 0)");
+        assertThat(server.count("POST " + dropped[0])).as("deliveries of the dropped POST: %s", server.requests).isEqualTo(1);
+        assertThat(retries).isEmpty();
     }
 
     @Test
@@ -107,45 +148,52 @@ class TransportResendTest {
     void aSafeGetOnAPooledConnectionThatIsResetIsSentAgainByThePolicy() {
         // The pooled connection is stale: its second request gets a reset. The policy sends the safe
         // read again, on a new connection, where it is the first request and is answered
-        server = new ScriptedServer((method, numberOnConnection) ->
-            numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
-        get("/warm-up", ReplaySafety.SAFE);
+        server = new ScriptedServer(dropOrdersOnAPooledConnection(Action.RESET));
+        String[] dropped = new String[1];
 
-        HttpResult result = get("/orders", ReplaySafety.SAFE);
+        CommerceException failure = onAPooledConnection("GET", path -> {
+            dropped[0] = path;
+            return catchThrowableOfType(CommerceException.class,
+                () -> assertThat(get(path, ReplaySafety.SAFE).status()).isEqualTo(200));
+        });
 
-        assertThat(result.status()).isEqualTo(200);
-        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
-            "GET /orders (request 1 of connection 0)", "GET /orders (request 0 of connection 1)");
+        assertThat(failure).as("the caller of the safe read on a stale connection got a failure").isNull();
+        // Dropped once on the pooled connection, then sent again by the policy and answered
+        assertThat(server.count("GET " + dropped[0])).as("arrivals of the read: %s", server.requests).isEqualTo(2);
         assertThat(retries).extracting(RetryEvent::reason).containsExactly(ErrorKind.TRANSPORT);
     }
 
     @Test
     @DisplayName("A safe GET whose pooled connection is closed without an answer is sent again by the retry policy and succeeds")
     void aSafeGetOnAPooledConnectionThatIsClosedIsSentAgainByThePolicy() {
-        server = new ScriptedServer((method, numberOnConnection) ->
-            numberOnConnection > 0 ? Action.CLOSE : Action.ANSWER);
-        get("/warm-up", ReplaySafety.SAFE);
+        server = new ScriptedServer(dropOrdersOnAPooledConnection(Action.CLOSE));
+        String[] dropped = new String[1];
 
-        HttpResult result = get("/orders", ReplaySafety.SAFE);
+        CommerceException failure = onAPooledConnection("GET", path -> {
+            dropped[0] = path;
+            return catchThrowableOfType(CommerceException.class,
+                () -> assertThat(get(path, ReplaySafety.SAFE).status()).isEqualTo(200));
+        });
 
-        assertThat(result.status()).isEqualTo(200);
-        assertThat(server.requests).containsExactly("GET /warm-up (request 0 of connection 0)",
-            "GET /orders (request 1 of connection 0)", "GET /orders (request 0 of connection 1)");
+        assertThat(failure).as("the caller of the safe read on a stale connection got a failure").isNull();
+        assertThat(server.count("GET " + dropped[0])).as("arrivals of the read: %s", server.requests).isEqualTo(2);
         assertThat(retries).hasSize(1);
     }
 
     @Test
     @DisplayName("A GET that is not marked safe is not sent again after a reset")
     void anUnsafeGetOnAPooledConnectionThatIsResetIsSentOnce() {
-        server = new ScriptedServer((method, numberOnConnection) ->
-            numberOnConnection > 0 ? Action.RESET : Action.ANSWER);
-        get("/warm-up", ReplaySafety.SAFE);
+        server = new ScriptedServer(dropOrdersOnAPooledConnection(Action.RESET));
+        String[] dropped = new String[1];
 
-        CommerceException failure = catchThrowableOfType(CommerceException.class, () -> get("/orders", ReplaySafety.UNSAFE));
+        CommerceException failure = onAPooledConnection("GET", path -> {
+            dropped[0] = path;
+            return catchThrowableOfType(CommerceException.class, () -> get(path, ReplaySafety.UNSAFE));
+        });
 
         assertThat(failure).as("the GET was answered, so it was sent a second time: %s", server.requests).isNotNull();
         assertThat(failure.kind()).isEqualTo(ErrorKind.TRANSPORT);
-        assertThat(server.requests).hasSize(2);
+        assertThat(server.count("GET " + dropped[0])).isEqualTo(1);
         assertThat(retries).isEmpty();
     }
 
@@ -154,7 +202,7 @@ class TransportResendTest {
     void aPostAfterTheServerClosedThePooledConnectionReachesItOnce() {
         // Every GET is answered and its connection closed, so each POST finds a pooled connection that is
         // closed or closing. Whatever the race between the close and the POST: never two copies.
-        server = new ScriptedServer((method, numberOnConnection) ->
+        server = new ScriptedServer((method, path, numberOnConnection) ->
             method.equals("GET") ? Action.ANSWER_AND_CLOSE : Action.ANSWER);
 
         int answered = 0;
@@ -200,7 +248,7 @@ class TransportResendTest {
     }
 
     private interface Script {
-        Action on(String method, int numberOnConnection);
+        Action on(String method, String path, int numberOnConnection);
     }
 
     /** An HTTP/1.1 server on a plain socket that records every request it has read completely. */
@@ -262,7 +310,7 @@ class TransportResendTest {
                     String[] requestLine = head.substring(0, head.indexOf("\r\n")).split(" ");
                     requests.add(requestLine[0] + " " + requestLine[1] + " (request " + number + " of connection "
                         + connectionNumber + ")");
-                    Action action = script.on(requestLine[0], number);
+                    Action action = script.on(requestLine[0], requestLine[1], number);
                     if (action == Action.ANSWER || action == Action.ANSWER_AND_CLOSE) {
                         connection.getOutputStream().write(RESPONSE);
                         connection.getOutputStream().flush();
