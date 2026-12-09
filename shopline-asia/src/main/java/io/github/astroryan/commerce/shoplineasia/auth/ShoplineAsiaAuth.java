@@ -15,12 +15,16 @@ import io.github.astroryan.commerce.http.HttpResult;
 import io.github.astroryan.commerce.http.HttpTransport;
 import io.github.astroryan.commerce.shoplineasia.ShoplineAsiaApp;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,15 +54,18 @@ import java.util.StringJoiner;
  * {@code resource_owner_id} of the token answer.
  *
  * Not confirmed with a live store: whether the server returns {@code state} (the documentation
- * does not name it; it is sent, and checked when it comes back), the status and body of a
- * rejected refresh, and whether the refresh accepts its parameters only in the query string, as
- * documented and as sent here.
+ * does not name it; it is sent, and a callback without it is refused whenever the application
+ * gave an expected state, so if the server drops it the flows that pass a state fail), the status
+ * and body of a rejected refresh, and whether the refresh accepts its parameters only in the query
+ * string, as documented and as sent here.
  *
  * Sources (read 2026-12-09): https://shopline-developers.readme.io/docs/authorization-server-uri-params ,
  * /docs/after-user-has-authorized , /docs/refresh-token , /docs/oauth-error-code ,
  * /docs/app-installation-token .
  */
 public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
+
+    private static final Logger log = LoggerFactory.getLogger(ShoplineAsiaAuth.class);
 
     /** Where the authorization server is, unless the entry class was given a base URL. */
     public static final String AUTHORIZATION_SERVER = "https://developers.shoplineapp.com";
@@ -122,9 +129,22 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
      * Finishes the flow for a merchant the app did not know: exchanges the code and saves the
      * token under the merchant the token belongs to.
      *
+     * <p>Nothing but the state ties this callback to the browser session that started the flow:
+     * the merchant is taken from the token answer, so without it anyone could have a grant of a
+     * merchant of their choosing linked to another user's session. The state is therefore required
+     * here: {@code expectedState} must be the value given to {@link #authorizationUrl(String)} for
+     * this session, and the callback must carry it. A callback without it is refused and nothing
+     * is saved; an application whose session already knows the merchant uses
+     * {@link #complete(StoreRef, Map, String)}.
+     *
      * @return the store the token was saved for
+     * @throws IllegalArgumentException when {@code expectedState} is null or blank
      */
     public Mono<StoreRef> complete(Map<String, String> callbackParameters, String expectedState) {
+        if (expectedState == null || expectedState.isBlank()) {
+            throw new IllegalArgumentException("The flow for a merchant the app does not know needs the state of the "
+                + "session: without it the grant of any merchant could be linked to this session");
+        }
         return exchange(callbackParameters, expectedState)
             .flatMap(answer -> {
                 if (answer.merchantId() == null) {
@@ -136,7 +156,14 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
             });
     }
 
-    /** Fails, and saves nothing, when the token belongs to another merchant than {@code store}. */
+    /**
+     * Fails, and saves nothing, when the token belongs to another merchant than {@code store}.
+     *
+     * @param expectedState the state given to {@link #authorizationUrl(StoreRef, String)}. When it is
+     *                      not null, the callback must carry the same value: a callback without a state
+     *                      is refused. Null only when no state was sent; the merchant of the token is
+     *                      then the one check
+     */
     @Override
     public Mono<StoreToken> complete(StoreRef store, Map<String, String> callbackParameters, String expectedState) {
         return exchange(callbackParameters, expectedState)
@@ -156,10 +183,17 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
             if (error != null) {
                 return Mono.error(failure(ErrorKind.AUTHENTICATION, "The merchant's authorization failed: " + error, null));
             }
-            // The server is not documented to return the state; when it does, it must be ours
+            // A state the application sent must come back, the same and not blank; a callback without it
+            // is not this session's. (The documentation does not say that the server returns the state.
+            // Should it not, an application can only pass null and rely on the merchant of the token.)
             String state = callbackParameters.get("state");
-            if (state != null && !state.equals(expectedState)) {
-                return Mono.error(failure(ErrorKind.AUTHENTICATION, "The state of the callback is not the one that was sent", null));
+            boolean matches = expectedState == null ? state == null
+                : state != null && !state.isBlank() && MessageDigest.isEqual(
+                    state.getBytes(StandardCharsets.UTF_8), expectedState.getBytes(StandardCharsets.UTF_8));
+            if (!matches) {
+                return Mono.error(failure(ErrorKind.AUTHENTICATION, state == null
+                    ? "The callback carries no state, and one was sent with the authorization request"
+                    : "The state of the callback is not the one that was sent", null));
             }
             String code = callbackParameters.get("code");
             if (code == null || code.isBlank()) {
@@ -210,16 +244,30 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
     }
 
     /**
-     * Saves the installation token of a verified {@code access_token/app_installation_token_create}
+     * Saves the installation token of a signed {@code access_token/app_installation_token_create}
      * webhook as the store's token, and deletes the store's token on
-     * {@code access_token/app_installation_token_revoke} when it is the revoked one. Any other
-     * topic does nothing.
+     * {@code access_token/app_installation_token_revoke} when it is the revoked one: the deletion
+     * is conditional on the stored token still being that one
+     * ({@link TokenStore#deleteIfUnchanged}), so a token saved meanwhile stays. Any other topic
+     * does nothing.
      *
-     * @return whether the webhook was one of the two
+     * <p><b>Only a delivery whose signature was checked changes a credential.</b> A delivery with
+     * another assurance than {@link WebhookAssurance#SIGNED_BODY} (the unsigned delivery an
+     * integration by staff token accepts for its merchant) is ignored whatever its topic: anyone
+     * who knows the endpoint and the merchant ID can send one, and it could otherwise replace or
+     * delete the merchant's token. SHOPLINE signs these two events, which belong to apps.
+     *
+     * @return whether the webhook was one of the two and was acted on
      */
     public Mono<Boolean> acceptInstallationToken(VerifiedWebhook webhook) {
         boolean create = INSTALLATION_TOKEN_CREATE.equals(webhook.topic());
         if (!create && !INSTALLATION_TOKEN_REVOKE.equals(webhook.topic())) {
+            return Mono.just(false);
+        }
+        if (webhook.platform() != Platform.SHOPLINE_ASIA || webhook.assurance() != WebhookAssurance.SIGNED_BODY
+            || webhook.store() == null) {
+            log.warn("Ignored a {} webhook for {} that carries no checked signature ({}): no token was changed",
+                webhook.topic(), webhook.store(), webhook.assurance());
             return Mono.just(false);
         }
         JsonNode resource = webhook.json().path("resource");
@@ -232,9 +280,10 @@ public final class ShoplineAsiaAuth implements OAuthFlow, TokenRefresher {
             return tokenStore.save(webhook.store(), new StoreToken(token, null, null, null, scopes(resource.path("scopes"))))
                 .thenReturn(true);
         }
+        // Only the token the event names, and only if it is still the stored one when the store deletes
         return tokenStore.load(webhook.store())
             .filter(stored -> stored.accessToken().equals(token))
-            .flatMap(stored -> tokenStore.delete(webhook.store()))
+            .flatMap(stored -> tokenStore.deleteIfUnchanged(webhook.store(), stored))
             .thenReturn(true);
     }
 

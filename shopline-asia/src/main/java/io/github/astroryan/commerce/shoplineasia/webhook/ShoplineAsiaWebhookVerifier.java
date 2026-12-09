@@ -8,6 +8,7 @@ import io.github.astroryan.commerce.error.WebhookVerificationException;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.shoplineasia.ShoplineAsiaApp;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import io.github.astroryan.commerce.webhook.WebhookVerifier;
 
@@ -41,7 +42,17 @@ import java.util.Optional;
  * of subscriptions made with an app token. A subscription made with a staff token is delivered
  * without {@code sign}. Such a delivery is refused, unless the app was built with
  * {@link ShoplineAsiaApp#unsignedWebhookMerchantId()}: then a delivery for that merchant is
- * accepted <strong>without any proof that SHOPLINE sent it</strong>.
+ * accepted <strong>without any proof that SHOPLINE sent it</strong>, and says so:
+ * its {@link VerifiedWebhook#assurance()} is {@link WebhookAssurance#UNSIGNED}, a signed one's is
+ * {@code SIGNED_BODY}. Anyone who knows the endpoint and the merchant ID can send an unsigned
+ * delivery of any topic, so nothing may be changed on the strength of one. The SDK's own
+ * credential handler ({@code ShoplineAsiaAuth.acceptInstallationToken}) acts on signed deliveries
+ * only, and the starter gives an unsigned delivery only to handlers that ask for them.
+ *
+ * <p><b>What a consumer reads.</b> The signature covers the canonical text, not the bytes, so
+ * {@link VerifiedWebhook#json()} and {@code payloadAs} read the canonical text. A body with a key
+ * twice in one object is refused: its two values would be one thing to the signer and possibly
+ * another to a reader.
  *
  * <p><b>Handshake.</b> When a subscription is created, SHOPLINE posts
  * {@code {"topic": "webhook/verification"}} to the address, unsigned, and expects the base64 of
@@ -95,17 +106,19 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
 
     @Override
     public VerifiedWebhook verify(WebhookRequest request) {
+        // One copy of the bytes that arrived; everything below works on it
+        byte[] body = request.body();
         String canonical;
         try {
             String text = StandardCharsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(request.body())).toString();
+                .decode(ByteBuffer.wrap(body)).toString();
             canonical = ShoplineAsiaCanonicalJson.of(text);
         } catch (CharacterCodingException | IllegalArgumentException e) {
-            throw refused("The body of the delivery is not JSON in UTF-8");
+            throw refused("The body of the delivery is not JSON in UTF-8 that can be read in one way only: " + e.getMessage());
         }
         if (canonical.equals(HANDSHAKE_BODY)) {
-            return handshake(request.body());
+            return handshake(body, canonical);
         }
 
         String signature = request.query().get(SIGNATURE_PARAMETER);
@@ -117,7 +130,8 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
                 + "made with a staff token are not signed; see ShoplineAsiaApp.unsignedWebhookMerchantId");
         }
 
-        JsonNode json = parse(request.body());
+        // The text that was signed, not the bytes: there is one reading of it, and it is the one the signature covers
+        JsonNode json = parse(canonical);
         String merchantId = json.path("merchant_id").asText("");
         if (merchantId.isEmpty()) {
             throw refused("The delivery names no merchant_id");
@@ -126,9 +140,9 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
             throw refused("An unsigned delivery is accepted only for the configured merchant");
         }
         String topic = json.path("topic").asText("");
-        return new Delivery(StoreRef.of(Platform.SHOPLINE_ASIA, merchantId), topic,
-            unifiedTopic(topic), json.path("trace_id").asText(null),
-            request.body(), null);
+        return new Delivery(signed ? WebhookAssurance.SIGNED_BODY : WebhookAssurance.UNSIGNED,
+            StoreRef.of(Platform.SHOPLINE_ASIA, merchantId), topic,
+            unifiedTopic(topic), json.path("trace_id").asText(null), body, canonical, null);
     }
 
     /** The unified topic of a platform topic; {@code UNKNOWN} for one without a unified counterpart. */
@@ -136,7 +150,7 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         return platformTopic == null ? WebhookTopic.UNKNOWN : UNIFIED_TOPICS.getOrDefault(platformTopic, WebhookTopic.UNKNOWN);
     }
 
-    private VerifiedWebhook handshake(byte[] body) {
+    private VerifiedWebhook handshake(byte[] body, String canonical) {
         String id = app.applicationId() != null ? app.applicationId() : app.unsignedWebhookMerchantId();
         if (id == null) {
             throw refused("The subscription handshake needs ShoplineAsiaApp.applicationId (or the merchant ID of an "
@@ -144,7 +158,8 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         }
         StoreRef store = app.applicationId() == null ? StoreRef.of(Platform.SHOPLINE_ASIA, id) : null;
         byte[] reply = Base64.getEncoder().encode(id.getBytes(StandardCharsets.UTF_8));
-        return new Delivery(store, HANDSHAKE_TOPIC, WebhookTopic.UNKNOWN, null, body, reply);
+        // The platform signs no handshake; it carries nothing but its topic and reaches no handler
+        return new Delivery(WebhookAssurance.UNSIGNED, store, HANDSHAKE_TOPIC, WebhookTopic.UNKNOWN, null, body, canonical, reply);
     }
 
     private void checkSignature(String signature, String timestamp, String canonical) {
@@ -172,9 +187,9 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
         }
     }
 
-    private JsonNode parse(byte[] body) {
+    private JsonNode parse(String canonical) {
         try {
-            return mapper.readTree(body);
+            return mapper.readTree(canonical);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -186,25 +201,39 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
 
     private final class Delivery implements VerifiedWebhook {
 
+        private final WebhookAssurance assurance;
         private final StoreRef store;
         private final String topic;
         private final WebhookTopic unifiedTopic;
         private final String deliveryId;
         private final byte[] body;
+        private final String canonical;
         private final byte[] reply;
 
-        private Delivery(StoreRef store, String topic, WebhookTopic unifiedTopic, String deliveryId, byte[] body, byte[] reply) {
+        private Delivery(WebhookAssurance assurance, StoreRef store, String topic, WebhookTopic unifiedTopic, String deliveryId,
+                         byte[] body, String canonical, byte[] reply) {
+            this.assurance = assurance;
             this.store = store;
             this.topic = topic;
             this.unifiedTopic = unifiedTopic;
             this.deliveryId = deliveryId;
             this.body = body;
+            this.canonical = canonical;
             this.reply = reply;
         }
 
         @Override
         public Platform platform() {
             return Platform.SHOPLINE_ASIA;
+        }
+
+        /**
+         * {@code SIGNED_BODY} for a delivery whose {@code sign} matched; {@code UNSIGNED} for the
+         * delivery of a staff-token subscription that the app chose to accept, and for the handshake.
+         */
+        @Override
+        public WebhookAssurance assurance() {
+            return assurance;
         }
 
         @Override
@@ -228,14 +257,19 @@ public final class ShoplineAsiaWebhookVerifier implements WebhookVerifier {
             return deliveryId;
         }
 
+        /**
+         * The bytes that arrived. The signature does not cover them but the canonical text made
+         * from them, which {@link #json()} reads: use that, not a parse of these bytes.
+         */
         @Override
         public byte[] body() {
-            return body;
+            return body.clone();
         }
 
+        /** The signed representation: the canonical text, in which every key occurs once. */
         @Override
         public JsonNode json() {
-            return parse(body);
+            return parse(canonical);
         }
 
         /** The whole envelope ({@code event}, {@code merchant_id}, {@code resource}, {@code topic} …) read into the type. */

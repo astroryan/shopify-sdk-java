@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.json.CommerceJson;
 import io.github.astroryan.commerce.model.WebhookTopic;
 import io.github.astroryan.commerce.shoplineasia.ShoplineAsiaApp;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookAssurance;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,16 +98,52 @@ class ShoplineAsiaWebhookVerifierTest {
             .isInstanceOf(WebhookVerificationException.class).hasMessageContaining("timestamp");
     }
 
+    // Corrected by the review of 2026-12-09: this test held that 10.0 does not carry the signature of 10.
+    // The documented receiver parses the body and signs the number, for which both spellings are "10"
     @Test
-    @DisplayName("Should tell 10 from 10.0: a body whose number was rewritten does not carry the same signature")
-    void numbersAreSignedAsWritten() {
+    @DisplayName("Should sign a number, not its spelling: 10.0 carries the signature of 10, and 11 does not")
+    void numbersAreSignedAsJavaScriptWritesThem() {
         String ten = "{\"merchant_id\":\"" + MERCHANT + "\",\"topic\":\"product/update\",\"resource\":{\"quantity\":10}}";
-        WebhookRequest genuine = signed(DOCUMENTED_SECRET, "1700000000", ten);
-        String signature = genuine.query().get("sign");
+        // What a JavaScript signer computes for the payload: the text with the number written as 10
+        String signature = ShoplineAsiaWebhookVerifier.sign(DOCUMENTED_SECRET, "1700000000",
+            "{\"merchant_id\":\"" + MERCHANT + "\",\"resource\":{\"quantity\":10},\"topic\":\"product/update\"}");
 
-        assertThat(verifier.verify(genuine).unifiedTopic()).isEqualTo(WebhookTopic.PRODUCT_UPDATED);
-        assertThatThrownBy(() -> verifier.verify(delivery(ten.replace(":10}", ":10.0}"), "1700000000", signature)))
+        assertThat(verifier.verify(delivery(ten, "1700000000", signature)).unifiedTopic()).isEqualTo(WebhookTopic.PRODUCT_UPDATED);
+        VerifiedWebhook spelledAsFraction = verifier.verify(delivery(ten.replace(":10}", ":10.0}"), "1700000000", signature));
+        // The consumer reads the number that was signed
+        assertThat(spelledAsFraction.json().path("resource").path("quantity").isInt()).isTrue();
+        assertThat(spelledAsFraction.json().path("resource").path("quantity").asInt()).isEqualTo(10);
+        assertThatThrownBy(() -> verifier.verify(delivery(ten.replace(":10}", ":11}"), "1700000000", signature)))
             .isInstanceOf(WebhookVerificationException.class);
+    }
+
+    @Test
+    @DisplayName("Should refuse a signed body with a key twice: the signer and a consumer could read different values")
+    void refusesADuplicateKeyEvenWhenTheSignatureOfTheLastValueMatches() {
+        // Signed over the last value, as JavaScript reads it; a first-key-wins reader would see the forged token
+        String body = "{\"merchant_id\":\"" + MERCHANT + "\",\"topic\":\"access_token/app_installation_token_create\","
+            + "\"resource\":{\"token\":\"forged\",\"token\":\"genuine\"}}";
+        String signature = ShoplineAsiaWebhookVerifier.sign(DOCUMENTED_SECRET, "1700000000",
+            "{\"merchant_id\":\"" + MERCHANT + "\",\"resource\":{\"token\":\"genuine\"},"
+                + "\"topic\":\"access_token/app_installation_token_create\"}");
+
+        assertThatThrownBy(() -> verifier.verify(delivery(body, "1700000000", signature)))
+            .isInstanceOf(WebhookVerificationException.class).hasMessageContaining("twice");
+    }
+
+    @Test
+    @DisplayName("Should hand consumers the representation that was signed, and the bytes that arrived as a copy")
+    void consumersReadTheSignedRepresentation() {
+        String body = "{ \"topic\": \"order/update\", \"resource\": {\"note\": \"a \\u003c b\", \"total\": 12.50},"
+            + " \"merchant_id\": \"" + MERCHANT + "\" }";
+        VerifiedWebhook webhook = verifier.verify(signed(DOCUMENTED_SECRET, "1700000000", body));
+
+        assertThat(webhook.assurance()).isEqualTo(WebhookAssurance.SIGNED_BODY);
+        assertThat(webhook.json().toString()).isEqualTo("{\"merchant_id\":\"" + MERCHANT
+            + "\",\"resource\":{\"note\":\"a < b\",\"total\":12.5},\"topic\":\"order/update\"}");
+        assertThat(new String(webhook.body(), StandardCharsets.UTF_8)).isEqualTo(body);
+        webhook.body()[0] = 'x';
+        assertThat(new String(webhook.body(), StandardCharsets.UTF_8)).isEqualTo(body);
     }
 
     @Test
@@ -136,7 +173,12 @@ class ShoplineAsiaWebhookVerifierTest {
         String other = DOCUMENTED_PAYLOAD.replace("\"merchant_id\": \"5dad5d2604515400018dcc90\",\n    \"resource\"",
             "\"merchant_id\": \"000000000000000000000000\",\n    \"resource\"");
 
-        assertThat(staff.verify(delivery(DOCUMENTED_PAYLOAD, null, null)).store().storeId()).isEqualTo(MERCHANT);
+        VerifiedWebhook unsigned = staff.verify(delivery(DOCUMENTED_PAYLOAD, null, null));
+        assertThat(unsigned.store().storeId()).isEqualTo(MERCHANT);
+        // It says itself that nothing authenticated it; the signed delivery of the documentation says the opposite
+        assertThat(unsigned.assurance()).isEqualTo(WebhookAssurance.UNSIGNED);
+        assertThat(verifier.verify(delivery(DOCUMENTED_PAYLOAD, DOCUMENTED_TIMESTAMP, DOCUMENTED_SIGNATURE)).assurance())
+            .isEqualTo(WebhookAssurance.SIGNED_BODY);
         assertThat(other).isNotEqualTo(DOCUMENTED_PAYLOAD);
         assertThatThrownBy(() -> staff.verify(delivery(other, null, null))).isInstanceOf(WebhookVerificationException.class);
     }

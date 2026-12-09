@@ -115,15 +115,43 @@ class ShoplineAsiaAuthTest {
         assertThat(saved.scopes()).containsExactlyInAnyOrder("products", "orders");
     }
 
+    // Corrected by the review of 2026-12-09: this test completed the flow with a callback that carried no
+    // state although one was expected, and so linked a grant to a session that nothing tied it to
     @Test
-    @DisplayName("Should name the store from resource_owner_id when the merchant was not known before")
+    @DisplayName("Should name the store from resource_owner_id when the merchant was not known before and the state is the session's")
     void namesTheStoreFromTheTokenAnswer() {
         server.enqueue(json(200, TOKEN_ANSWER));
 
-        // No state came back: the documentation does not promise one
-        StepVerifier.create(auth.complete(Map.of("code", "code-1"), "state-1")).expectNext(STORE).expectComplete().verify(TIMEOUT);
+        StepVerifier.create(auth.complete(Map.of("code", "code-1", "state", "state-1"), "state-1"))
+            .expectNext(STORE).expectComplete().verify(TIMEOUT);
 
         assertThat(runtime.tokenStore().load(STORE).block().accessToken()).isEqualTo("access-1");
+    }
+
+    @Test
+    @DisplayName("Should refuse a callback without the expected state, exchange no code and save no grant")
+    void refusesACallbackThatIsNotCorrelatedWithTheSession() {
+        // What an attacker sends to a victim's callback URL: a code for a merchant of their own, and no state
+        for (Map<String, String> callback : java.util.List.of(
+                Map.of("code", "attackers-code"),
+                Map.of("code", "attackers-code", "state", ""),
+                Map.of("code", "attackers-code", "state", "  "),
+                Map.of("code", "attackers-code", "state", "state-2"))) {
+            StepVerifier.create(auth.complete(callback, "state-1"))
+                .expectErrorSatisfies(error -> assertThat(((CommerceException) error).kind()).isEqualTo(ErrorKind.AUTHENTICATION))
+                .verify(TIMEOUT);
+            StepVerifier.create(auth.complete(STORE, callback, "state-1"))
+                .expectErrorSatisfies(error -> assertThat(((CommerceException) error).kind()).isEqualTo(ErrorKind.AUTHENTICATION))
+                .verify(TIMEOUT);
+        }
+        // Without the state of a session there is no flow for an unknown merchant at all
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> auth.complete(Map.of("code", "attackers-code"), null))
+            .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> auth.complete(Map.of("code", "attackers-code"), " "))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(server.getRequestCount()).as("token requests").isZero();
+        assertThat(runtime.tokenStore().load(STORE).block()).isNull();
     }
 
     @Test
@@ -139,7 +167,7 @@ class ShoplineAsiaAuthTest {
             .expectErrorSatisfies(error -> assertThat(error).hasMessageContaining("access_denied")).verify(TIMEOUT);
         assertThat(server.getRequestCount()).isZero();
 
-        StepVerifier.create(auth.complete(other, Map.of("code", "code-1"), "state-1"))
+        StepVerifier.create(auth.complete(other, Map.of("code", "code-1", "state", "state-1"), "state-1"))
             .expectErrorSatisfies(error -> assertThat(error).hasMessageContaining(MERCHANT)).verify(TIMEOUT);
         assertThat(runtime.tokenStore().load(other).block()).isNull();
         assertThat(runtime.tokenStore().load(STORE).block()).isNull();
@@ -209,18 +237,58 @@ class ShoplineAsiaAuthTest {
         assertThat(server.getRequestCount()).isEqualTo(3);
     }
 
-    private VerifiedWebhook installationWebhook(String topic, String token) {
-        String body = "{\"event\":\"AccessToken\",\"is_devstore\":true,\"merchant_id\":\"" + MERCHANT + "\",\"resource\":{"
+    private static String installationBody(String topic, String token) {
+        return "{\"event\":\"AccessToken\",\"is_devstore\":true,\"merchant_id\":\"" + MERCHANT + "\",\"resource\":{"
             + "\"_id\":\"645120c39b5a04000df887cc\",\"application_id\":\"642e3aed696d9f000e94c99c\",\"expires_in\":9999999999,"
             + "\"is_app_installation_token\":true,\"scopes\":\"products orders pages addon_products\",\"token\":\"" + token + "\"},"
             + "\"topic\":\"" + topic + "\",\"trace_id\":\"79021955-9239-4435-a6bc-62dc2a685eca\",\"ts\":\"1683038404039389949\"}";
-        // Unsigned deliveries are accepted for this merchant only to build a VerifiedWebhook here
-        return new ShoplineAsiaWebhookVerifier(ShoplineAsiaApp.builder("sdk-test").unsignedWebhookMerchantId(MERCHANT).build(),
-            CommerceJson.mapper()).verify(new WebhookRequest(body.getBytes(StandardCharsets.UTF_8), Map.of(), Map.of()));
     }
 
+    /** The delivery as SHOPLINE signs it for an app: the signature of the canonical body in the query. */
+    private VerifiedWebhook installationWebhook(String topic, String token) {
+        String body = installationBody(topic, token);
+        String timestamp = "1683038404";
+        ShoplineAsiaWebhookVerifier verifier = new ShoplineAsiaWebhookVerifier(app, CommerceJson.mapper());
+        // The verifier refuses the body if this is not the signature of its canonical form
+        String signature = hmacSha256Hex(app.clientSecret(), timestamp + ":" + SortedJson.canonical(body));
+        return verifier.verify(new WebhookRequest(body.getBytes(StandardCharsets.UTF_8),
+            Map.of("x-shopline-developer-event-timestamp", java.util.List.of(timestamp)), Map.of("sign", signature)));
+    }
+
+    /** The same event as an integration by staff token receives it when it accepts unsigned deliveries: forgeable by anyone. */
+    private VerifiedWebhook unsignedInstallationWebhook(String topic, String token) {
+        return new ShoplineAsiaWebhookVerifier(ShoplineAsiaApp.builder("sdk-test").clientSecret("secret-1")
+            .unsignedWebhookMerchantId(MERCHANT).build(), CommerceJson.mapper())
+            .verify(new WebhookRequest(installationBody(topic, token).getBytes(StandardCharsets.UTF_8), Map.of(), Map.of()));
+    }
+
+    private static String hmacSha256Hex(String secret, String message) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return java.util.HexFormat.of().formatHex(mac.doFinal(message.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The canonical form of the bodies of this test, written out by a mapper that sorts keys: they hold strings, booleans and one integer. */
+    private static final class SortedJson {
+        static String canonical(String body) {
+            try {
+                com.fasterxml.jackson.databind.ObjectMapper sorting = new com.fasterxml.jackson.databind.ObjectMapper()
+                    .configure(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+                return sorting.writeValueAsString(sorting.readValue(body, java.util.TreeMap.class));
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    // Corrected by the review of 2026-12-09: this test fed the credential handler deliveries that the
+    // verifier had let pass without a signature, and expected it to save and delete tokens for them
     @Test
-    @DisplayName("Should save an installation token as a token that does not expire, and delete it when it is revoked")
+    @DisplayName("Should save a signed installation token as a token that does not expire, and delete it when it is revoked")
     void keepsInstallationTokens() {
         StepVerifier.create(auth.acceptInstallationToken(installationWebhook("access_token/app_installation_token_create", "install-1")))
             .expectNext(true).expectComplete().verify(TIMEOUT);
@@ -242,5 +310,53 @@ class ShoplineAsiaAuthTest {
 
         StepVerifier.create(auth.acceptInstallationToken(installationWebhook("order/create", "x")))
             .expectNext(false).expectComplete().verify(TIMEOUT);
+    }
+
+    @Test
+    @DisplayName("Should change no stored token for an unsigned token event: a forged one neither replaces nor deletes the merchant's token")
+    void anUnsignedTokenEventChangesNothing() {
+        StoreToken merchants = StoreToken.nonExpiring("the-merchants-token");
+        runtime.tokenStore().save(STORE, merchants).block();
+
+        // A forged creation event would put the sender's token in place of the merchant's
+        VerifiedWebhook forgedCreate = unsignedInstallationWebhook("access_token/app_installation_token_create", "attackers-token");
+        assertThat(forgedCreate.assurance()).isEqualTo(io.github.astroryan.commerce.webhook.WebhookAssurance.UNSIGNED);
+        StepVerifier.create(auth.acceptInstallationToken(forgedCreate)).expectNext(false).expectComplete().verify(TIMEOUT);
+        assertThat(runtime.tokenStore().load(STORE).block()).isEqualTo(merchants);
+
+        // A forged revocation that names the stored token would disable the integration
+        StepVerifier.create(auth.acceptInstallationToken(
+                unsignedInstallationWebhook("access_token/app_installation_token_revoke", "the-merchants-token")))
+            .expectNext(false).expectComplete().verify(TIMEOUT);
+        assertThat(runtime.tokenStore().load(STORE).block()).isEqualTo(merchants);
+
+        // And nothing is created for a merchant without a token
+        runtime.tokenStore().delete(STORE).block();
+        StepVerifier.create(auth.acceptInstallationToken(forgedCreate)).expectNext(false).expectComplete().verify(TIMEOUT);
+        assertThat(runtime.tokenStore().load(STORE).block()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should delete on revocation only the token the event names: one saved while the event was handled stays")
+    void aRevocationDeletesOnlyTheTokenItNames() {
+        StoreToken revoked = StoreToken.nonExpiring("install-1");
+        StoreToken newer = StoreToken.nonExpiring("install-2");
+        // A store in which the new installation's token arrives between the read and the delete of the revocation
+        java.util.concurrent.atomic.AtomicBoolean raced = new java.util.concurrent.atomic.AtomicBoolean();
+        io.github.astroryan.commerce.auth.InMemoryTokenStore racing = new io.github.astroryan.commerce.auth.InMemoryTokenStore() {
+            @Override
+            public reactor.core.publisher.Mono<StoreToken> load(StoreRef store) {
+                return super.load(store).flatMap(loaded ->
+                    raced.compareAndSet(false, true) ? save(store, newer).thenReturn(loaded) : reactor.core.publisher.Mono.just(loaded));
+            }
+        };
+        racing.save(STORE, revoked).block();
+        ShoplineAsiaAuth racingAuth = new ShoplineAsiaAuth(app, runtime.transport(), racing, runtime.mapper(),
+            "http://127.0.0.1:" + server.getPort());
+
+        StepVerifier.create(racingAuth.acceptInstallationToken(installationWebhook("access_token/app_installation_token_revoke", "install-1")))
+            .expectNext(true).expectComplete().verify(TIMEOUT);
+
+        assertThat(racing.load(STORE).block()).as("the token that replaced the revoked one").isEqualTo(newer);
     }
 }

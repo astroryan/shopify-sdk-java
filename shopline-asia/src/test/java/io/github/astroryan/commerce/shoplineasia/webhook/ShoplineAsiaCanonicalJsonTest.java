@@ -30,13 +30,31 @@ class ShoplineAsiaCanonicalJsonTest {
             .isEqualTo("[3,1,{\"y\":{},\"z\":[]},[2,1]]");
     }
 
+    // Corrected by the review of 2026-12-09: this test held that 10.0 stays 10.0, which is not what the
+    // documented receiver (JSON.parse, then JSON.stringify) computes
     @Test
-    @DisplayName("Should copy a number as it was written: 10 stays 10 and 10.0 stays 10.0")
-    void copiesNumberText() {
+    @DisplayName("Should write a number as JavaScript writes the number it parsed: 10.0 is 10")
+    void writesNumbersAsJavaScriptDoes() {
         assertThat(ShoplineAsiaCanonicalJson.of("{\"quantity\": 10}")).isEqualTo("{\"quantity\":10}");
-        assertThat(ShoplineAsiaCanonicalJson.of("{\"quantity\": 10.0}")).isEqualTo("{\"quantity\":10.0}");
-        assertThat(ShoplineAsiaCanonicalJson.of("[-0.50, 1e3, 1.5E-7, 12345678901234567890123, 0]"))
-            .isEqualTo("[-0.50,1e3,1.5E-7,12345678901234567890123,0]");
+        assertThat(ShoplineAsiaCanonicalJson.of("{\"quantity\": 10.0}")).isEqualTo("{\"quantity\":10}");
+        assertThat(ShoplineAsiaCanonicalJson.of("[-0.50, 1e3, 1.5E-7, 12345678901234567890123, 0, -0, 0.0, 1E0]"))
+            .isEqualTo("[-0.5,1000,1.5e-7,1.2345678901234568e+22,0,0,0,1]");
+    }
+
+    @Test
+    @DisplayName("Should spell numbers as Number.prototype.toString does, at the edges of its notations")
+    void spellsNumbersLikeJavaScript() {
+        // Each pair: a JSON number, and what String(JSON.parse(text)) is in JavaScript
+        String[][] cases = {
+            {"123.456", "123.456"}, {"0.1", "0.1"}, {"100", "100"}, {"1.10", "1.1"}, {"-12.50", "-12.5"},
+            {"0.000001", "0.000001"}, {"0.0000001", "1e-7"}, {"1.5e-10", "1.5e-10"},
+            {"100000000000000000000", "100000000000000000000"}, {"1e21", "1e+21"}, {"1.5e300", "1.5e+300"},
+            {"9007199254740993", "9007199254740992"}, {"0.30000000000000004", "0.30000000000000004"},
+            {"4.35", "4.35"}, {"5e-324", "5e-324"}, {"1.7976931348623157e308", "1.7976931348623157e+308"},
+            {"19.99", "19.99"}, {"2e-7", "2e-7"}, {"123456789012345680000", "123456789012345680000"}};
+        for (String[] numbers : cases) {
+            assertThat(ShoplineAsiaCanonicalJson.of(numbers[0])).as(numbers[0]).isEqualTo(numbers[1]);
+        }
     }
 
     @Test
@@ -59,10 +77,32 @@ class ShoplineAsiaCanonicalJsonTest {
     }
 
     @Test
-    @DisplayName("Should keep true, false and null, and the last value of a repeated key")
+    @DisplayName("Should keep true, false and null")
     void keepsLiterals() {
-        assertThat(ShoplineAsiaCanonicalJson.of("{\"b\": null, \"a\": true, \"c\": false, \"a\": 1}"))
-            .isEqualTo("{\"a\":1,\"b\":null,\"c\":false}");
+        assertThat(ShoplineAsiaCanonicalJson.of("{\"b\": null, \"a\": true, \"c\": false}"))
+            .isEqualTo("{\"a\":true,\"b\":null,\"c\":false}");
+    }
+
+    // Corrected by the review of 2026-12-09: a repeated key used to keep its last value, as JavaScript
+    // does, while a consumer of the same bytes could read the first
+    @Test
+    @DisplayName("Should refuse a key that occurs twice in one object, however it is spelled and at any depth")
+    void refusesDuplicateKeys() {
+        for (String text : new String[] {
+            "{\"a\": true, \"a\": 1}",
+            "{\"token\": \"genuine\", \"b\": 2, \"token\": \"forged\"}",
+            "{\"resource\": {\"token\": \"x\", \"token\": \"x\"}}",
+            "[{\"a\": 1, \"a\": 1}]",
+            // The same key, once with an escape
+            "{\"a\": 1, \"\\u0061\": 2}"}) {
+            assertThatThrownBy(() -> ShoplineAsiaCanonicalJson.of(text))
+                .as(text)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("twice");
+        }
+        // The same key in two objects is no repetition
+        assertThat(ShoplineAsiaCanonicalJson.of("{\"a\": {\"a\": 1}, \"b\": [{\"a\": 2}, {\"a\": 3}]}"))
+            .isEqualTo("{\"a\":{\"a\":1},\"b\":[{\"a\":2},{\"a\":3}]}");
     }
 
     @Test
@@ -70,6 +110,27 @@ class ShoplineAsiaCanonicalJsonTest {
     void sortsLikeJavaScript() {
         assertThat(ShoplineAsiaCanonicalJson.of("{\"b\":1,\"B\":2,\"_id\":3,\"a1\":4,\"a\":5,\"é\":6}"))
             .isEqualTo("{\"B\":2,\"_id\":3,\"a\":5,\"a1\":4,\"b\":1,\"é\":6}");
+    }
+
+    @Test
+    @DisplayName("Should put keys that are array indexes first and in the order of their numbers, as a JavaScript object does")
+    void ordersIntegerLikeKeysNumerically() {
+        // Object.keys({"10":1,"9":2,"b":3,"1":4,"a":5,"01":6,"-1":7,"1.5":8}) after any fill order
+        assertThat(ShoplineAsiaCanonicalJson.of("{\"10\":1,\"9\":2,\"b\":3,\"1\":4,\"a\":5,\"01\":6,\"-1\":7,\"1.5\":8}"))
+            .isEqualTo("{\"1\":4,\"9\":2,\"10\":1,\"-1\":7,\"01\":6,\"1.5\":8,\"a\":5,\"b\":3}");
+        // 4294967294 is the last array index; 4294967295 is an ordinary key
+        assertThat(ShoplineAsiaCanonicalJson.of("{\"4294967295\":1,\"4294967294\":2,\"5\":3}"))
+            .isEqualTo("{\"5\":3,\"4294967294\":2,\"4294967295\":1}");
+    }
+
+    @Test
+    @DisplayName("Should refuse a number that is not JSON or is beyond a JavaScript number")
+    void refusesMalformedNumbers() {
+        for (String text : new String[] {"01", "1.", ".5", "+1", "1e", "--1", "1e999", "-", "1.2.3", "0x10"}) {
+            assertThatThrownBy(() -> ShoplineAsiaCanonicalJson.of(text))
+                .as(text)
+                .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     @Test
