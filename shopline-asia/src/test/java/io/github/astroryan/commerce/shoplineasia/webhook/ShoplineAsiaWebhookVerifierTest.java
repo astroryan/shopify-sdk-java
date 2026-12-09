@@ -1,0 +1,189 @@
+package io.github.astroryan.commerce.shoplineasia.webhook;
+
+import io.github.astroryan.commerce.Platform;
+import io.github.astroryan.commerce.StoreRef;
+import io.github.astroryan.commerce.error.WebhookVerificationException;
+import io.github.astroryan.commerce.json.CommerceJson;
+import io.github.astroryan.commerce.model.WebhookTopic;
+import io.github.astroryan.commerce.shoplineasia.ShoplineAsiaApp;
+import io.github.astroryan.commerce.webhook.VerifiedWebhook;
+import io.github.astroryan.commerce.webhook.WebhookRequest;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * The signature in the query string, the unsigned deliveries of staff-token subscriptions and the
+ * subscription handshake. The first test is the example of
+ * https://shopline-developers.readme.io/docs/webhook-signature (docs, 2026-12-09).
+ */
+class ShoplineAsiaWebhookVerifierTest {
+
+    /** The secret of the documentation's example ("this secret is not for production use"). */
+    static final String DOCUMENTED_SECRET = "b5138dd0a7c04f674260e1d3b3a762347421396fc5fc1bee55a2c2653c4207bd";
+    private static final String DOCUMENTED_TIMESTAMP = "1618994178";
+    private static final String DOCUMENTED_SIGNATURE = "ae8b68f6a26d8f95290c761d10dbce01c775fd4d734e942e643aee20c86ebf4b";
+    /** The payload as the documentation prints it. */
+    private static final String DOCUMENTED_PAYLOAD = """
+        {
+            "event": "Application",
+            "merchant_id": "5dad5d2604515400018dcc90",
+            "resource": {
+                "_id": "607fd9c2ff790b001cd23353",
+                "merchant_id": "5dad5d2604515400018dcc90",
+                "updated_at": "2021-04-21T08:36:17.892Z"
+            },
+            "topic": "application/uninstall"
+        }""";
+    private static final String MERCHANT = "5dad5d2604515400018dcc90";
+
+    private final ShoplineAsiaApp app = ShoplineAsiaApp.builder("sdk-test").clientSecret(DOCUMENTED_SECRET)
+        .applicationId("6139d3970c0972001cf52180").build();
+    private final ShoplineAsiaWebhookVerifier verifier = new ShoplineAsiaWebhookVerifier(app, CommerceJson.mapper());
+
+    /** A delivery signed as SHOPLINE signs it. */
+    static WebhookRequest signed(String secret, String timestamp, String body) {
+        String signature = ShoplineAsiaWebhookVerifier.sign(secret, timestamp, ShoplineAsiaCanonicalJson.of(body));
+        return delivery(body, timestamp, signature);
+    }
+
+    static WebhookRequest delivery(String body, String timestamp, String signature) {
+        return new WebhookRequest(body.getBytes(StandardCharsets.UTF_8),
+            timestamp == null ? Map.of() : Map.of("X-Shopline-Developer-Event-Timestamp", List.of(timestamp)),
+            signature == null ? Map.of() : Map.of("sign", signature));
+    }
+
+    @Test
+    @DisplayName("Should accept the documented example: secret, timestamp, payload and signature of the documentation")
+    void acceptsTheDocumentedTestVector() {
+        VerifiedWebhook webhook = verifier.verify(delivery(DOCUMENTED_PAYLOAD, DOCUMENTED_TIMESTAMP, DOCUMENTED_SIGNATURE));
+
+        assertThat(webhook.platform()).isEqualTo(Platform.SHOPLINE_ASIA);
+        assertThat(webhook.store()).isEqualTo(StoreRef.of(Platform.SHOPLINE_ASIA, MERCHANT));
+        assertThat(webhook.topic()).isEqualTo("application/uninstall");
+        assertThat(webhook.unifiedTopic()).isEqualTo(WebhookTopic.APP_UNINSTALLED);
+        assertThat(webhook.json().path("resource").path("_id").asText()).isEqualTo("607fd9c2ff790b001cd23353");
+        assertThat(webhook.replyBody()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should accept the same payload with other key order and whitespace, and an upper-case signature")
+    void signatureDoesNotDependOnKeyOrderOrWhitespace() {
+        String reordered = "{\"topic\":\"application/uninstall\",\"resource\":{\"updated_at\":\"2021-04-21T08:36:17.892Z\","
+            + "\"merchant_id\":\"5dad5d2604515400018dcc90\",\"_id\":\"607fd9c2ff790b001cd23353\"},"
+            + "\"merchant_id\":\"5dad5d2604515400018dcc90\",\"event\":\"Application\"}";
+
+        assertThat(verifier.verify(delivery(reordered, DOCUMENTED_TIMESTAMP, DOCUMENTED_SIGNATURE.toUpperCase())).topic())
+            .isEqualTo("application/uninstall");
+    }
+
+    @Test
+    @DisplayName("Should refuse an altered body, another timestamp and another secret")
+    void refusesWhatWasNotSigned() {
+        String altered = DOCUMENTED_PAYLOAD.replace("application/uninstall", "application/install");
+        assertThatThrownBy(() -> verifier.verify(delivery(altered, DOCUMENTED_TIMESTAMP, DOCUMENTED_SIGNATURE)))
+            .isInstanceOf(WebhookVerificationException.class);
+        assertThatThrownBy(() -> verifier.verify(delivery(DOCUMENTED_PAYLOAD, "1618994179", DOCUMENTED_SIGNATURE)))
+            .isInstanceOf(WebhookVerificationException.class);
+        assertThatThrownBy(() -> verifier.verify(signed("another-secret", DOCUMENTED_TIMESTAMP, DOCUMENTED_PAYLOAD)))
+            .isInstanceOf(WebhookVerificationException.class);
+        assertThatThrownBy(() -> verifier.verify(delivery(DOCUMENTED_PAYLOAD, null, DOCUMENTED_SIGNATURE)))
+            .isInstanceOf(WebhookVerificationException.class).hasMessageContaining("timestamp");
+    }
+
+    @Test
+    @DisplayName("Should tell 10 from 10.0: a body whose number was rewritten does not carry the same signature")
+    void numbersAreSignedAsWritten() {
+        String ten = "{\"merchant_id\":\"" + MERCHANT + "\",\"topic\":\"product/update\",\"resource\":{\"quantity\":10}}";
+        WebhookRequest genuine = signed(DOCUMENTED_SECRET, "1700000000", ten);
+        String signature = genuine.query().get("sign");
+
+        assertThat(verifier.verify(genuine).unifiedTopic()).isEqualTo(WebhookTopic.PRODUCT_UPDATED);
+        assertThatThrownBy(() -> verifier.verify(delivery(ten.replace(":10}", ":10.0}"), "1700000000", signature)))
+            .isInstanceOf(WebhookVerificationException.class);
+    }
+
+    @Test
+    @DisplayName("Should verify a body that carries <, > and & escaped against a signature over the literal characters")
+    void escapedHtmlCharactersAreSignedLiterally() {
+        String literal = "{\"merchant_id\":\"" + MERCHANT + "\",\"topic\":\"order/update\",\"resource\":{\"note\":\"a < b & c > d\"}}";
+        String signature = signed(DOCUMENTED_SECRET, "1700000000", literal).query().get("sign");
+        String escaped = literal.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026");
+
+        assertThat(verifier.verify(delivery(escaped, "1700000000", signature)).unifiedTopic()).isEqualTo(WebhookTopic.ORDER_UPDATED);
+    }
+
+    @Test
+    @DisplayName("Should refuse a delivery without a signature, and a body that is not JSON")
+    void refusesUnsignedDeliveries() {
+        assertThatThrownBy(() -> verifier.verify(delivery(DOCUMENTED_PAYLOAD, DOCUMENTED_TIMESTAMP, null)))
+            .isInstanceOf(WebhookVerificationException.class).hasMessageContaining("staff token");
+        assertThatThrownBy(() -> verifier.verify(delivery("not json", DOCUMENTED_TIMESTAMP, DOCUMENTED_SIGNATURE)))
+            .isInstanceOf(WebhookVerificationException.class);
+    }
+
+    @Test
+    @DisplayName("Should accept an unsigned delivery only for the merchant configured as unsigned")
+    void acceptsUnsignedDeliveriesOnlyWhenConfigured() {
+        ShoplineAsiaWebhookVerifier staff = new ShoplineAsiaWebhookVerifier(
+            ShoplineAsiaApp.builder("sdk-test").unsignedWebhookMerchantId(MERCHANT).build(), CommerceJson.mapper());
+        String other = DOCUMENTED_PAYLOAD.replace("\"merchant_id\": \"5dad5d2604515400018dcc90\",\n    \"resource\"",
+            "\"merchant_id\": \"000000000000000000000000\",\n    \"resource\"");
+
+        assertThat(staff.verify(delivery(DOCUMENTED_PAYLOAD, null, null)).store().storeId()).isEqualTo(MERCHANT);
+        assertThat(other).isNotEqualTo(DOCUMENTED_PAYLOAD);
+        assertThatThrownBy(() -> staff.verify(delivery(other, null, null))).isInstanceOf(WebhookVerificationException.class);
+    }
+
+    @Test
+    @DisplayName("Should answer the subscription handshake with the base64 of the application ID")
+    void answersTheHandshakeWithTheApplicationId() {
+        VerifiedWebhook webhook = verifier.verify(delivery("{\"topic\": \"webhook/verification\"}", null, null));
+
+        assertThat(webhook.topic()).isEqualTo("webhook/verification");
+        assertThat(webhook.unifiedTopic()).isEqualTo(WebhookTopic.UNKNOWN);
+        // The token of the documentation's example is the base64 of this application ID
+        assertThat(new String(webhook.replyBody().orElseThrow(), StandardCharsets.UTF_8)).isEqualTo("NjEzOWQzOTcwYzA5NzIwMDFjZjUyMTgw");
+        assertThat(webhook.store()).isNull();
+    }
+
+    @Test
+    @DisplayName("Should answer the handshake of a staff-token integration with the base64 of the merchant ID, and refuse without either ID")
+    void answersTheHandshakeWithTheMerchantId() {
+        ShoplineAsiaWebhookVerifier staff = new ShoplineAsiaWebhookVerifier(
+            ShoplineAsiaApp.builder("sdk-test").unsignedWebhookMerchantId("6139d3970c0972001cf52180").build(), CommerceJson.mapper());
+        ShoplineAsiaWebhookVerifier bare = new ShoplineAsiaWebhookVerifier(ShoplineAsiaApp.builder("sdk-test").build(), CommerceJson.mapper());
+        WebhookRequest handshake = delivery("{\"topic\":\"webhook/verification\"}", null, null);
+
+        VerifiedWebhook webhook = staff.verify(handshake);
+        assertThat(new String(webhook.replyBody().orElseThrow(), StandardCharsets.UTF_8)).isEqualTo("NjEzOWQzOTcwYzA5NzIwMDFjZjUyMTgw");
+        assertThat(webhook.store().storeId()).isEqualTo("6139d3970c0972001cf52180");
+        assertThatThrownBy(() -> bare.verify(handshake)).isInstanceOf(WebhookVerificationException.class);
+    }
+
+    @Test
+    @DisplayName("Should map the topics of design section 5.9 and leave the others UNKNOWN, with trace_id as the delivery ID")
+    void mapsTopics() {
+        Map<String, WebhookTopic> expected = Map.of(
+            "order/create", WebhookTopic.ORDER_CREATED, "order_delivery/status_update", WebhookTopic.ORDER_UPDATED,
+            "order_payment/complete", WebhookTopic.ORDER_PAID, "order/cancel", WebhookTopic.ORDER_CANCELLED,
+            "product/remove", WebhookTopic.PRODUCT_DELETED, "user/create", WebhookTopic.CUSTOMER_CREATED,
+            "customer/update", WebhookTopic.CUSTOMER_UPDATED, "product/inventory_update", WebhookTopic.INVENTORY_UPDATED,
+            "user/sign_in", WebhookTopic.UNKNOWN, "access_token/app_installation_token_create", WebhookTopic.UNKNOWN);
+
+        expected.forEach((topic, unified) -> {
+            String body = "{\"event\":\"X\",\"merchant_id\":\"" + MERCHANT + "\",\"resource\":{},\"topic\":\"" + topic
+                + "\",\"trace_id\":\"79021955-9239-4435-a6bc-62dc2a685eca\",\"ts\":\"1683038404039389949\"}";
+            VerifiedWebhook webhook = verifier.verify(signed(DOCUMENTED_SECRET, "1683038404", body));
+            assertThat(webhook.unifiedTopic()).as(topic).isEqualTo(unified);
+            assertThat(webhook.topic()).isEqualTo(topic);
+            assertThat(webhook.deliveryId()).isEqualTo("79021955-9239-4435-a6bc-62dc2a685eca");
+        });
+    }
+}

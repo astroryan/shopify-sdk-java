@@ -60,7 +60,9 @@ class ShoplineAsiaRules implements NormaliserRules {
         copyPartialReferences(spec)
         nameOperations(spec)
         removeUnsendable(spec)
+        Set<JsonNode> parameters = Collections.newSetFromMap(new IdentityHashMap<JsonNode, Boolean>())
         Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            Specs.elements(operation.get('parameters')).each { parameters.add(it.get('schema')) }
             // 'Multipass Linking' and 'private': the client has one class per tag, so the first tag stays
             if (operation.path('tags').size() > 1) {
                 JsonNode first = operation.get('tags').get(0)
@@ -85,6 +87,11 @@ class ShoplineAsiaRules implements NormaliserRules {
             moveDottedRequired(schema)
             keyedProperties(schema)
             dropDuplicateId(schema)
+            // No page says how large an integer is, and Money.cents goes up to 99999999900: a field is read
+            // as long. A parameter (per_page, limit) stays an int.
+            if (schema.path('type').asText() == 'integer' && !schema.has('format') && !parameters.contains(schema)) {
+                schema.put('format', 'int64')
+            }
             if (schema.path('type').asText() == 'array' && !schema.has('items')) {
                 schema.putObject('items')
             }
@@ -156,15 +163,16 @@ class ShoplineAsiaRules implements NormaliserRules {
      * becomes its one typed member.
      */
     private void useReferenceDirectly(ObjectNode schema) {
-        if (!(schema.get('allOf') instanceof ArrayNode)) {
-            return
-        }
         // 'required' counts as a description here: generated code never enforces it
         Closure<Boolean> describesOnly = { JsonNode node, String except ->
             node.fieldNames().every { it == except || it == 'required' || ANNOTATIONS.contains(it) }
         }
-        List<JsonNode> typed = Specs.elements(schema.get('allOf')).findAll { !describesOnly(it, null) }
-        if (typed.size() == 1 && describesOnly(schema, 'allOf')) {
+        // More than once: the copy of a partial reference can be such a schema inside such a schema
+        while (schema.get('allOf') instanceof ArrayNode) {
+            List<JsonNode> typed = Specs.elements(schema.get('allOf')).findAll { !describesOnly(it, null) }
+            if (typed.size() != 1 || !describesOnly(schema, 'allOf')) {
+                return
+            }
             JsonNode only = typed[0].deepCopy()
             schema.removeAll()
             schema.setAll((ObjectNode) only)
