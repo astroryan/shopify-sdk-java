@@ -97,6 +97,56 @@ class GeneratedClientOnCoreTest {
         return new MockResponse().setBody(body).addHeader("Content-Type", "application/json");
     }
 
+    // Re-review of 2026-12-10: a model that is converted from a map or read from JSON does not pass build()
+    @Test
+    void aModelThatWasNotBuiltCanBeCheckedForItsRequiredMembers() {
+        var mapper = CommerceJson.mapper();
+        UpdateACustomerBody complete = mapper.convertValue(java.util.Map.of("email", "jon@example.com", "expected_version", 3),
+            UpdateACustomerBody.class);
+        UpdateACustomerBody withoutEmail = mapper.convertValue(java.util.Map.of("expected_version", 3), UpdateACustomerBody.class);
+        UpdateACustomerBody withoutVersion = mapper.convertValue(java.util.Map.of("email", "jon@example.com"), UpdateACustomerBody.class);
+
+        assertThat(complete.requireRequiredMembers()).isSameAs(complete);
+        assertThatThrownBy(withoutEmail::requireRequiredMembers)
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("UpdateACustomerBody.email");
+        assertThatThrownBy(withoutVersion::requireRequiredMembers)
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("UpdateACustomerBody.expectedVersion");
+        // A member that is required and nullable passes with the explicit null a builder was asked for
+        UpdateACustomerBody explicitNull = UpdateACustomerBody.builder().email("jon@example.com").expectedVersionSentAsNull().build();
+        assertThat(explicitNull.requireRequiredMembers()).isSameAs(explicitNull);
+        // and a model that holds no required member and no model has nothing to fail on
+        var product = mapper.convertValue(java.util.Map.of(), CreateAProductBodyProduct.class);
+        assertThat(product.requireRequiredMembers()).isSameAs(product);
+    }
+
+    // Re-review of 2026-12-10: two models that differed only in an enum value without a constant were equal,
+    // although they are written back differently, and a set kept one of them
+    @Test
+    void twoModelsThatDifferOnlyInAnEnumValueWithoutAConstantAreNotEqual() throws Exception {
+        var mapper = CommerceJson.mapper();
+        String product = "{\"title\":\"Shirt\",\"status\":\"%s\"}";
+        CreateAProductBodyProduct frozen = mapper.readValue(product.formatted("frozen"), CreateAProductBodyProduct.class);
+        CreateAProductBodyProduct recalled = mapper.readValue(product.formatted("recalled"), CreateAProductBodyProduct.class);
+        CreateAProductBodyProduct frozenAgain = mapper.readValue(product.formatted("frozen"), CreateAProductBodyProduct.class);
+
+        assertThat(frozen.getStatus()).isEqualTo(recalled.getStatus()).isEqualTo(GetProductsStatus.UNKNOWN_TO_SDK);
+        assertThat(frozen).isNotEqualTo(recalled).isEqualTo(frozenAgain).hasSameHashCodeAs(frozenAgain);
+        assertThat(frozen.hashCode()).isNotEqualTo(recalled.hashCode());
+        assertThat(new java.util.HashSet<>(List.of(frozen, recalled, frozenAgain))).hasSize(2);
+        assertThat(mapper.writeValueAsString(frozen)).isNotEqualTo(mapper.writeValueAsString(recalled));
+        // inside another model too
+        assertThat(CreateAProductBody.builder().product(frozen).build()).isNotEqualTo(CreateAProductBody.builder().product(recalled).build());
+
+        // A value with a constant: a model that was read equals one that was built, and one without the member
+        CreateAProductBodyProduct active = mapper.readValue(product.formatted("active"), CreateAProductBodyProduct.class);
+        assertThat(active).isEqualTo(CreateAProductBodyProduct.builder().title("Shirt").status(GetProductsStatus.ACTIVE).build())
+            .hasSameHashCodeAs(CreateAProductBodyProduct.builder().title("Shirt").status(GetProductsStatus.ACTIVE).build())
+            .isNotEqualTo(CreateAProductBodyProduct.builder().title("Shirt").status(GetProductsStatus.DRAFT).build())
+            .isNotEqualTo(CreateAProductBodyProduct.builder().title("Shirt").build());
+        assertThat(mapper.readValue("{\"title\":\"Shirt\"}", CreateAProductBodyProduct.class))
+            .isEqualTo(CreateAProductBodyProduct.builder().title("Shirt").build());
+    }
+
     @Test
     void aGeneratedReadGoesThroughThePipelineAndReturnsTheTypedBodyAndTheHeaders() throws Exception {
         server.enqueue(json("""

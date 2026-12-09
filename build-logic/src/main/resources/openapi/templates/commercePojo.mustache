@@ -96,16 +96,60 @@ public final class {{classname}} {
     }
 {{/vendorExtensions.x-commerce-nullable-members}}
 
+    /**
+     * Fails when a member the specification requires in a request is missing, in this model or in a model it
+     * holds. {@code Builder.build()} checks a model that is made with its builder; this is for a model that was
+     * made another way (converted from a map, read from JSON) and is about to be sent. A response is never
+     * checked: a platform may leave out what its specification calls required.
+     *
+     * @return this model
+     * @throws NullPointerException naming the member that is missing
+     */
+    public {{classname}} requireRequiredMembers() {
+{{#vars}}
+{{#required}}
+{{#vendorExtensions.x-commerce-nullable}}
+        if ({{name}} == null && !membersSentAsNull.containsKey("{{{baseName}}}")) {
+            throw new NullPointerException("{{classname}}.{{name}} is required by the specification");
+        }
+{{/vendorExtensions.x-commerce-nullable}}
+{{^vendorExtensions.x-commerce-nullable}}
+        Objects.requireNonNull({{name}}, "{{classname}}.{{name}} (required by the specification)");
+{{/vendorExtensions.x-commerce-nullable}}
+{{/required}}
+{{#isModel}}
+        if ({{name}} != null) {
+            {{name}}.requireRequiredMembers();
+        }
+{{/isModel}}
+{{#isArray}}
+{{#items.isModel}}
+        if ({{name}} != null) {
+            for ({{{items.dataType}}} element : {{name}}) {
+                if (element != null) {
+                    element.requireRequiredMembers();
+                }
+            }
+        }
+{{/items.isModel}}
+{{/isArray}}
+{{/vars}}
+        return this;
+    }
+
+    // The text of an enum member takes part: two models that differ only in a value without a constant
+    // (both UNKNOWN_TO_SDK) are written back differently, so they are not equal
     @Override
     public boolean equals(Object o) {
         return o instanceof {{classname}} that{{#vars}}
-                && Objects.equals(this.{{name}}, that.{{name}}){{/vars}}{{#vendorExtensions.x-commerce-nullable-members}}
+                && Objects.equals(this.{{name}}, that.{{name}}){{#isEnumRef}}{{^isContainer}}
+                && Objects.equals(this.{{name}}Raw, that.{{name}}Raw){{/isContainer}}{{/isEnumRef}}{{/vars}}{{#vendorExtensions.x-commerce-nullable-members}}
                 && this.membersSentAsNull.keySet().equals(that.membersSentAsNull.keySet()){{/vendorExtensions.x-commerce-nullable-members}};
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash({{#vars}}{{name}}{{^-last}}, {{/-last}}{{/vars}});
+        return Objects.hash({{#vars}}{{name}}{{^-last}}, {{/-last}}{{/vars}}{{#vars}}{{#isEnumRef}}{{^isContainer}}, {{name}}Raw{{/isContainer}}{{/isEnumRef}}{{/vars}});
     }
 
     /**

@@ -99,6 +99,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The unified API of one Cafe24 mall, on the generated Admin client. {@link Cafe24Capabilities} is
@@ -264,14 +265,20 @@ final class Cafe24CommerceClient implements CommerceClient {
         }
     }
 
-    /** A request body: {@code {"shop_no": …, "request": {…}}} as the generated body class. */
-    private <B> B body(Map<String, Object> request, Integer shopNo, Class<B> type) {
+    /**
+     * A request body: {@code {"shop_no": …, "request": {…}}} as the generated body class.
+     *
+     * @param required the body class's {@code requireRequiredMembers}: a body that is converted from a map does
+     *                 not pass through {@code Builder.build()}, so the members the specification requires are
+     *                 checked here, before anything is sent
+     */
+    private <B> B body(Map<String, Object> request, Integer shopNo, Class<B> type, UnaryOperator<B> required) {
         Map<String, Object> body = new LinkedHashMap<>();
         if (shopNo != null) {
             body.put("shop_no", shopNo);
         }
         body.put("request", request);
-        return mapper.convertValue(body, type);
+        return required.apply(mapper.convertValue(body, type));
     }
 
     private static void put(Map<String, Object> request, String name, Object value) {
@@ -382,7 +389,7 @@ final class Cafe24CommerceClient implements CommerceClient {
                         product.put("add_category_no", extension.get().categoryNos().stream()
                             .map(number -> Map.of("category_no", number)).toList());
                     }
-                    PostProductsRequest post = PostProductsRequest.builder().body(body(product, null, PostProductsBody.class)).build();
+                    PostProductsRequest post = PostProductsRequest.builder().body(body(product, null, PostProductsBody.class, PostProductsBody::requireRequiredMembers)).build();
                     return currency(null).flatMap(currency -> {
                         sameCurrency("variants[0].price", only == null ? null : only.price(), currency);
                         // After the POST the product exists. Whatever fails from here on is reported with its number
@@ -432,7 +439,7 @@ final class Cafe24CommerceClient implements CommerceClient {
                     put(product, "product_tag", request.tags());
                     extension.ifPresent(own -> writeExtension(product, own));
                     PutProductsByProductNoRequest put = PutProductsByProductNoRequest.builder().productNo(productNo)
-                        .body(body(product, shopNo, PutProductsByProductNoBody.class)).build();
+                        .body(body(product, shopNo, PutProductsByProductNoBody.class, PutProductsByProductNoBody::requireRequiredMembers)).build();
                     return currency(shopNo).flatMap(currency -> api.productProducts().putProductsByProductNo(put)
                         .then(Mono.defer(() -> readProduct(productNo, shopNo, currency))));
                 });
@@ -508,7 +515,8 @@ final class Cafe24CommerceClient implements CommerceClient {
             .map(Cafe24Variant::additionalAmount).orElse(BigDecimal.ZERO));
         return api.productProducts().putProductsByProductNoVariantsByVariantCode(
                 PutProductsByProductNoVariantsByVariantCodeRequest.builder().productNo(productId).variantCode(current.id())
-                    .body(body(change, shopNo, PutProductsByProductNoVariantsByVariantCodeBody.class)).build())
+                    .body(body(change, shopNo, PutProductsByProductNoVariantsByVariantCodeBody.class,
+                        PutProductsByProductNoVariantsByVariantCodeBody::requireRequiredMembers)).build())
             .map(response -> mapping.variant(productId, productPrice,
                 mapping.view(response.getVariant(), Cafe24Views.Variant.class), currency));
     }
@@ -636,7 +644,8 @@ final class Cafe24CommerceClient implements CommerceClient {
                 return api.productProducts().putProductsByProductNoVariantsByVariantCodeInventories(
                         PutProductsByProductNoVariantsByVariantCodeInventoriesRequest.builder().productNo(productId)
                             .variantCode(variantId)
-                            .body(body(inventory, shopNo, PutProductsByProductNoVariantsByVariantCodeInventoriesBody.class)).build())
+                            .body(body(inventory, shopNo, PutProductsByProductNoVariantsByVariantCodeInventoriesBody.class,
+                                PutProductsByProductNoVariantsByVariantCodeInventoriesBody::requireRequiredMembers)).build())
                     .map(response -> mapping.level(productId, variantId,
                         mapping.view(response.getInventory(), Cafe24Views.Inventory.class)));
             }
@@ -755,7 +764,8 @@ final class Cafe24CommerceClient implements CommerceClient {
                     put(cancellation, "reason", request.reason());
                     put(cancellation, "recover_inventory", request.restock() == null ? null : request.restock() ? "T" : "F");
                     return api.orderOrders().postOrdersByOrderIdCancellation(PostOrdersByOrderIdCancellationRequest.builder()
-                            .orderId(orderId).body(body(cancellation, shopNo, PostOrdersByOrderIdCancellationBody.class)).build())
+                            .orderId(orderId).body(body(cancellation, shopNo, PostOrdersByOrderIdCancellationBody.class,
+                                PostOrdersByOrderIdCancellationBody::requireRequiredMembers)).build())
                         .then(Mono.defer(() -> readOrder(orderId, shopNo)));
                 });
             }
@@ -796,7 +806,8 @@ final class Cafe24CommerceClient implements CommerceClient {
                     put(shipment, "order_item_code", items.isEmpty() ? null : items);
                     put(shipment, "carrier_id", extension.carrierId());
                     return api.orderOrders().postOrdersByOrderIdShipments(PostOrdersByOrderIdShipmentsRequest.builder()
-                            .orderId(orderId).body(body(shipment, shopNo, PostOrdersByOrderIdShipmentsBody.class)).build())
+                            .orderId(orderId).body(body(shipment, shopNo, PostOrdersByOrderIdShipmentsBody.class,
+                                PostOrdersByOrderIdShipmentsBody::requireRequiredMembers)).build())
                         .flatMap(response -> Mono.justOrEmpty(mapping.views(response.getShipments(), Cafe24Views.Shipment.class)
                             .stream().findFirst()))
                         .map(created -> mapping.fulfillment(orderId, null, created));
@@ -815,7 +826,8 @@ final class Cafe24CommerceClient implements CommerceClient {
                     shipment.put("shipping_company_code", extension.shippingCompanyCode());
                     return api.orderOrders().putOrdersByOrderIdShipmentsByShippingCode(
                             PutOrdersByOrderIdShipmentsByShippingCodeRequest.builder().orderId(orderId).shippingCode(fulfillmentId)
-                                .body(body(shipment, shopNo, PutOrdersByOrderIdShipmentsByShippingCodeBody.class)).build())
+                                .body(body(shipment, shopNo, PutOrdersByOrderIdShipmentsByShippingCodeBody.class,
+                                    PutOrdersByOrderIdShipmentsByShippingCodeBody::requireRequiredMembers)).build())
                         .map(response -> mapping.fulfillment(orderId, fulfillmentId,
                             mapping.view(response.getShipment(), Cafe24Views.Shipment.class)));
                 });
