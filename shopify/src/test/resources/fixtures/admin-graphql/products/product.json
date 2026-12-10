@@ -1,0 +1,36 @@
+{
+  "data": {
+    "product": {
+      "id": "gid://shopify/Product/108828309",
+      "title": "Draft",
+      "handle": "draft",
+      "description": "The Snowboard is a winter board.",
+      "descriptionHtml": "<p>The Snowboard is a <strong>winter</strong> board.</p>",
+      "createdAt": "2026-09-12T08:15:30Z",
+      "updatedAt": "2026-10-20T11:02:44Z",
+      "publishedAt": null,
+      "productType": "Snowboards",
+      "vendor": "Arbor",
+      "tags": ["wooden", "winter"],
+      "status": "UNLISTED",
+      "templateSuffix": null,
+      "tracksInventory": true,
+      "isGiftCard": false,
+      "totalInventory": 12,
+      "totalVariants": 3,
+      "variantsCount": { "count": 3, "precision": "EXACT" },
+      "hasOnlyDefaultVariant": false,
+      "requiresSellingPlan": false,
+      "seo": { "title": "Draft snowboard", "description": null },
+      "onlineStoreUrl": null,
+      "onlineStorePreviewUrl": "https://snowdevil.myshopify.com/products/draft"
+    }
+  },
+  "extensions": {
+    "cost": {
+      "requestedQueryCost": 3,
+      "actualQueryCost": 3,
+      "throttleStatus": { "maximumAvailable": 2000.0, "currentlyAvailable": 1997, "restoreRate": 100.0 }
+    }
+  }
+}

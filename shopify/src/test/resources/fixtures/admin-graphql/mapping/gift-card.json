@@ -1,0 +1,17 @@
+{
+  "data": {
+    "giftCard": {
+      "id": "gid://shopify/GiftCard/411106674",
+      "balance": { "amount": "25.00", "currencyCode": "USD" },
+      "initialValue": { "amount": "50.00", "currencyCode": "USD" },
+      "lastCharacters": "d7a2",
+      "note": "Birthday gift",
+      "templateSuffix": null,
+      "expiresOn": "2027-06-30",
+      "createdAt": "2026-06-30T10:00:00Z",
+      "updatedAt": "2026-11-11T10:00:00Z",
+      "deactivatedAt": null,
+      "customer": { "id": "gid://shopify/Customer/544365967" }
+    }
+  }
+}

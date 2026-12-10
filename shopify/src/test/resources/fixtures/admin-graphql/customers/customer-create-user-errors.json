@@ -1,0 +1,10 @@
+{
+  "data": {
+    "customerCreate": {
+      "customer": null,
+      "userErrors": [
+        { "field": ["input", "email"], "message": "Email has already been taken" }
+      ]
+    }
+  }
+}

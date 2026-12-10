@@ -1,0 +1,204 @@
+schema {
+  query: QueryRoot
+  mutation: Mutation
+}
+
+directive @idempotent(key: String!) on FIELD
+
+scalar DateTime
+scalar Decimal
+scalar Url
+
+interface Node {
+  id: ID!
+}
+
+# an interface that implements an interface
+interface Named implements Node {
+  id: ID!
+  name: String!
+}
+
+type Product implements Node & Named {
+  id: ID!
+  name: String!
+  status: ProductStatus!
+  price: Decimal
+  createdAt: DateTime
+  legacyName: String @deprecated(reason: "Use `name`. */ is not the end.")
+  # names that Java, Object or the generated classes have taken
+  return: String
+  notify: Boolean
+  fields: [String!]!
+  scalars: Int
+  tag(index: Int!): String
+  description(truncateAt: Int, locale: String @deprecated(reason: "Not read any more.")): String
+  matrix: [[Int!]!]
+  owner: Owner
+  variants(first: Int, after: String, last: Int, before: String, reverse: Boolean = false, sortKey: VariantSortKeys): VariantConnection!
+  tags(first: Int): StringConnection!
+  search(first: Int): SearchConnection!
+  options: [Option!]!
+  metafield(namespace: String, key: String!): Metafield
+}
+
+type Variant implements Node {
+  id: ID!
+  sku: String
+  product: Product!
+}
+
+type Option {
+  name: String!
+  values: [String!]!
+}
+
+type Metafield implements Node {
+  id: ID!
+  value: String!
+  reference: Owner
+}
+
+type Shop implements Node & Named {
+  id: ID!
+  name: String!
+}
+
+union Owner = Product | Shop
+
+enum ProductStatus {
+  ACTIVE
+  DRAFT
+  OLD @deprecated(reason: "Use DRAFT.")
+}
+
+enum VariantSortKeys {
+  ID
+  SKU
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+# the plain connection shape: becomes Connection<Product>, no class for it or its edge
+type ProductEdge {
+  cursor: String!
+  node: Product!
+}
+
+type ProductConnection {
+  edges: [ProductEdge!]!
+  nodes: [Product!]!
+  pageInfo: PageInfo!
+}
+
+# plain shape too, but its edge type is also used by SearchConnection and keeps its class
+type VariantEdge {
+  cursor: String!
+  node: Variant!
+}
+
+type VariantConnection {
+  edges: [VariantEdge!]!
+  nodes: [Variant!]!
+  pageInfo: PageInfo!
+}
+
+# a connection of scalars stays an ordinary type
+type StringEdge {
+  cursor: String!
+  node: String!
+}
+
+type StringConnection {
+  edges: [StringEdge!]!
+  nodes: [String!]!
+  pageInfo: PageInfo!
+}
+
+# a connection with one more field stays an ordinary type
+type SearchConnection {
+  edges: [VariantEdge!]!
+  nodes: [Variant!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+input ProductInput {
+  name: String
+  price: Decimal
+  status: ProductStatus
+  default: Boolean
+  oldName: String @deprecated(reason: "Use name.")
+  options: [OptionInput!]
+}
+
+input OptionInput {
+  name: String!
+}
+
+input ProductIdentifier @oneOf {
+  id: ID
+  handle: String
+}
+
+input ChargeInput {
+  amount: Decimal!
+  idempotencyKey: String!
+}
+
+interface DisplayableError {
+  field: [String!]
+  message: String!
+}
+
+type UserError implements DisplayableError {
+  field: [String!]
+  message: String!
+  code: ErrorCode
+}
+
+enum ErrorCode {
+  BLANK
+  TAKEN
+}
+
+type ProductCreatePayload {
+  product: Product
+  userErrors: [UserError!]!
+  # a field that returns the query root is left out
+  query: QueryRoot
+}
+
+type ChargePayload {
+  id: ID
+  userErrors: [UserError!]!
+}
+
+type Job {
+  id: ID!
+  done: Boolean!
+}
+
+type QueryRoot {
+  product(id: ID!): Product
+  productByIdentifier(identifier: ProductIdentifier!): Product
+  products(first: Int, after: String, last: Int, before: String, query: String): ProductConnection!
+  node(id: ID!): Node
+  nodes(ids: [ID!]!): [Node]!
+  owner(id: ID!): Owner
+  tags: [String!]!
+  shop: Shop!
+  oldShop: Shop @deprecated(reason: "Use shop.")
+}
+
+type Mutation {
+  productCreate(input: ProductInput, name: String): ProductCreatePayload
+  "Adjusts the stock. An idempotency key can be sent with the `@idempotent` directive."
+  stockAdjust(id: ID!, delta: Int!): ProductCreatePayload
+  charge(input: ChargeInput!): ChargePayload
+  usageRecord(idempotencyKey: String!, amount: Decimal!): ChargePayload
+  jobRun: Job
+}

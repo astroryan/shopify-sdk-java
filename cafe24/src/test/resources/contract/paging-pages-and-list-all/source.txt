@@ -1,0 +1,6 @@
+Written by cafe24/spec/tools/contract_fixtures.py from cafe24/spec/admin-2026-09-01.json. No response was recorded from a mall.
+01-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getShops)
+02-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getProducts); changed: the first product of the example, once per product_no [20, 24]; "variants" added: the example of getProductsByProductNoVariants
+03-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getProducts); changed: the first product of the example, once per product_no [28]; "variants" added: the example of getProductsByProductNoVariants
+04-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getProducts); changed: the first product of the example, once per product_no [20, 24]; "variants" added: the example of getProductsByProductNoVariants
+05-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getProducts); changed: the first product of the example, once per product_no [28]; "variants" added: the example of getProductsByProductNoVariants

@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/api/2026-10/graphql.json", "headers": {"X-Shopify-Access-Token": "contract-token"},
+ "variables": {"first": 2, "first2": 10, "first3": 3, "query": "status:active,archived,draft,unlisted"}}

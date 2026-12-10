@@ -1,0 +1,46 @@
+plugins {
+    id 'commerce.publish'
+}
+
+description = 'Commerce SDK Spring Boot starter: auto-configuration and webhook endpoint for the platform modules on the classpath'
+
+dependencies {
+    api project(':core')
+
+    // An application adds the platform modules it uses; each auto-configuration needs its own module only
+    compileOnly project(':shopify')
+    compileOnly project(':shopline-global')
+    compileOnly project(':shopline-asia')
+    compileOnly project(':cafe24')
+
+    api 'org.springframework.boot:spring-boot-autoconfigure'
+    api 'org.springframework:spring-web'
+    // The webhook endpoint is a servlet controller; the application's web stack supplies the API
+    compileOnly 'jakarta.servlet:jakarta.servlet-api'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // Testing
+    testImplementation project(':shopify')
+    testImplementation project(':shopline-global')
+    testImplementation project(':shopline-asia')
+    testImplementation project(':cafe24')
+    // Spring MVC and the servlet API, for the webhook endpoint through MockMvc
+    testImplementation 'org.springframework.boot:spring-boot-starter-web'
+    testImplementation ('org.springframework.boot:spring-boot-starter-test') {
+        exclude group: 'com.vaadin.external.google', module: 'android-json'
+    }
+}
+
+// DocumentationSamplesTest compares the documents with the samples in src/test/java/.../starter/readme
+// (compiled with the other tests), with the capability tables and with the configuration metadata
+tasks.named('test') {
+    inputs.files(rootProject.file('README.md'), rootProject.file('MIGRATION.md'), file('README.md'))
+        .withPropertyName('documents').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/test/java/io/github/astroryan/commerce/starter/readme')
+        .withPropertyName('documentSamples').withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'commerce.version', project.version
+}

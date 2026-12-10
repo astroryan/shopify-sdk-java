@@ -1,0 +1,34 @@
+{
+  "data": {
+    "products": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Product/121709582",
+            "title": "Boots",
+            "handle": "boots",
+            "description": "Snowboard boots",
+            "createdAt": "2026-09-20T09:00:00Z",
+            "updatedAt": "2026-10-21T09:00:00Z",
+            "publishedAt": "2026-09-21T09:00:00Z",
+            "productType": "Boots",
+            "vendor": "Burton",
+            "tags": ["winter"],
+            "status": "ACTIVE",
+            "totalInventory": 5,
+            "totalVariants": 2,
+            "variantsCount": { "count": 2, "precision": "EXACT" },
+            "onlineStoreUrl": "https://snowdevil.myshopify.com/products/boots"
+          },
+          "cursor": "eyJsYXN0X2lkIjoxMjE3MDk1ODJ9"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": false,
+        "hasPreviousPage": true,
+        "startCursor": "eyJsYXN0X2lkIjoxMjE3MDk1ODJ9",
+        "endCursor": "eyJsYXN0X2lkIjoxMjE3MDk1ODJ9"
+      }
+    }
+  }
+}

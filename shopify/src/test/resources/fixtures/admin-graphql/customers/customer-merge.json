@@ -1,0 +1,12 @@
+{
+  "data": {
+    "customerMerge": {
+      "resultingCustomerId": "gid://shopify/Customer/567375318",
+      "job": {
+        "id": "gid://shopify/Job/8c1b8f5e-2f0d-4c59-b3c0-6a2f6c1c9a11",
+        "done": false
+      },
+      "userErrors": []
+    }
+  }
+}

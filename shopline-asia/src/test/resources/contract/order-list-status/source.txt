@@ -1,0 +1,8 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_orders-id-1 2026-12-09
+   No example of a whole order in the reference: put together by hand from the fields of the Order schema and
+   their example values, shortened, amounts in TWD.
+03 docs https://open-api.docs.shoplineapp.com/reference/get_orders-search-1 2026-12-09
+   Search Orders answers with the envelope of Get Orders. The two orders are the open ones of the store
+   ("pending" and "confirmed"), put together by hand as in 02.

@@ -1,0 +1,21 @@
+{
+  "data": {
+    "discountCodeBasicCreate": {
+      "codeDiscountNode": {
+        "id": "gid://shopify/DiscountCodeNode/1057856664",
+        "codeDiscount": {
+          "title": "20% off winter gear",
+          "summary": "20% off entire order",
+          "status": "SCHEDULED",
+          "usageLimit": 100,
+          "asyncUsageCount": 0,
+          "startsAt": "2026-12-15T00:00:00Z",
+          "endsAt": null,
+          "createdAt": "2026-12-08T09:00:00Z",
+          "updatedAt": "2026-12-08T09:00:00Z"
+        }
+      },
+      "userErrors": []
+    }
+  }
+}

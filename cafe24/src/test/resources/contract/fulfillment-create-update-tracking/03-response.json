@@ -1,0 +1,12 @@
+{
+ "body": {
+  "shipment": {
+   "shipping_company_code": "0001",
+   "shop_no": 1,
+   "status": "shipping",
+   "status_additional_info": null,
+   "tracking_no": "sdk-contract-101080904"
+  }
+ },
+ "status": 200
+}

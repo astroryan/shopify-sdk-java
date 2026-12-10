@@ -1,0 +1,8 @@
+Written by hand on 2026-12-09, in the shape the adapter's selection has by the types of shopify/spec/admin-2026-10.json.
+The documentation's examples select other fields, so no response is a copy of one; nothing is from a live store.
+01-response.json, 03-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/order 2026-12-09
+02-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/fulfillmentCreate 2026-12-09
+04-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/fulfillment 2026-12-09
+                  (added by Task X3: the read of the fulfillment that now precedes every tracking update, so that the
+                  order the caller names is checked before the write; the former pair 04 is the pair 05)
+05-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/fulfillmentTrackingInfoUpdate 2026-12-09

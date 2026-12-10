@@ -1,0 +1,56 @@
+// Convention for a platform module: the liveTest task, which runs the tests tagged "live" against
+// a real store. It is never part of test, integrationTest or check.
+//
+// The task runs only when credentials of the platform are configured, either as environment
+// variables COMMERCE_LIVE_<PLATFORM>_* or as the same keys in the Git-ignored file
+// live-test.properties in the root directory. Otherwise Gradle reports it as skipped.
+// <PLATFORM> is the module name in upper case with underscores: SHOPIFY, SHOPLINE_GLOBAL,
+// SHOPLINE_ASIA, CAFE24.
+
+plugins {
+    id 'commerce.java-library'
+}
+
+def credentialPrefix = "COMMERCE_LIVE_${project.name.toUpperCase().replace('-', '_')}_"
+def livePropertiesFile = rootProject.file('live-test.properties')
+
+def liveCredentialsConfigured = {
+    if (System.getenv().keySet().any { it.startsWith(credentialPrefix) }) {
+        return true
+    }
+    if (!livePropertiesFile.isFile()) {
+        return false
+    }
+    def properties = new Properties()
+    livePropertiesFile.withInputStream { properties.load(it) }
+    return properties.stringPropertyNames().any { it.startsWith(credentialPrefix) }
+}
+
+tasks.register('liveTest', Test) {
+    description = "Runs the tests tagged \"live\" against a real store, when ${credentialPrefix}* is configured."
+    group = 'verification'
+
+    // Gradle 9 no longer wires custom Test tasks to the test source set
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+
+    useJUnitPlatform {
+        includeTags 'live'
+    }
+    failOnNoDiscoveredTests = false
+
+    jvmArgs '-Dnet.bytebuddy.experimental=true'
+
+    // Where the tests find the file with the credentials, and whether they record fixtures (-Pcommerce.record=true)
+    systemProperty 'commerce.live.properties', livePropertiesFile.absolutePath
+    systemProperty 'commerce.record', providers.gradleProperty('commerce.record').getOrElse('false')
+
+    // A real store answers differently each time
+    outputs.upToDateWhen { false }
+    onlyIf("live credentials ${credentialPrefix}* are configured") { liveCredentialsConfigured() }
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
+    }
+}

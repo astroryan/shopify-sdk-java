@@ -1,0 +1,11 @@
+{
+  "data": {
+    "orderCancel": {
+      "job": {
+        "id": "gid://shopify/Job/5e3d2c4b-7a61-4d5c-9c1f-2f8a4b6c7d8e",
+        "done": false
+      },
+      "orderCancelUserErrors": []
+    }
+  }
+}

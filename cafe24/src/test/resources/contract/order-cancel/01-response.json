@@ -1,0 +1,21 @@
+{
+ "body": {
+  "cancellation": {
+   "claim_code": "C20190805-0000007",
+   "items": [
+    {
+     "order_item_code": "20190805-0000011-01",
+     "quantity": 4
+    },
+    {
+     "order_item_code": "20190805-0000011-02",
+     "quantity": 4
+    }
+   ],
+   "order_id": "20190805-0000011",
+   "shop_no": 1,
+   "status": "canceled"
+  }
+ },
+ "status": 201
+}

@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "name": "Sample store",
+    "domain": "sample.example",
+    "currency": "KRW",
+    "time_zone": "Asia/Seoul",
+    "locale": "ko"
+  }
+}

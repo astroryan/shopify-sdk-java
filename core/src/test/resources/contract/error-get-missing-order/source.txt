@@ -1,0 +1,1 @@
+01 synthetic 2026-12-09: written for the sample platform of MockContractBackendTest; no platform sends it

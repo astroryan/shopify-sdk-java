@@ -1,0 +1,14 @@
+{
+  "data": {
+    "orderCancel": {
+      "job": null,
+      "orderCancelUserErrors": [
+        {
+          "field": ["orderId"],
+          "message": "Cannot cancel a fulfilled order",
+          "code": "INVALID"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Not the 1.x registration of an auto-configuration (that is META-INF/spring/...AutoConfiguration.imports):
+# a listener that logs one hint when properties of the 1.x starter (shopify.*) are still configured.
+org.springframework.context.ApplicationListener=\
+io.github.astroryan.commerce.starter.LegacyShopifyPropertiesHint

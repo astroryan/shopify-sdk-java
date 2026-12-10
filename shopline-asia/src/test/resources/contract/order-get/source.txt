@@ -1,0 +1,8 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_orders-id-1 2026-12-09
+   The reference has no example of a whole order. The order is put together by hand from the fields of the Order
+   schema and their example values (order number, remarks, payment and delivery IDs, address, customer, item),
+   with amounts in TWD in the money form of the product payloads and with times chosen for the filter scenarios.
+   "order_delivery.total" is an amount, as spec/overrides.json corrects it. That the carrier name is
+   "delivery_data.name_translations" is an assumption (report 43, "Confirm with a live store").

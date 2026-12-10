@@ -1,0 +1,3 @@
+{"method": "POST", "path": "/v1/customers",
+ "headers": {"Authorization": "Bearer contract-token", "User-Agent": "sdk-contract"},
+ "body": {"name": "sdk-contract customer", "email": "sdk-contract@example.com", "send_notification": false}}

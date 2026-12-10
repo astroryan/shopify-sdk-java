@@ -1,0 +1,4 @@
+Written by hand on 2026-12-09 for Task X2, as a part of what cafe24/spec/tools/contract_fixtures.py writes for getShops; the
+script does not have this scenario yet. No response was recorded from a mall.
+The price of the request is in USD and shop 1 has KRW, so the product is not sent.
+01-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 200 example of getShops, twelve of its fields per shop)

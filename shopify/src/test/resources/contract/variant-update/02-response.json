@@ -1,0 +1,7 @@
+{"body": {"data": {"productVariantsBulkUpdate": {
+  "productVariants": [{
+    "id": "gid://shopify/ProductVariant/2101", "sku": "sdk-contract-sku-updated", "barcode": null, "price": "19.90", "compareAtPrice": null,
+    "inventoryQuantity": 0, "title": "Default Title", "selectedOptions": [{"name": "Title", "value": "Default Title"}],
+    "inventoryItem": {"id": "gid://shopify/InventoryItem/3101", "tracked": true},
+    "product": {"id": "gid://shopify/Product/1101", "priceRangeV2": {"minVariantPrice": {"currencyCode": "USD"}}}}],
+  "userErrors": []}}}}

@@ -1,0 +1,4 @@
+{"status": 200, "body": {
+  "items": [{"id": "5ee819deab591e00169a4618", "name": "預設倉庫", "status": "active"},
+            {"id": "5e83216e2e4f81001e756014", "name": "sdk-contract warehouse", "status": "active"}],
+  "pagination": {"current_page": 1, "per_page": 50, "total_count": 2, "total_pages": 1}}}

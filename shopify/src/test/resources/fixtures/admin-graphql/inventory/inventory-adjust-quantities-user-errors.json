@@ -1,0 +1,14 @@
+{
+  "data": {
+    "inventoryAdjustQuantities": {
+      "inventoryAdjustmentGroup": null,
+      "userErrors": [
+        {
+          "field": ["input", "changes", "0", "changeFromQuantity"],
+          "message": "The specified compare quantity does not match the persisted quantity.",
+          "code": "CHANGE_FROM_QUANTITY_STALE"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "POST /carts/exchange": "exchangeCart",
+  "POST /carts/{cart_id}/items": "addCartItems",
+  "DELETE /carts/{cart_id}/items": "deleteCartItems",
+  "PATCH /carts/{cart_id}/items": "updateCartItems",
+  "POST /carts/{cart_id}/prepare": "prepareCart",
+  "GET /products/{product_id}/promotions": "getProductPromotions",
+  "GET /promotions/coupon-center": "getCouponCenterPromotions",
+  "GET /storefront/oauth_applications": "getStorefrontOAuthApplications",
+  "POST /storefront/oauth_applications": "createStorefrontOAuthApplication",
+  "GET /storefront/oauth_applications/{id}": "getStorefrontOAuthApplication",
+  "DELETE /storefront/oauth_applications/{id}": "deleteStorefrontOAuthApplication",
+  "GET /storefront_tokens": "getStorefrontTokens",
+  "POST /storefront_tokens": "createStorefrontToken",
+  "GET /storefront_tokens/{id}": "getStorefrontToken",
+  "DELETE /storefront_tokens/{id}": "deleteStorefrontToken"
+}

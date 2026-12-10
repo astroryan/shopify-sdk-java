@@ -1,0 +1,4 @@
+Written by hand on 2026-12-09, in the shape the adapter's selection has by the types of shopify/spec/admin-2026-10.json.
+The filter term of 02-request.json is from https://shopify.dev/docs/api/usage/search-syntax and the query's filter list; not tried on a store.
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/order 2026-12-09
+02-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/orders 2026-12-09

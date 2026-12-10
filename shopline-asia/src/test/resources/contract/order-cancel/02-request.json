@@ -1,0 +1,2 @@
+{"method": "PATCH", "path": "/v1/orders/5d8c8b3be388095d25acbc90/cancel",
+ "body": {"cancelled_reason": {"message": "sdk-contract"}, "refund_order": false, "mail_notify": false}}

@@ -1,0 +1,2 @@
+{"status": 200, "headers": {"traceId": "contract-trace-12"},
+ "body": {"inventory_levels": [{"available": 6, "created_at": "2026-04-27T20:33:25-11:00", "inventory_item_id": "7499994235886367103", "location_id": "5421703880295066100", "updated_at": "2026-04-27T20:53:02-11:00", "variant_id": "18074999942357493081752925"}]}}

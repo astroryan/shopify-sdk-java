@@ -1,0 +1,7 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed
+02 SPEC, example "Create a product" of create-a-product, with the title, option and variant of the scenario's request.
+   The request of the scenario carries an extension of another platform, of which nothing is sent
+03 SPEC: delete-a-product declares no response body

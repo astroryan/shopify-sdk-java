@@ -1,0 +1,114 @@
+// A module as a platform module would write it: the plugin, one openApiClients entry, and the platform's
+// NormaliserRules. Run by OpenApiClientPluginFunctionalTest; the specification in spec/ is synthetic and
+// holds every defect that the research reports 11, 12 and 13 list.
+
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.node.ArrayNode
+import com.fasterxml.jackson.databind.node.ObjectNode
+import io.github.astroryan.commerce.buildlogic.openapi.CommonRules
+import io.github.astroryan.commerce.buildlogic.openapi.NormaliserRules
+import io.github.astroryan.commerce.buildlogic.openapi.Specs
+
+plugins {
+    id 'java-library'
+    id 'commerce.openapi-client'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // What a platform module gets from core
+    api 'io.projectreactor:reactor-core:3.7.19'
+    api 'com.fasterxml.jackson.core:jackson-databind:2.21.4'
+
+    testImplementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.4'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.5'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:5.5.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.5'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+class SyntheticRules implements NormaliserRules {
+
+    @Override
+    void apply(ObjectNode spec) {
+        // Cafe24: the version header is added by the call pipeline
+        CommonRules.removeHeaderParameters(spec, 'X-Cafe24-Api-Version')
+        spec.withObjectProperty('components').withObjectProperty('securitySchemes')
+                .putObject('frontKey').put('type', 'http').put('scheme', 'basic')
+
+        Specs.forEachOperation(spec) { String path, String method, ObjectNode operation ->
+            // Cafe24: Front operations declare OAuth scopes but are called with the front key
+            if (path.startsWith('/front/')) {
+                operation.putArray('security').addObject().putArray('frontKey')
+            }
+            // Cafe24: a list is typed as one object
+            operation.path('responses').each { JsonNode response ->
+                response.path('content').each { JsonNode mediaType -> listsAsArrays(mediaType.path('schema')) }
+            }
+        }
+
+        Specs.forEachSchema(spec) { ObjectNode schema ->
+            // Cafe24: money is typed number and sent as a string
+            schema.path('properties').properties().each { property ->
+                if (property.key ==~ /.*(price|amount)/ && property.value.path('type').asText() == 'number') {
+                    property.value.put('type', 'string').put('format', 'number')
+                }
+            }
+            // SHOPLINE Asia: the values of an enum are written as one string
+            JsonNode values = schema.path('enum')
+            if (values.size() == 1 && values.get(0).asText().contains(' ')) {
+                ArrayNode split = schema.putArray('enum')
+                values.get(0).asText().split(' ').each { split.add(it) }
+            }
+            // SHOPLINE Asia: "required": ["order.customer.email"] belongs to the schema of order.customer
+            if (schema.get('required') instanceof ArrayNode) {
+                ArrayNode kept = spec.arrayNode()
+                schema.get('required').each { JsonNode name ->
+                    List<String> parts = name.asText().tokenize('.')
+                    if (parts.size() == 1) {
+                        kept.add(name)
+                    } else {
+                        JsonNode owner = schema
+                        parts.init().each { owner = owner.path('properties').path(it) }
+                        if (owner instanceof ObjectNode && !owner.has('$ref')) {
+                            owner.withArrayProperty('required').add(parts.last())
+                        }
+                    }
+                }
+                schema.set('required', kept)
+            }
+        }
+    }
+
+    private void listsAsArrays(JsonNode schema) {
+        Specs.fields(schema.path('properties')).each { property ->
+            JsonNode item = property.value
+            listsAsArrays(item)
+            if (property.key.endsWith('s') && item.path('type').asText() == 'object' && item.has('properties')) {
+                ObjectNode array = schema.get('properties').putObject(property.key)
+                array.put('type', 'array').set('items', item)
+            }
+        }
+    }
+}
+
+openApiClients {
+    synthetic {
+        spec = file('spec/raw.json')
+        overrides = file('spec/overrides.json')
+        rules = new SyntheticRules()
+        packageName = 'io.github.astroryan.commerce.synthetic.v1'
+        clientName = 'SyntheticApi'
+    }
+}

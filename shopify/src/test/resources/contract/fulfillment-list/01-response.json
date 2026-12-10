@@ -1,0 +1,6 @@
+{"body": {"data": {"order": {"id": "gid://shopify/Order/5001", "fulfillments": [{
+  "id": "gid://shopify/Fulfillment/6201", "status": "SUCCESS", "displayStatus": "IN_TRANSIT", "createdAt": "2026-11-01T08:30:00Z",
+  "order": {"id": "gid://shopify/Order/5001"},
+  "trackingInfo": [{"number": "1Z999AA10123456784", "company": "UPS", "url": "https://www.ups.com/track?tracknum=1Z999AA10123456784"}],
+  "fulfillmentLineItems": {"nodes": [{"quantity": 1, "lineItem": {"id": "gid://shopify/LineItem/5101"}}],
+    "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo2MzAxfQ=="}}}]}}}}

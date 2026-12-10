@@ -1,0 +1,6 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/put_products-id-1 2026-12-09
+   Written by hand: the page of Update Product documents 200, 400 and 500 only. The body is the NotFoundError of
+   the other product pages (https://open-api.docs.shoplineapp.com/reference/delete_products-id-1); that an
+   update of a missing product answers 404 is to be confirmed with a live store.

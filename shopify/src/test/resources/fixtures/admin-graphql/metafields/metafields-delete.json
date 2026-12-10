@@ -1,0 +1,14 @@
+{
+  "data": {
+    "metafieldsDelete": {
+      "deletedMetafields": [
+        {
+          "ownerId": "gid://shopify/Product/108828309",
+          "namespace": "custom",
+          "key": "care_guide"
+        }
+      ],
+      "userErrors": []
+    }
+  }
+}

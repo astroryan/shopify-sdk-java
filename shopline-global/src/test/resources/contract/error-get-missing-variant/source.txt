@@ -1,0 +1,6 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 SPEC, example of query-store-information; name, domain and e-mail addresses changed (the response of variant-list-get)
+02 SPEC, example "Get all the information about a product" of get-a-product, as in variant-list-get: the product exists and
+   has no variant with the ID that is asked for, because a variant is read from its product

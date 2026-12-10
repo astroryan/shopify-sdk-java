@@ -1,0 +1,2 @@
+Written by hand on 2026-12-09: a query for an ID that does not exist answers null (the field's type is nullable).
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/productVariant 2026-12-09

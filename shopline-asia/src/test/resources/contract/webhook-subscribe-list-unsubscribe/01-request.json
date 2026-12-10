@@ -1,0 +1,3 @@
+{"method": "POST", "path": "/v1/webhooks",
+ "headers": {"Authorization": "Bearer contract-token", "User-Agent": "sdk-contract"},
+ "body": {"address": "https://sdk-contract.example/webhooks/shopline-asia", "topics": ["order/create"]}}

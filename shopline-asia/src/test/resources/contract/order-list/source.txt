@@ -1,0 +1,6 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_orders-1 2026-12-09
+   The envelope "items" and "pagination" of Get Orders. The reference has no example of a whole order: the two
+   orders are put together by hand from the fields of the Order schema and their example values, shortened,
+   with amounts in TWD. Sorted by creation time, newest first, which the page gives as the default.

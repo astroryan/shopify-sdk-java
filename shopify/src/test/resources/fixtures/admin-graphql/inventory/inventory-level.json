@@ -1,0 +1,9 @@
+{
+  "data": {
+    "inventoryLevel": {
+      "id": "gid://shopify/InventoryLevel/523463154?inventory_item_id=30322695",
+      "item": { "id": "gid://shopify/InventoryItem/30322695" },
+      "location": { "id": "gid://shopify/Location/124656943" }
+    }
+  }
+}

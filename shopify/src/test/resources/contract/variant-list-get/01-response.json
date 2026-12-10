@@ -1,0 +1,10 @@
+{"body": {"data": {"product": {
+  "id": "gid://shopify/Product/1001", "priceRangeV2": {"minVariantPrice": {"currencyCode": "USD"}},
+  "variants": {"nodes": [
+    {"id": "gid://shopify/ProductVariant/2001", "sku": "SEED-1", "barcode": "0012345678905", "price": "699.95", "compareAtPrice": "749.95",
+     "inventoryQuantity": 10, "title": "154", "selectedOptions": [{"name": "Size", "value": "154"}],
+     "inventoryItem": {"id": "gid://shopify/InventoryItem/3001", "tracked": true}},
+    {"id": "gid://shopify/ProductVariant/2002", "sku": "SEED-2", "barcode": null, "price": "699.95", "compareAtPrice": null,
+     "inventoryQuantity": 4, "title": "158", "selectedOptions": [{"name": "Size", "value": "158"}],
+     "inventoryItem": {"id": "gid://shopify/InventoryItem/3002", "tracked": true}}],
+    "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjoyMDAyfQ=="}}}}}}

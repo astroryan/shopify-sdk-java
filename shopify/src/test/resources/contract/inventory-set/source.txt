@@ -1,0 +1,7 @@
+Written by hand on 2026-12-09, in the shape the adapter's selection has by the types of shopify/spec/admin-2026-10.json.
+The documentation's examples select other fields, so no response is a copy of one; nothing is from a live store.
+00-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/shop 2026-12-09 (the shop's currency, read before the first write of a price)
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/productSet 2026-12-09
+02-response.json, 03-response.json, 05-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/productVariant 2026-12-09
+04-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/inventorySetQuantities 2026-12-09
+06-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/productDelete 2026-12-09

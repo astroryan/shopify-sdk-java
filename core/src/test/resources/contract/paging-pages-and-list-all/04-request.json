@@ -1,0 +1,8 @@
+{
+  "method": "GET",
+  "path": "/api/products",
+  "query": {
+    "limit": "2",
+    "cursor": "c2"
+  }
+}

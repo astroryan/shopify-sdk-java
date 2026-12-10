@@ -1,0 +1,6 @@
+{"status": 201, "body": {
+  "id": "5ce0d084e388096bdb229a60", "name": "sdk-contract customer", "email": "sdk-contract@example.com", "gender": null,
+  "memo": null, "phones": [], "mobile_phone": null, "mobile_phone_verified": false, "locale_code": "zh-hant",
+  "order_count": 0, "is_member": false, "is_blacklisted": false, "is_subscribed_marketing_email": false,
+  "credit_balance": 0, "member_point_balance": 0, "delivery_addresses": [], "tags": [], "created_by": "openapi",
+  "updated_at": "2026-12-09T03:00:00.000+00:00", "created_at": "2026-12-09T03:00:00.000+00:00"}}

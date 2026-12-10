@@ -1,0 +1,10 @@
+01 docs https://open-api.docs.shoplineapp.com/reference/get_merchants-merchant-id-1 2026-12-09
+   The fields and example values of the Merchant schema; ID, name, handle and language written by hand.
+02 docs https://open-api.docs.shoplineapp.com/reference/get_products-1 2026-12-09
+   The envelope "items" and "pagination" of Get Products; three products in the shape of the payload example of
+   product/create (https://open-api.docs.shoplineapp.com/docs/webhook-topic-and-payload-examples), shortened,
+   written by hand. The list is sorted by creation time, newest first, as the page says is the default.
+03 as 02: the rows after "previous_id" (https://open-api.docs.shoplineapp.com/docs/pagination); a page shorter
+   than "per_page" is the last one. What "pagination" holds on a "previous_id" page is not documented.
+04 as 02
+05 as 03

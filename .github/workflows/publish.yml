@@ -1,0 +1,165 @@
+name: Publish to Maven Central
+
+# Publishes the six artifacts io.github.astroryan:commerce-sdk-{core,shopify,shopline-global,shopline-asia,
+# cafe24,spring-boot-starter}. Started by hand only; no push, merge or tag publishes anything.
+#
+#   snapshot  uploads <version of gradle.properties>-SNAPSHOT to the Central Portal snapshot repository
+#   release   uploads the version of gradle.properties as it is committed. The deployment then waits for
+#             "Publish" at https://central.sonatype.com/publishing/deployments unless automatic_release
+#             is chosen. A draft GitHub release with the tag v<version> is created afterwards.
+#
+# PUBLISHING.md describes the secrets and the first run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: 'What to publish'
+        required: true
+        type: choice
+        options:
+          - snapshot
+          - release
+        default: snapshot
+      version:
+        description: 'Release only: the version to release. It must equal "version" in gradle.properties'
+        required: false
+        type: string
+      automatic_release:
+        description: 'Release only: make the deployment public without the manual "Publish" in the Central Portal'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.kind }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decide the version
+        id: version
+        env:
+          KIND: ${{ inputs.kind }}
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          COMMITTED=$(sed -n 's/^version=//p' gradle.properties)
+          if [ -z "$COMMITTED" ]; then
+            echo "::error::gradle.properties has no version"
+            exit 1
+          fi
+          if [ "$KIND" = "release" ]; then
+            case "$COMMITTED" in
+              *-SNAPSHOT)
+                echo "::error::gradle.properties holds the snapshot version $COMMITTED; commit the release version first"
+                exit 1 ;;
+            esac
+            if [ "$REQUESTED" != "$COMMITTED" ]; then
+              echo "::error::The version asked for is not the committed version $COMMITTED"
+              exit 1
+            fi
+            if [ -n "$(git ls-remote --tags origin "refs/tags/v$COMMITTED")" ]; then
+              echo "::error::The tag v$COMMITTED exists: this version was released before"
+              exit 1
+            fi
+            VERSION="$COMMITTED"
+          else
+            VERSION="${COMMITTED%-SNAPSHOT}-SNAPSHOT"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Publishing $KIND $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build, test and verify the artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./gradlew build integrationTest javadoc verifyRelease -Pversion="$VERSION" --stacktrace
+
+      # The secrets reach Gradle as environment variables of this step only. The signing key is stored
+      # Base64 encoded and decoded here, inside the step: it is never written to a file, to GITHUB_ENV
+      # or to the log, and nothing in this workflow prints a secret, its length or a part of it.
+      - name: Upload to Maven Central
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          KIND: ${{ inputs.kind }}
+          AUTOMATIC_RELEASE: ${{ inputs.automatic_release }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" ] || [ -z "$ORG_GRADLE_PROJECT_mavenCentralPassword" ] \
+              || [ -z "$GPG_PRIVATE_KEY" ] || [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyPassword" ]; then
+            echo "::error::One of the secrets MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD, GPG_PRIVATE_KEY, GPG_PASSPHRASE is not set"
+            exit 1
+          fi
+          ORG_GRADLE_PROJECT_signingInMemoryKey="$(printf '%s' "$GPG_PRIVATE_KEY" | base64 --decode)"
+          export ORG_GRADLE_PROJECT_signingInMemoryKey
+          # GPG_KEY_ID is optional: an empty value must not reach Gradle as a key ID
+          if [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]; then
+            unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
+          fi
+          TASK=publishToMavenCentral
+          if [ "$KIND" = "release" ] && [ "$AUTOMATIC_RELEASE" = "true" ]; then
+            TASK=publishAndReleaseToMavenCentral
+          fi
+          ./gradlew "$TASK" -Pversion="$VERSION" --no-configuration-cache --stacktrace
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          KIND: ${{ inputs.kind }}
+          AUTOMATIC_RELEASE: ${{ inputs.automatic_release }}
+        run: |
+          {
+            echo "Uploaded the six artifacts io.github.astroryan:commerce-sdk-*:$VERSION."
+            if [ "$KIND" = "snapshot" ]; then
+              echo "Snapshot repository: https://central.sonatype.com/repository/maven-snapshots/"
+            elif [ "$AUTOMATIC_RELEASE" = "true" ]; then
+              echo "The deployment is released when its validation ends: https://central.sonatype.com/publishing/deployments"
+            else
+              echo "The deployment waits for \"Publish\": https://central.sonatype.com/publishing/deployments"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    name: Draft the GitHub release
+    needs: publish
+    if: inputs.kind == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create the draft release and its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          sh .github/scripts/generate-release-notes.sh "$VERSION" > release-notes.md
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "commerce-sdk $VERSION" --notes-file release-notes.md

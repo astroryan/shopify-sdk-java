@@ -1,0 +1,2 @@
+{"status": 200, "headers": {"traceId": "contract-trace-02"},
+ "body": {"data": {"biz_store_status": 2, "created_at": "2022-12-30T11:06:43+08:00", "currency": "USD", "customer_email": "service@example.com", "domain": "acme.myshopline.com", "email": "owner@example.com", "iana_timezone": "Asia/Shanghai", "id": 1672369729606, "language": "en", "location_country_code": "CN", "merchant_id": "2000234880", "name": "Acme", "sales_channels": [{"channel_handle": "web"}], "standard_logo": "", "updated_at": "2024-07-09T16:27:46+08:00"}}}

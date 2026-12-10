@@ -1,0 +1,8 @@
+SPEC = docs https://s2cdn.myshopline.com/openapi/docs/prod/ec20/mcp/@shoplineos/shopline-developer-mcp/openapi-v20260901.json.gz 2026-12-09
+       (stored as shopline-global/spec/openapi-v20260901.json; the examples are the ones of its operations)
+
+01 written by hand 2026-12-09 from the response schema of cancel-order ({"order": {…}}), which has no example in SPEC;
+   the values are the ones of the order of 02. That schema has no "status" and no "updated_at", so neither is here
+02 SPEC, example "Get orders" of get-orders: its one order, which is cancelled and unpaid and writes
+   "fulfillment_status": "null", with the personal data replaced and without its fulfillments, refunds, billing
+   address and the price sets the adapter does not read

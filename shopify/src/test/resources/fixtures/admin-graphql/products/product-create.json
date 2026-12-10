@@ -1,0 +1,32 @@
+{
+  "data": {
+    "productCreate": {
+      "product": {
+        "id": "gid://shopify/Product/1072482054",
+        "title": "Cool socks",
+        "handle": "cool-socks",
+        "description": "Warm and cool",
+        "descriptionHtml": "<p>Warm and cool</p>",
+        "createdAt": "2026-12-08T09:00:00Z",
+        "updatedAt": "2026-12-08T09:00:00Z",
+        "publishedAt": null,
+        "productType": "Socks",
+        "vendor": "Sockmaker",
+        "tags": ["cotton"],
+        "status": "DRAFT",
+        "templateSuffix": null,
+        "tracksInventory": false,
+        "isGiftCard": false,
+        "totalInventory": 0,
+        "totalVariants": 1,
+        "variantsCount": { "count": 1, "precision": "EXACT" },
+        "hasOnlyDefaultVariant": true,
+        "requiresSellingPlan": false,
+        "seo": { "title": null, "description": null },
+        "onlineStoreUrl": null,
+        "onlineStorePreviewUrl": "https://snowdevil.myshopify.com/products/cool-socks"
+      },
+      "userErrors": []
+    }
+  }
+}

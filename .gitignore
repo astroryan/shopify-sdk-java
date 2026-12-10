@@ -11,6 +11,7 @@ build/
 *.iml
 *.ipr
 out/
+/bin/
 .vscode/
 .project
 .classpath
@@ -46,3 +47,6 @@ target/
 # Application
 application-local.yml
 application-local.properties
+
+# Credentials of the live tests (liveTest task)
+live-test.properties

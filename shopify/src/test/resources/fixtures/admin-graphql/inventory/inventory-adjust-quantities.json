@@ -1,0 +1,27 @@
+{
+  "data": {
+    "inventoryAdjustQuantities": {
+      "inventoryAdjustmentGroup": {
+        "id": "gid://shopify/InventoryAdjustmentGroup/26034413",
+        "reason": "correction",
+        "changes": [
+          {
+            "name": "available",
+            "delta": -4,
+            "quantityAfterChange": 6,
+            "item": { "id": "gid://shopify/InventoryItem/30322695" },
+            "location": { "id": "gid://shopify/Location/124656943" }
+          },
+          {
+            "name": "on_hand",
+            "delta": -4,
+            "quantityAfterChange": null,
+            "item": { "id": "gid://shopify/InventoryItem/30322695" },
+            "location": { "id": "gid://shopify/Location/124656943" }
+          }
+        ]
+      },
+      "userErrors": []
+    }
+  }
+}

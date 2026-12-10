@@ -1,0 +1,23 @@
+{
+  "data": {
+    "inventoryItem": {
+      "id": "gid://shopify/InventoryItem/30322695",
+      "sku": "element-151",
+      "tracked": true,
+      "requiresShipping": true,
+      "countryCodeOfOrigin": "CA",
+      "provinceCodeOfOrigin": "ON",
+      "harmonizedSystemCode": "950611",
+      "createdAt": "2026-08-01T10:00:00Z",
+      "updatedAt": "2026-10-01T10:00:00Z",
+      "unitCost": { "amount": "210.00", "currencyCode": "USD" },
+      "countryHarmonizedSystemCodes": {
+        "nodes": [
+          { "countryCode": "US", "harmonizedSystemCode": "9506110000" },
+          { "countryCode": "CA", "harmonizedSystemCode": "9506110010" }
+        ]
+      },
+      "duplicateSkuCount": 0
+    }
+  }
+}

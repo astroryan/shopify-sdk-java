@@ -1,0 +1,6 @@
+{"body": {"data": {"customerCreate": {"customer": {
+  "id": "gid://shopify/Customer/4101", "displayName": "Sdk Contract", "firstName": "Sdk", "lastName": "Contract",
+  "createdAt": "2026-11-02T10:00:00Z", "updatedAt": "2026-11-02T10:00:00Z", "tags": [], "note": null, "numberOfOrders": "0",
+  "amountSpent": {"amount": "0.0", "currencyCode": "USD"},
+  "defaultEmailAddress": {"emailAddress": "sdk-contract@example.com"}, "defaultPhoneNumber": null, "defaultAddress": null},
+  "userErrors": []}}}}

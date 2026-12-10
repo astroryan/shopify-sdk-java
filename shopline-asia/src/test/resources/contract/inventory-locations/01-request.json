@@ -1,0 +1,2 @@
+{"method": "GET", "path": "/v1/warehouses", "query": {"per_page": "50"},
+ "headers": {"Authorization": "Bearer contract-token", "User-Agent": "sdk-contract"}}

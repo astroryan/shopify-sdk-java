@@ -1,0 +1,4 @@
+Written by hand on 2026-12-09, in the shape the adapter's selection has by the types of shopify/spec/admin-2026-10.json.
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/webhookSubscriptionCreate 2026-12-09
+02-response.json, 04-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/webhookSubscriptions 2026-12-09
+03-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/mutations/webhookSubscriptionDelete 2026-12-09

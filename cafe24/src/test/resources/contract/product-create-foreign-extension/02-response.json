@@ -1,0 +1,180 @@
+{
+ "body": {
+  "product": {
+   "additional_image": [
+    {
+     "big": "https://{domain}/web/product/extra/big/201810/a2803c44ee8299486ff19be239cef7d0.jpg",
+     "medium": "https://{domain}/web/product/extra/medium/201810/a2803c44ee8299486ff19be239cef7d0.jpg",
+     "small": "https://{domain}/web/product/extra/small/201810/a2803c44ee8299486ff19be239cef7d0.jpg"
+    },
+    {
+     "big": "https://{domain}/web/product/extra/big/201810/e1ab68969d69287a828438c7684b14c4.jpg",
+     "medium": "https://{domain}/web/product/extra/medium/201810/e1ab68969d69287a828438c7684b14c4.jpg",
+     "small": "https://{domain}/web/product/extra/small/201810/e1ab68969d69287a828438c7684b14c4.jpg"
+    }
+   ],
+   "additional_price": "1100.00",
+   "adult_certification": "F",
+   "brand_code": "B0000000",
+   "buy_group_list": [
+    8,
+    9
+   ],
+   "buy_limit_by_product": "T",
+   "buy_limit_type": "F",
+   "buy_member_id_list": [
+    "sampleid",
+    "testid"
+   ],
+   "buy_unit": 1,
+   "buy_unit_type": "O",
+   "category": [
+    {
+     "category_no": 27,
+     "new": "T",
+     "recommend": "F"
+    },
+    {
+     "category_no": 28,
+     "new": "F",
+     "recommend": "T"
+    }
+   ],
+   "classification_code": "C000000A",
+   "clearance_category_code": "ACAB0000",
+   "cloth_fabric": "knit",
+   "country_hscode": {
+    "CHN": "43031020",
+    "JPN": "430310011"
+   },
+   "created_date": "2018-05-29T14:23:51+09:00",
+   "cultural_tax_deduction": "F",
+   "custom_product_code": "",
+   "description": "<p>sdk-contract</p>",
+   "detail_image": "https://{domain}/web/product/big/201511/30_shop1_638611.jpg",
+   "display": "T",
+   "eng_product_name": "iPhone Ten",
+   "english_product_material": "Aluminum",
+   "except_member_points": "F",
+   "exchange_info": "Sample exchange info. You have to exchange.",
+   "expiration_date": {
+    "end_date": "2017-09-14",
+    "start_date": "2017-09-08"
+   },
+   "exposure_group_list": [
+    8,
+    9
+   ],
+   "exposure_limit_type": "M",
+   "has_option": "T",
+   "hscode": "4303101990",
+   "icon": [
+    "icon_01_01",
+    "icon_02_01"
+   ],
+   "image_upload_type": "A",
+   "internal_product_name": "Sample Internal product name",
+   "made_in_code": "KR",
+   "manufacturer_code": "M0000000",
+   "margin_rate": "10.00",
+   "maximum_quantity": 0,
+   "minimum_quantity": 1,
+   "mobile_description": "Sample Mobile Description.",
+   "model_name": "A1865",
+   "naverpay_type": "C",
+   "order_quantity_limit_type": "O",
+   "origin_classification": "F",
+   "origin_place_no": 1798,
+   "payment_info": "Sample payment info. You have to Pay.",
+   "points_amount": [
+    {
+     "payment_method": "cash",
+     "points_rate": "100.00"
+    },
+    {
+     "payment_method": "mileage",
+     "points_rate": "10.00%"
+    }
+   ],
+   "points_by_product": "T",
+   "points_setting_by_payment": "C",
+   "prepaid_shipping_fee": "P",
+   "price": "11000.00",
+   "price_content": "Sample Content",
+   "price_excluding_tax": "10000.00",
+   "product_code": "P00000BB",
+   "product_condition": "U",
+   "product_material": "Aluminum",
+   "product_name": "sdk-contract-product",
+   "product_no": 28,
+   "product_shipping_type": "D",
+   "product_used_month": 2,
+   "product_volume": {
+    "product_height": "5.5cm",
+    "product_length": "7cm",
+    "product_width": "3cm",
+    "use_product_volume": "T"
+   },
+   "product_weight": "0.10",
+   "relational_product": [
+    {
+     "interrelated": "T",
+     "product_no": 9
+    },
+    {
+     "interrelated": "F",
+     "product_no": 10
+    }
+   ],
+   "repurchase_restriction": "F",
+   "retail_price": "0.00",
+   "selling": "T",
+   "service_info": "Sample service info. You have to service.",
+   "shipping_area": "All around world",
+   "shipping_calculation": "M",
+   "shipping_fee_by_product": "T",
+   "shipping_fee_type": "D",
+   "shipping_info": "Sample shipping info. You have to ship.",
+   "shipping_method": "01",
+   "shipping_period": {
+    "maximum": 10,
+    "minimum": 4
+   },
+   "shipping_rates": [
+    {
+     "shipping_fee": "5000.00",
+     "shipping_rates_max": "4000.00",
+     "shipping_rates_min": "2000.00"
+    },
+    {
+     "shipping_fee": "2500.00",
+     "shipping_rates_max": "6000.00",
+     "shipping_rates_min": "4000.00"
+    }
+   ],
+   "shipping_scope": "A",
+   "shop_no": 1,
+   "simple_description": "This is Product Description.",
+   "single_purchase": "F",
+   "single_purchase_restriction": "F",
+   "size_guide": {
+    "default": "Male",
+    "description": null,
+    "type": "default",
+    "use": "T"
+   },
+   "soldout_message": "Sold out",
+   "summary_description": "This is Product Summary.",
+   "supplier_code": "S000000A",
+   "supply_price": "9000.00",
+   "tax_calculation": "M",
+   "tax_rate": 10,
+   "tax_type": "A",
+   "translated_description": "This is a translated description of product.",
+   "trend_code": "T0000000",
+   "use_kakaopay": "T",
+   "use_naverpay": "T"
+  }
+ },
+ "status": 201
+}

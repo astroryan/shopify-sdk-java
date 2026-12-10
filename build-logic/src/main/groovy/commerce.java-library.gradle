@@ -1,0 +1,159 @@
+// Convention for every module: Java 17, dependency versions, the test and integrationTest tasks.
+
+plugins {
+    id 'java-library'
+    id 'jacoco'
+    id 'io.spring.dependency-management'
+}
+
+base {
+    // Jar and artifact name: commerce-sdk-<module>
+    archivesName = "commerce-sdk-${project.name}"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    springBootVersion = '3.5.16'
+    graphqlJavaVersion = '26.2'
+    okhttpVersion = '5.5.1'
+    jjwtVersion = '0.13.0'
+    // Overrides of versions managed by the Spring Boot BOM (Jackson and SLF4J are left to the BOM)
+    set('junit-jupiter.version', '5.14.5')
+    set('mockito.version', '5.25.0')
+    set('lombok.version', '1.18.48')
+    set('awaitility.version', '4.4.0')
+}
+
+dependencyManagement {
+    imports {
+        // Versions only (Reactor, Jackson, SLF4J, JUnit, ...). It adds no Spring dependency to a module.
+        mavenBom "org.springframework.boot:spring-boot-dependencies:${springBootVersion}"
+    }
+}
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-core'
+    testImplementation 'org.mockito:mockito-junit-jupiter'
+    testImplementation 'org.assertj:assertj-core'
+    testImplementation 'io.projectreactor:reactor-test'
+    testImplementation 'org.awaitility:awaitility'
+    testImplementation "com.squareup.okhttp3:mockwebserver:${okhttpVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // --release 17 for hand-written, generated and test code, whatever JDK runs the build: the compiler then
+    // refuses an API that Java 17 does not have, which source and target compatibility alone do not
+    options.release = 17
+    // What the Spring Boot Gradle plugin set while it was applied to the single module
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-parameters')
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform {
+        // 기본 테스트에서는 integration, live 태그 제외
+        excludeTags 'integration', 'integration-disabled', 'live'
+    }
+    finalizedBy tasks.named('jacocoTestReport')
+
+    // Enable experimental Byte Buddy for Java 23 compatibility
+    jvmArgs '-Dnet.bytebuddy.experimental=true'
+}
+
+// 통합 테스트 태스크 (MockWebServer 기반)
+tasks.register('integrationTest', Test) {
+    description = 'Runs the tests tagged "integration" (mock servers, no real store).'
+    group = 'verification'
+
+    // Gradle 9 no longer wires custom Test tasks to the test source set
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+
+    useJUnitPlatform {
+        includeTags 'integration'
+    }
+    // A module without integration tests passes
+    failOnNoDiscoveredTests = false
+
+    // Enable experimental Byte Buddy for Java compatibility
+    jvmArgs '-Dnet.bytebuddy.experimental=true'
+
+    // Set timeout for the entire test suite
+    timeout = Duration.ofMinutes(5)
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
+        showStandardStreams = true  // Show test output
+    }
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = true
+    }
+}
+
+jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+// Javadoc of hand-written and generated code. The hand-written code is checked (references, HTML, syntax;
+// not for missing comments) and a warning fails the task. The generated clients are documented but not
+// checked: what the platforms' specifications say in their descriptions is not ours to correct.
+tasks.named('javadoc', Javadoc) {
+    // What Lombok generates is found in the compiled classes
+    classpath = sourceSets.main.compileClasspath + sourceSets.main.output
+    dependsOn tasks.named('compileJava')
+
+    options.encoding = 'UTF-8'
+    options.addStringOption('-release', '17')
+    options.addBooleanOption('Werror', true)
+    options.addStringOption('Xdoclint:all,-missing', '-quiet')
+    // thousands of generated classes
+    maxMemory = '1g'
+
+    def generatedSources = layout.buildDirectory.dir('generated')
+    doFirst {
+        // The packages below build/generated: -Xdoclint/package:-a,-b switches the checks off for them
+        def root = generatedSources.get().asFile
+        def packages = new TreeSet<String>()
+        if (root.directory) {
+            root.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                def path = file.path.replace(File.separatorChar, '/' as char)
+                def at = path.indexOf('/io/github/astroryan/')
+                if (path.endsWith('.java') && at >= 0) {
+                    packages.add(path.substring(at + 1, path.lastIndexOf('/')).replace('/', '.'))
+                }
+            }
+        }
+        if (!packages.empty) {
+            options.addStringOption('Xdoclint/package:' + packages.collect { '-' + it }.join(','), '-quiet')
+        }
+    }
+}

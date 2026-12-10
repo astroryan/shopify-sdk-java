@@ -1,0 +1,3 @@
+Written by hand on 2026-12-09, in the shape the adapter's selection has by the types of shopify/spec/admin-2026-10.json.
+The documentation's examples select other fields, so no response is a copy of one; nothing is from a live store.
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/products 2026-12-09

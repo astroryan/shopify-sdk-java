@@ -1,0 +1,2 @@
+{"method": "PUT", "path": "/v1/products/64ed73a1060e20052140d5fe",
+ "body": {"title_translations": {"zh-hant": "sdk-contract-product updated"}}}

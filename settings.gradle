@@ -1,1 +1,18 @@
-rootProject.name = 'shopify-spring-sdk'
+pluginManagement {
+    // Convention plugins (commerce.java-library, commerce.live-test, commerce.publish)
+    includeBuild 'build-logic'
+}
+
+rootProject.name = 'commerce-sdk'
+
+include 'core'
+include 'shopify'
+include 'shopline-global'
+include 'shopline-asia'
+include 'cafe24'
+include 'spring-boot-starter'
+
+// Not published: the client that commerce.openapi-client generates from the synthetic specification,
+// compiled and tested against the real core
+include 'openapi-client-test'
+project(':openapi-client-test').projectDir = file('build-logic/openapi-client-test')

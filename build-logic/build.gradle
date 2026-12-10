@@ -1,0 +1,58 @@
+plugins {
+    id 'groovy-gradle-plugin'
+}
+
+repositories {
+    gradlePluginPortal()
+    mavenCentral()
+}
+
+dependencies {
+    // The plugins that the convention plugins apply
+    implementation 'io.spring.gradle:dependency-management-plugin:1.1.7'
+    implementation 'com.vanniktech:gradle-maven-publish-plugin:0.37.0'
+
+    // The OpenAPI pipeline (commerce.openapi-client): the generator, and Jackson for the normaliser
+    implementation 'org.openapitools:openapi-generator-gradle-plugin:7.28.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.23.0'
+
+    // The GraphQL pipeline (commerce.graphql-client) needs nothing more to generate; its test turns a schema
+    // written in SDL into an introspection result
+    testImplementation 'com.graphql-java:graphql-java:26.2'
+
+    testImplementation gradleTestKit()
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.14.5'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.14.5'
+}
+
+gradlePlugin {
+    plugins {
+        openApiClient {
+            id = 'commerce.openapi-client'
+            implementationClass = 'io.github.astroryan.commerce.buildlogic.openapi.OpenApiClientPlugin'
+        }
+        graphQlClient {
+            id = 'commerce.graphql-client'
+            implementationClass = 'io.github.astroryan.commerce.buildlogic.graphql.GraphQlClientPlugin'
+        }
+    }
+}
+
+// The plugins run inside Gradle on the JDK that runs the build, which in CI is also JDK 17
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+tasks.withType(GroovyCompile).configureEach {
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+
+// The four classes generated GraphQL clients are built on are sources of the core. The plugin's test
+// project compiles them without the core, so they are an input of the test.
+def graphQlRuntimeSources = file('../core/src/main/java/io/github/astroryan/commerce/graphql')
+
+tasks.named('test') {
+    useJUnitPlatform()
+    inputs.dir(graphQlRuntimeSources).withPropertyName('graphQlRuntimeSources').withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'commerce.graphql.runtime.sources', graphQlRuntimeSources.absolutePath
+}

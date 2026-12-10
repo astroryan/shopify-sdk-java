@@ -1,529 +1,170 @@
-# Publishing Guide - Shopify Spring SDK
+# Publishing
 
-Complete guide for publishing the Shopify Spring SDK to GitHub Packages and managing releases.
+How commerce-sdk is published to Maven Central. This file replaces the former Maven Central and GPG
+setup guides.
 
-## 📋 Prerequisites
+## What is published
 
-### Required Access & Tools
+Six artifacts, always together and with one version (`version` in `gradle.properties`):
 
-- **GitHub Repository Access**: Write access to [astroryan/shopify-sdk-java](https://github.com/astroryan/shopify-sdk-java)
-- **GitHub Personal Access Token**: Token with `write:packages` and `repo` scopes
-- **Java Development Kit**: JDK 17 or higher
-- **Gradle**: Version 8.0 or higher (wrapper included)
-- **Git**: For version tagging and repository management
+| Artifact | Module directory | Depends on (in its POM) |
+| - | - | - |
+| `io.github.astroryan:commerce-sdk-core` | `core/` | Reactor, Reactor Netty, Jackson, SLF4J API |
+| `io.github.astroryan:commerce-sdk-shopify` | `shopify/` | `commerce-sdk-core`, JJWT |
+| `io.github.astroryan:commerce-sdk-shopline-global` | `shopline-global/` | `commerce-sdk-core` |
+| `io.github.astroryan:commerce-sdk-shopline-asia` | `shopline-asia/` | `commerce-sdk-core` |
+| `io.github.astroryan:commerce-sdk-cafe24` | `cafe24/` | `commerce-sdk-core` |
+| `io.github.astroryan:commerce-sdk-spring-boot-starter` | `spring-boot-starter/` | `commerce-sdk-core`, `spring-boot-autoconfigure`, `spring-web` |
 
-### Environment Setup
+- Each artifact has a jar, a sources jar, a Javadoc jar, a POM and Gradle module metadata. The jar and
+  the sources jar of a platform module contain the generated native clients as well as the hand-written code.
+- The starter names no platform module in its POM: an application adds the platform modules it uses.
+- Not published: `build-logic` (the Gradle conventions and the two client generators), the module
+  `openapi-client-test`, the schema files under `<module>/spec/`, and the contract kit (the test fixtures of
+  `core`). No BOM is published; all six artifacts have the same version.
+- The publication is configured in one place, the convention plugin
+  `build-logic/src/main/groovy/commerce.publish.gradle`, with the
+  [vanniktech maven publish plugin](https://vanniktech.github.io/gradle-maven-publish-plugin/central/).
+  Uploads go to the Central Portal. OSSRH and GitHub Packages are not used.
 
-Create a GitHub Personal Access Token:
-
-1. Go to GitHub Settings → Developer settings → Personal access tokens → Tokens (classic)
-2. Generate new token with the following scopes:
-   - `write:packages` - Required for publishing to GitHub Packages
-   - `repo` - Required for creating releases and managing repository
-   - `workflow` - Required if using GitHub Actions for automated publishing
-3. Copy and securely store the token
-
-## 🔧 Publishing Methods
-
-### Method 1: Manual Publishing (Recommended for Testing)
-
-#### Step 1: Set Environment Variables
-
-```bash
-# Set your GitHub credentials
-export GITHUB_ACTOR=your-github-username
-export GITHUB_TOKEN=your-personal-access-token
-
-# Verify environment variables are set
-echo "GitHub Actor: $GITHUB_ACTOR"
-echo "GitHub Token: ${GITHUB_TOKEN:0:8}..." # Shows only first 8 characters for security
-```
-
-#### Step 2: Update Version
-
-Edit the version in `build.gradle`:
-
-```gradle
-group = 'com.shopify'
-version = '1.2.0'  // Update to your target version
-```
-
-#### Step 3: Run Pre-Publishing Checks
+## Checking the artifacts without publishing
 
 ```bash
-# Clean previous builds
-./gradlew clean
-
-# Run all tests
-./gradlew test
-
-# Run integration tests (optional, requires Shopify store credentials)
-export SHOPIFY_TEST_STORE_DOMAIN="your-dev-store.myshopify.com"
-export SHOPIFY_TEST_ACCESS_TOKEN="your-test-access-token"
-./gradlew integrationTest
-
-# Generate test coverage report
-./gradlew jacocoTestReport
-
-# Build the project
-./gradlew build
-
-# Verify publication configuration
-./gradlew publishInfo
+./gradlew verifyRelease
 ```
 
-#### Step 4: Publish to GitHub Packages
+builds the jar, sources jar, Javadoc jar, POM and module metadata of every published module, uploads
+nothing, and fails when
+
+- a publication is not `io.github.astroryan:commerce-sdk-<module>:<version>` or lacks one of the three jars;
+- a POM lacks what Maven Central requires (name, description, URL, licence, developer, SCM) or names a
+  dependency without a version;
+- a jar holds a class outside `io.github.astroryan.commerce`, a schema file, a test fixture or a file
+  that looks like credentials.
+
+It prints the coordinates, artifacts, top-level jar entries and POM dependencies of each module. CI runs it
+on every push.
+
+## Gradle tasks that publish
+
+| Task | What it does |
+| - | - |
+| `./gradlew publishToMavenLocal` | Installs the six artifacts into `~/.m2`. Uploads nothing; needs no credentials. |
+| `./gradlew publishToMavenCentral` | Uploads all six. A version ending in `-SNAPSHOT` goes to the Central Portal snapshot repository. Any other version becomes one deployment that waits for "Publish" at <https://central.sonatype.com/publishing/deployments>. |
+| `./gradlew publishAndReleaseToMavenCentral` | Uploads a release version and releases it when its validation ends. **A release cannot be withdrawn or replaced.** |
+
+Add `-Pversion=2.0.0-SNAPSHOT` to publish a snapshot of the committed version without editing
+`gradle.properties`. Run the publishing tasks with `--no-configuration-cache`.
+
+## Credentials
+
+Nothing secret is in the repository, and a build, a test run and `publishToMavenLocal` need no credentials.
+The publishing tasks read these Gradle properties:
+
+| Gradle property | Value |
+| - | - |
+| `mavenCentralUsername` | The username of a Central Portal user token |
+| `mavenCentralPassword` | The password of that user token |
+| `signingInMemoryKey` | The ASCII-armored private key (`gpg --armor --export-secret-keys <KEY_ID>`) |
+| `signingInMemoryKeyPassword` | The passphrase of the key |
+| `signingInMemoryKeyId` | Optional: the key ID, when the export holds more than one key |
+
+Set them as environment variables with the prefix `ORG_GRADLE_PROJECT_` (for example
+`ORG_GRADLE_PROJECT_mavenCentralUsername`), or in `~/.gradle/gradle.properties` in your home directory.
+Never pass them as `-P` arguments (they would be visible in the process list and the shell history) and
+never put them into a file of this repository.
+
+Artifacts are signed when `signingInMemoryKey` (or `signing.secretKeyRingFile` for a key ring file) is
+set, and not otherwise. Maven Central refuses an unsigned release, so a release upload without a key fails
+at the Portal's validation, not silently.
+
+## One-time setup
+
+### Central Portal
+
+1. Sign in at <https://central.sonatype.com/>. The namespace `io.github.astroryan` must be listed as
+   verified under "Namespaces" for the account that publishes.
+2. For snapshots: enable snapshots for the namespace (the menu of the namespace, "Enable SNAPSHOTs").
+3. Create a user token ("Account", "Generate User Token"). Its username and password are the two
+   `mavenCentral…` values. The token is shown once.
+
+### Signing key
 
 ```bash
-# Publish all publications
-./gradlew publish
-
-# Alternative: Publish specific publication
-./gradlew publishShopifySdkPublicationToGitHubPackagesRepository
+gpg --full-generate-key                                   # RSA 4096; remember the passphrase
+gpg --list-secret-keys --keyid-format LONG                # the key ID
+gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <KEY_ID>
+gpg --keyserver hkps://keys.openpgp.org --send-keys <KEY_ID>
 ```
 
-#### Step 5: Create Git Tag and GitHub Release
+Maven Central checks signatures against a public key server, so the public key must be uploaded before the
+first release. Keep a backup of the private key (`gpg --export-secret-keys <KEY_ID>`) outside the repository.
+
+### GitHub secrets
+
+Repository settings, "Secrets and variables", "Actions":
+
+| Secret | Value |
+| - | - |
+| `MAVEN_CENTRAL_USERNAME` | Username of the user token |
+| `MAVEN_CENTRAL_PASSWORD` | Password of the user token |
+| `GPG_PRIVATE_KEY` | The armored private key, Base64 encoded in one line: `gpg --armor --export-secret-keys <KEY_ID> \| base64 \| tr -d '\n'` |
+| `GPG_PASSPHRASE` | The passphrase of the key |
+| `GPG_KEY_ID` | Optional: the key ID (the last 8 characters) |
+
+## Publishing from GitHub Actions
+
+`.github/workflows/publish.yml` ("Publish to Maven Central") is started by hand ("Run workflow"). No
+push, merge or tag publishes anything.
+
+| Input | Meaning |
+| - | - |
+| `kind` = `snapshot` | Uploads `<version>-SNAPSHOT` of the committed version |
+| `kind` = `release`, `version` | Uploads the committed version. `version` must repeat it exactly; a `-SNAPSHOT` version and a version whose tag `v<version>` exists are refused |
+| `automatic_release` | Release only. Off: the deployment waits for "Publish" in the Portal. On: it is released when its validation ends |
+
+The workflow builds and tests on JDK 17, runs `verifyRelease`, uploads, and for a release creates a
+**draft** GitHub release with the tag `v<version>` whose notes are the version's section of `CHANGELOG.md`
+(`.github/scripts/generate-release-notes.sh`). Publish the draft after the artifacts are public.
+
+`.github/workflows/ci.yml` builds and tests every push to `main` and every pull request on JDK 17 and
+JDK 25. It publishes nothing.
+
+## Publishing from a workstation
 
 ```bash
-# Create and push git tag
-git tag v1.2.0
-git push origin v1.2.0
+export ORG_GRADLE_PROJECT_mavenCentralUsername=...
+export ORG_GRADLE_PROJECT_mavenCentralPassword=...
+export ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --armor --export-secret-keys <KEY_ID>)"
+export ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=...
 
-# Create GitHub release (using GitHub CLI)
-gh release create v1.2.0 \
-  --title "Shopify Spring SDK v1.2.0" \
-  --notes "Release notes for version 1.2.0" \
-  --target main
+./gradlew clean build integrationTest verifyRelease
+./gradlew publishToMavenCentral --no-configuration-cache          # upload; "Publish" in the Portal releases it
 ```
 
-### Method 2: Branch-Based Automated Publishing (Recommended)
-
-The repository uses **branch-based CI/CD** that automatically publishes different version types:
-
-#### Development Publishing (SNAPSHOT)
-
-**Target**: `develop` branch
-
-1. **Create Feature Branch**:
-   ```bash
-   git checkout develop
-   git checkout -b feature/new-feature
-   # Make your changes
-   git commit -m "Add new feature"
-   git push origin feature/new-feature
-   ```
-
-2. **Create Pull Request**:
-   - Create PR to `develop` branch
-   - Merge when ready
-
-3. **Automatic Publishing**:
-   - Triggers on PR merge to `develop`
-   - Publishes as `1.2.0-SNAPSHOT-{BUILD_NUMBER}`
-   - Available immediately for testing
-
-#### Production Publishing (RELEASE)
-
-**Target**: `release` branch  
-
-1. **Create Release Branch PR**:
-   ```bash
-   git checkout release
-   git checkout -b prepare-release-1.1.1
-   # Update version if needed in build.gradle
-   git commit -m "Prepare release 1.1.1"
-   git push origin prepare-release-1.1.1
-   ```
-
-2. **Create Pull Request**:
-   - Create PR to `release` branch
-   - Merge when ready for production
-
-3. **Automatic Publishing**:
-   - Triggers on PR merge to `release`
-   - Publishes as `1.1.1-RELEASE`
-   - Production-ready version
-
-#### Manual Workflow Dispatch
-
-For emergency releases or custom versions:
-
-1. Go to Actions → "CI/CD Pipeline"
-2. Click "Run workflow"
-3. Enter custom version (e.g., `1.1.2-HOTFIX`)
-4. Click "Run workflow"
-
-### Method 3: CI/CD Integration
-
-#### GitHub Actions Workflow Configuration
-
-The repository includes these workflows:
-
-**`.github/workflows/ci.yml`** - Continuous Integration:
-```yaml
-name: CI
-on: [push, pull_request]
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - name: Cache Gradle packages
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-      - name: Run tests
-        run: ./gradlew test jacocoTestReport
-      - name: Upload coverage reports
-        uses: codecov/codecov-action@v3
-```
-
-**`.github/workflows/publish.yml`** - Publishing:
-```yaml
-name: Publish to GitHub Packages
-on:
-  release:
-    types: [published]
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to publish'
-        required: true
-        type: string
-
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v3
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-      - name: Update version
-        if: github.event.inputs.version
-        run: |
-          sed -i "s/version = '.*'/version = '${{ github.event.inputs.version }}'/" build.gradle
-      - name: Build and test
-        run: ./gradlew build test
-      - name: Publish to GitHub Packages
-        run: ./gradlew publish
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
-
-## 📝 Version Management
-
-### Branch-Based Versioning Strategy
-
-This project uses a **branch-based versioning system** that automatically manages versions based on the target branch:
-
-#### 🌳 Branch Structure
-
-| Branch | Base Version | Published As | Purpose | Auto Deploy |
-|--------|--------------|--------------|---------|-------------|
-| **`develop`** | `1.2.0-SNAPSHOT` | `1.2.0-SNAPSHOT-{BUILD}` | Development/Testing | ✅ On PR merge |
-| **`release`** | `1.1.1` | `1.1.1-RELEASE` | Production Ready | ✅ On PR merge |
-| **`main`** | `1.1.1` | `1.1.1` | Stable Documentation | ❌ Manual only |
-
-#### 🔄 Automatic Version Generation
-
-**Develop Branch (SNAPSHOT)**:
-```bash
-# Base version in build.gradle
-version = '1.2.0-SNAPSHOT'
-
-# Auto-generated during CI/CD
-1.2.0-SNAPSHOT-142  # BUILD_NUMBER = GitHub run_number
-1.2.0-SNAPSHOT-143  # Next build
-1.2.0-SNAPSHOT-144  # Next build...
-```
-
-**Release Branch (RELEASE)**:
-```bash
-# Base version in build.gradle  
-version = '1.1.1'
-
-# Auto-generated during CI/CD
-1.1.1-RELEASE       # Stable production version
-```
-
-### Semantic Versioning Strategy
-
-The base versions follow [Semantic Versioning 2.0.0](https://semver.org/):
-
-- **MAJOR** (X.0.0): Breaking API changes, incompatible changes
-- **MINOR** (X.Y.0): New features, backward compatible additions
-- **PATCH** (X.Y.Z): Bug fixes, backward compatible fixes
-
-### Version Examples and Guidelines
-
-| Version | Type | Description | Example Changes |
-|---------|------|-------------|-----------------|
-| `1.0.0` | Initial | First stable release | Complete SDK implementation |
-| `1.1.0` | Minor | New features | Added webhook support, new API endpoints |
-| `1.1.1` | Patch | Bug fixes | Fixed authentication issue, memory leak |
-| `1.2.0` | Minor | API additions | New GraphQL scalars, bulk operations |
-| `2.0.0` | Major | Breaking changes | Changed method signatures, removed deprecated APIs |
-
-### Pre-Release Versions
-
-For testing and development:
-
-- **Alpha**: `1.2.0-alpha.1` - Early development, unstable
-- **Beta**: `1.2.0-beta.1` - Feature complete, testing phase
-- **Release Candidate**: `1.2.0-rc.1` - Final testing before release
-
-## ✅ Pre-Publishing Checklist
-
-### For Development (SNAPSHOT) Publishing
-
-**Target Branch**: `develop`
-
-- [ ] **All tests pass**: `./gradlew test`
-- [ ] **Feature implemented and working**
-- [ ] **Code review completed**
-- [ ] **No breaking changes** (or properly documented)
-- [ ] **Base version updated in `build.gradle`** (if bumping major/minor)
-
-### For Production (RELEASE) Publishing  
-
-**Target Branch**: `release`
-
-- [ ] **All tests pass**: `./gradlew test`
-- [ ] **Integration tests pass**: `./gradlew integrationTest` (if applicable)
-- [ ] **Code coverage meets threshold**: `./gradlew jacocoTestCoverageVerification`
-- [ ] **No compilation warnings**: Clean build without warnings
-- [ ] **Documentation updated**: README, API docs, examples
-- [ ] **CHANGELOG.md updated** with new version and changes
-- [ ] **Version follows semantic versioning**
-- [ ] **Breaking changes documented** (for major versions)
-- [ ] **Migration guide provided** (for breaking changes)
-- [ ] **Performance testing completed** (for major releases)
-- [ ] **Security review completed** (for major releases)
-
-### Configuration & Dependencies
-
-- [ ] **Dependencies are up to date** and compatible
-- [ ] **Gradle wrapper updated** (if needed)
-- [ ] **Publishing configuration verified**
-- [ ] **GitHub repository settings configured**
-
-### Security & Compliance
-
-- [ ] **No secrets or credentials in code**
-- [ ] **Security scan completed** (if available)
-- [ ] **License compliance verified**
-- [ ] **Third-party dependency licenses reviewed**
-
-## 🔍 Verification & Testing
-
-### Verify Published Package
-
-1. **Check GitHub Packages**: 
-   - Visit: `https://github.com/astroryan/shopify-sdk-java/packages`
-   - Verify new version is listed and accessible
-
-2. **Test Package Download**:
-   ```bash
-   # Create temporary test project
-   mkdir sdk-test && cd sdk-test
-   gradle init --type java-application
-   
-   # Add repository and dependency to build.gradle
-   cat >> build.gradle << EOF
-   repositories {
-       maven {
-           url = uri("https://maven.pkg.github.com/astroryan/shopify-sdk-java")
-           credentials {
-               username = System.getenv("GITHUB_ACTOR")
-               password = System.getenv("GITHUB_TOKEN")
-           }
-       }
-   }
-   dependencies {
-       implementation 'com.shopify:shopify-spring-sdk:1.2.0'
-   }
-   EOF
-   
-   # Test dependency resolution
-   ./gradlew dependencies --configuration runtimeClasspath
-   ```
-
-### Integration Testing
-
-Create a test Spring Boot application:
-
-```java
-@SpringBootApplication
-public class SdkTestApplication {
-    
-    @Autowired
-    private ShopifyApi shopifyApi;
-    
-    @PostConstruct
-    public void testSdk() {
-        log.info("Shopify SDK loaded successfully: {}", 
-            shopifyApi.getClass().getSimpleName());
-    }
-    
-    public static void main(String[] args) {
-        SpringApplication.run(SdkTestApplication.class, args);
-    }
-}
-```
-
-## 🚨 Troubleshooting
-
-### Common Publishing Issues
-
-#### Authentication Errors
-
-**Error**: `Received status code 401 from server: Unauthorized`
-
-**Solutions**:
-- Verify GitHub token has `write:packages` scope
-- Check token expiration date
-- Ensure GITHUB_ACTOR matches token owner
-- Verify repository permissions
-
-```bash
-# Test authentication
-curl -H "Authorization: token $GITHUB_TOKEN" \
-     https://api.github.com/user
-```
-
-#### Package Already Exists
-
-**Error**: `Cannot publish artifact with version that already exists`
-
-**Solutions**:
-- Increment version number in `build.gradle`
-- Use semantic versioning for new releases
-- Delete existing version (if in development)
-
-#### Dependency Resolution Issues
-
-**Error**: `Could not find com.shopify:shopify-spring-sdk:X.X.X`
-
-**Solutions**:
-- Verify repository URL in consumer project
-- Check authentication credentials
-- Ensure package visibility is correct
-- Wait for package propagation (usually < 5 minutes)
-
-#### Build Failures
-
-**Error**: Build fails during publishing
-
-**Solutions**:
-- Check all tests pass locally
-- Verify Java version compatibility
-- Clear Gradle cache: `./gradlew clean --refresh-dependencies`
-- Check for dependency conflicts
-
-### GitHub Actions Debugging
-
-#### Workflow Fails
-
-1. **Check workflow logs**:
-   - Go to Actions tab → Select failed workflow
-   - Review each step's logs
-
-2. **Common issues**:
-   - Missing secrets configuration
-   - Incorrect permissions
-   - Environment differences
-
-3. **Debug steps**:
-   ```yaml
-   - name: Debug environment
-     run: |
-       echo "Java version: $(java -version)"
-       echo "Gradle version: $(./gradlew --version)"
-       echo "Working directory: $(pwd)"
-       ls -la
-   ```
-
-### Emergency Rollback
-
-If a published version has critical issues:
-
-1. **Immediate steps**:
-   - Update documentation to recommend previous version
-   - Create hotfix branch for critical fixes
-   - Communicate issue to users via GitHub Issues
-
-2. **Create hotfix release**:
-   ```bash
-   # Create hotfix branch from last stable tag
-   git checkout v1.1.9
-   git checkout -b hotfix/1.1.10
-   
-   # Apply critical fixes
-   # ... make necessary changes ...
-   
-   # Create hotfix release
-   git tag v1.1.10
-   git push origin v1.1.10
-   ./gradlew publish
-   ```
-
-## 📚 Additional Resources
-
-### Documentation
-
-- **Gradle Publishing Plugin**: [Official Documentation](https://docs.gradle.org/current/userguide/publishing_maven.html)
-- **GitHub Packages**: [Maven Registry Guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry)
-- **Semantic Versioning**: [SemVer.org](https://semver.org/)
-- **GitHub Actions**: [Publishing Packages](https://docs.github.com/en/actions/publishing-packages)
-
-### Tools
-
-- **GitHub CLI**: For release management - `gh release create`
-- **Gradle Wrapper**: Ensure consistent builds - `./gradlew wrapper --gradle-version 8.5`
-- **JReleaser**: Advanced release management - [JReleaser](https://jreleaser.org/)
-
-### Security
-
-- **Token Management**: Use organization secrets for shared repositories
-- **Least Privilege**: Grant minimum required permissions
-- **Token Rotation**: Regularly rotate personal access tokens
-- **Audit Logs**: Monitor package access and downloads
-
-## 📞 Support
-
-For publishing issues:
-
-1. **Check existing issues**: [GitHub Issues](https://github.com/astroryan/shopify-sdk-java/issues)
-2. **GitHub Actions logs**: Review workflow execution details
-3. **Gradle build logs**: Run with `--info` or `--debug` flags
-4. **Create new issue**: Include logs, environment details, and reproduction steps
-
-**Quick Help Commands**:
-```bash
-# Get current version
-./gradlew properties | grep version
-
-# Test publishing (dry run)
-./gradlew publishToMavenLocal
-
-# Check publication configuration
-./gradlew publishInfo
-
-# Validate build.gradle
-./gradlew help --task publish
-```
+## Release checklist
+
+1. `version` in `gradle.properties` is the version to release and does not end in `-SNAPSHOT`.
+2. `CHANGELOG.md` has a section `## [<version>]`; the README's status section is true for this version.
+3. `./gradlew clean build integrationTest` and `./gradlew javadoc verifyRelease` pass, and CI is green on
+   JDK 17 for the commit.
+4. Upload without automatic release. In the Portal, open the deployment: it must be "Validated" and list
+   six components, each with `.jar`, `-sources.jar`, `-javadoc.jar`, `.pom`, `.module` and their signatures.
+5. Press "Publish". The artifacts appear on Maven Central within about half an hour.
+6. Publish the draft GitHub release.
+7. Resolve the release from an empty project (the starter plus one platform module) before announcing it.
+
+**The first time**, do a dry run before step 4: publish a snapshot (`kind` = `snapshot`) and resolve it from
+an empty project with the repository `https://central.sonatype.com/repository/maven-snapshots/`; and run
+`./gradlew publishToMavenLocal` and look at `~/.m2/repository/io/github/astroryan/`.
+
+## Troubleshooting
+
+- **401 or 403 from the Central Portal**: the credentials must be a user token generated at
+  central.sonatype.com, not the login of the account.
+- **Signature validation fails**: the public key is not on a key server yet, or `signingInMemoryKey` is
+  not the ASCII-armored export of the private key. In GitHub, `GPG_PRIVATE_KEY` must be that export
+  Base64 encoded.
+- **A version cannot be published twice**: Maven Central releases are immutable. Raise the version.
+- **A published release has a critical defect**: it cannot be withdrawn. Publish a fixed patch version
+  and name the defective version in `CHANGELOG.md`.

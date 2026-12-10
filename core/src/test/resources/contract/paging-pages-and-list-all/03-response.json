@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "headers": {
+    "Link": "<{{baseUrl}}/api/products?limit=2&cursor=c2>; rel=\"next\""
+  },
+  "body": {
+    "products": [
+      {"id": "p1", "name": "Seeded product 1", "price": "1000"},
+      {"id": "p2", "name": "Seeded product 2", "price": "2000"}
+    ]
+  }
+}

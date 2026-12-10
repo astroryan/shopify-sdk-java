@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/api/2026-10/graphql.json", "headers": {"X-Shopify-Access-Token": "contract-token"},
+ "variables": {"input": {"id": "gid://shopify/Customer/4101", "phone": "+15555550100", "lastName": "Contract-Updated"}}}

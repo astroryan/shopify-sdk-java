@@ -1,0 +1,56 @@
+{
+  "data": {
+    "customers": {
+      "edges": [
+        {
+          "node": {
+            "id": "gid://shopify/Customer/544365967",
+            "firstName": "Bob",
+            "lastName": "Bobsen",
+            "email": "bob@example.com",
+            "phone": "+13125551212",
+            "note": null,
+            "state": "ENABLED",
+            "taxExempt": false,
+            "tags": ["vip"],
+            "numberOfOrders": "25",
+            "canDelete": false,
+            "createdAt": "2025-03-12T09:00:00Z",
+            "updatedAt": "2026-11-22T09:30:00Z",
+            "verifiedEmail": true,
+            "locale": "en-CA",
+            "displayName": "Bob Bobsen"
+          },
+          "cursor": "eyJsYXN0X2lkIjo1NDQzNjU5Njd9"
+        },
+        {
+          "node": {
+            "id": "gid://shopify/Customer/567375318",
+            "firstName": null,
+            "lastName": null,
+            "email": null,
+            "phone": "+14155550100",
+            "note": null,
+            "state": "DISABLED",
+            "taxExempt": true,
+            "tags": [],
+            "numberOfOrders": "0",
+            "canDelete": true,
+            "createdAt": "2026-10-30T18:00:00Z",
+            "updatedAt": "2026-10-30T18:00:00Z",
+            "verifiedEmail": false,
+            "locale": "en",
+            "displayName": "+14155550100"
+          },
+          "cursor": "eyJsYXN0X2lkIjo1NjczNzUzMTh9"
+        }
+      ],
+      "pageInfo": {
+        "hasNextPage": true,
+        "hasPreviousPage": false,
+        "startCursor": "eyJsYXN0X2lkIjo1NDQzNjU5Njd9",
+        "endCursor": "eyJsYXN0X2lkIjo1NjczNzUzMTh9"
+      }
+    }
+  }
+}

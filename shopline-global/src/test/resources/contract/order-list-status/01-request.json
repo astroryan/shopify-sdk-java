@@ -1,0 +1,2 @@
+{"method": "GET", "path": "/admin/openapi/v20260901/orders.json", "query": {"ids": "21066966839327957070363424", "status": "any", "fulfillment_status": "unshipped", "hidden_order": "false"},
+ "headers": {"Authorization": "Bearer contract-token"}}

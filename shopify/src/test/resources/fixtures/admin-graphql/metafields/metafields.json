@@ -1,0 +1,55 @@
+{
+  "data": {
+    "node": {
+      "metafields": {
+        "edges": [
+          {
+            "cursor": "eyJsYXN0X2lkIjoxMDY5MjI4OTYxfQ==",
+            "node": {
+              "id": "gid://shopify/Metafield/1069228961",
+              "namespace": "custom",
+              "key": "care_guide",
+              "value": "Wax before first use",
+              "type": "single_line_text_field",
+              "description": null,
+              "createdAt": "2026-10-05T08:00:00Z",
+              "updatedAt": "2026-11-01T08:00:00Z"
+            }
+          },
+          {
+            "cursor": "eyJsYXN0X2lkIjoxMDY5MjI4OTYyfQ==",
+            "node": {
+              "id": "gid://shopify/Metafield/1069228962",
+              "namespace": "custom",
+              "key": "related_products",
+              "value": "[\"gid://shopify/Product/20995642\"]",
+              "type": "list.product_reference",
+              "description": null,
+              "createdAt": "2026-10-05T08:00:00Z",
+              "updatedAt": "2026-10-05T08:00:00Z"
+            }
+          },
+          {
+            "cursor": "eyJsYXN0X2lkIjoxMDY5MjI4OTYzfQ==",
+            "node": {
+              "id": "gid://shopify/Metafield/1069228963",
+              "namespace": "custom",
+              "key": "future",
+              "value": "x",
+              "type": "a_type_added_after_2026_10",
+              "description": null,
+              "createdAt": "2026-10-05T08:00:00Z",
+              "updatedAt": "2026-10-05T08:00:00Z"
+            }
+          }
+        ],
+        "pageInfo": {
+          "hasNextPage": false,
+          "hasPreviousPage": false,
+          "startCursor": "eyJsYXN0X2lkIjoxMDY5MjI4OTYxfQ==",
+          "endCursor": "eyJsYXN0X2lkIjoxMDY5MjI4OTYzfQ=="
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+Written by hand on 2026-12-09 for Task X3: the read of the shop's currency, twice. The scenario writes a price in KRW
+three times: the first write reads the currency, the second (4 min 59 s later on the adapter's clock) reads nothing, and
+the third (five minutes after the first read) reads it again. No product is sent.
+01-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/shop 2026-12-09
+02-response.json  docs https://shopify.dev/docs/api/admin-graphql/2026-10/queries/shop 2026-12-09

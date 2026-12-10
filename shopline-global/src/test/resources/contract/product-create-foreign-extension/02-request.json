@@ -1,0 +1,2 @@
+{"method": "POST", "path": "/admin/openapi/v20260901/products/products.json", "headers": {"Authorization": "Bearer contract-token"},
+ "body": {"product": {"title": "sdk-contract-product", "body_html": "<p>sdk-contract</p>", "status": "draft", "subtitle": "sdk-contract-subtitle", "options": [{"name": "Size"}], "variants": [{"sku": "sdk-contract-sku", "price": "10.11", "inventory_tracker": true, "option1": "M"}]}}}

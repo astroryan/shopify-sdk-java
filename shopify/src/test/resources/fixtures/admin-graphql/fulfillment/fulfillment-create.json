@@ -1,0 +1,14 @@
+{
+  "data": {
+    "fulfillmentCreate": {
+      "fulfillment": {
+        "id": "gid://shopify/Fulfillment/1069019862",
+        "status": "SUCCESS",
+        "trackingInfo": [
+          { "number": "1Z001985YW99744790", "url": "https://www.ups.com/track?tracknum=1Z001985YW99744790", "company": "UPS" }
+        ]
+      },
+      "userErrors": []
+    }
+  }
+}

@@ -1,0 +1,224 @@
+/**
+ * {{description}}{{^description}}{{classname}}{{/description}}
+ */
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, getterVisibility = JsonAutoDetect.Visibility.NONE,
+        isGetterVisibility = JsonAutoDetect.Visibility.NONE)
+@JsonIgnoreProperties(ignoreUnknown = true)
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public final class {{classname}} {
+{{#vars}}
+
+    @JsonProperty("{{{baseName}}}")
+{{#isDecimal}}
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
+{{/isDecimal}}
+    private {{{dataType}}} {{name}};
+{{#isEnumRef}}
+{{^isContainer}}
+
+    // {{{baseName}}} as the platform wrote it: a value without a constant reads as UNKNOWN_TO_SDK, and this keeps it
+    private transient String {{name}}Raw;
+{{/isContainer}}
+{{/isEnumRef}}
+{{/vars}}
+{{#vendorExtensions.x-commerce-nullable-members}}
+
+    // The nullable members a builder asked to send as an explicit null; never read from a response
+    private transient Map<String, Object> membersSentAsNull = Map.of();
+{{/vendorExtensions.x-commerce-nullable-members}}
+
+    private {{classname}}() {
+    }
+
+    private {{classname}}(Builder builder) {
+{{#vars}}
+        this.{{name}} = builder.{{name}};
+{{#isEnumRef}}
+{{^isContainer}}
+        this.{{name}}Raw = builder.{{name}} == null ? null : builder.{{name}}.getValue();
+{{/isContainer}}
+{{/isEnumRef}}
+{{/vars}}
+{{#vendorExtensions.x-commerce-nullable-members}}
+        Map<String, Object> sentAsNull = new java.util.LinkedHashMap<>();
+{{#vars}}
+{{#vendorExtensions.x-commerce-nullable}}
+        if (builder.{{name}}SentAsNull) {
+            sentAsNull.put("{{{baseName}}}", null);
+        }
+{{/vendorExtensions.x-commerce-nullable}}
+{{/vars}}
+        this.membersSentAsNull = java.util.Collections.unmodifiableMap(sentAsNull);
+{{/vendorExtensions.x-commerce-nullable-members}}
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+{{#vars}}
+
+    /** {{description}}{{^description}}{{baseName}}{{/description}}{{#required}} (required by the specification){{/required}} */
+    public {{{dataType}}} {{getter}}() {
+        return {{name}};
+    }
+{{#isEnumRef}}
+{{^isContainer}}
+
+    /**
+     * {@code {{{baseName}}}} as the platform wrote it, also when it is a value this version of the SDK has no
+     * constant for and {@link #{{getter}}()} is {@code UNKNOWN_TO_SDK}; null when the member is absent.
+     */
+    public String {{getter}}Raw() {
+        return {{name}}Raw;
+    }
+
+    @JsonSetter("{{{baseName}}}")
+    private void {{name}}FromJson(String raw) {
+        this.{{name}}Raw = raw;
+        this.{{name}} = raw == null ? null : {{{dataType}}}.fromValue(raw);
+    }
+
+    // Written as it was read, so that a value without a constant survives a copy of the model
+    @JsonGetter("{{{baseName}}}")
+    private String {{name}}ForJson() {
+        return {{name}}Raw != null ? {{name}}Raw : ({{name}} == null ? null : {{name}}.getValue());
+    }
+{{/isContainer}}
+{{/isEnumRef}}
+{{/vars}}
+{{#vendorExtensions.x-commerce-nullable-members}}
+
+    // Written after the members that have a value: "key": null for each member that is sent as an explicit null
+    @JsonAnyGetter
+    @JsonInclude(value = JsonInclude.Include.ALWAYS, content = JsonInclude.Include.ALWAYS)
+    private Map<String, Object> membersSentAsNull() {
+        return membersSentAsNull;
+    }
+{{/vendorExtensions.x-commerce-nullable-members}}
+
+    /**
+     * Fails when a member the specification requires in a request is missing, in this model or in a model it
+     * holds. {@code Builder.build()} checks a model that is made with its builder; this is for a model that was
+     * made another way (converted from a map, read from JSON) and is about to be sent. A response is never
+     * checked: a platform may leave out what its specification calls required.
+     *
+     * @return this model
+     * @throws NullPointerException naming the member that is missing
+     */
+    public {{classname}} requireRequiredMembers() {
+{{#vars}}
+{{#required}}
+{{#vendorExtensions.x-commerce-nullable}}
+        if ({{name}} == null && !membersSentAsNull.containsKey("{{{baseName}}}")) {
+            throw new NullPointerException("{{classname}}.{{name}} is required by the specification");
+        }
+{{/vendorExtensions.x-commerce-nullable}}
+{{^vendorExtensions.x-commerce-nullable}}
+        Objects.requireNonNull({{name}}, "{{classname}}.{{name}} (required by the specification)");
+{{/vendorExtensions.x-commerce-nullable}}
+{{/required}}
+{{#isModel}}
+        if ({{name}} != null) {
+            {{name}}.requireRequiredMembers();
+        }
+{{/isModel}}
+{{#isArray}}
+{{#items.isModel}}
+        if ({{name}} != null) {
+            for ({{{items.dataType}}} element : {{name}}) {
+                if (element != null) {
+                    element.requireRequiredMembers();
+                }
+            }
+        }
+{{/items.isModel}}
+{{/isArray}}
+{{/vars}}
+        return this;
+    }
+
+    // The text of an enum member takes part: two models that differ only in a value without a constant
+    // (both UNKNOWN_TO_SDK) are written back differently, so they are not equal
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof {{classname}} that{{#vars}}
+                && Objects.equals(this.{{name}}, that.{{name}}){{#isEnumRef}}{{^isContainer}}
+                && Objects.equals(this.{{name}}Raw, that.{{name}}Raw){{/isContainer}}{{/isEnumRef}}{{/vars}}{{#vendorExtensions.x-commerce-nullable-members}}
+                && this.membersSentAsNull.keySet().equals(that.membersSentAsNull.keySet()){{/vendorExtensions.x-commerce-nullable-members}};
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash({{#vars}}{{name}}{{^-last}}, {{/-last}}{{/vars}}{{#vars}}{{#isEnumRef}}{{^isContainer}}, {{name}}Raw{{/isContainer}}{{/isEnumRef}}{{/vars}});
+    }
+
+    /**
+     * The name of the class and the names of the members that are set, never a value: a model can
+     * hold a password, a token or personal data, and a log line is not the place for them.
+     */
+    @Override
+    public String toString() {
+        StringBuilder set = new StringBuilder();
+{{#vars}}
+        if ({{name}} != null) {
+            set.append(set.length() == 0 ? "" : ", ").append("{{name}}");
+        }
+{{/vars}}
+        return "{{classname}}[set: " + set + "]";
+    }
+
+    public static final class Builder {
+
+{{#vars}}
+        private {{{dataType}}} {{name}};
+{{#vendorExtensions.x-commerce-nullable}}
+        private boolean {{name}}SentAsNull;
+{{/vendorExtensions.x-commerce-nullable}}
+{{/vars}}
+
+        private Builder() {
+        }
+{{#vars}}
+
+        public Builder {{name}}({{{dataType}}} {{name}}) {
+            this.{{name}} = {{name}};
+{{#vendorExtensions.x-commerce-nullable}}
+            this.{{name}}SentAsNull = false;
+{{/vendorExtensions.x-commerce-nullable}}
+            return this;
+        }
+{{#vendorExtensions.x-commerce-nullable}}
+
+        /**
+         * Sends {@code {{{baseName}}}} as an explicit JSON {@code null}: the key is present and its value is null.
+         * A member that is not set, or set to a Java null, is absent from the body.
+         */
+        public Builder {{name}}SentAsNull() {
+            this.{{name}} = null;
+            this.{{name}}SentAsNull = true;
+            return this;
+        }
+{{/vendorExtensions.x-commerce-nullable}}
+{{/vars}}
+
+        /**
+         * @throws NullPointerException when a member the specification requires in a request is missing
+         */
+        public {{classname}} build() {
+{{#vars}}
+{{#required}}
+{{#vendorExtensions.x-commerce-nullable}}
+            if ({{name}} == null && !{{name}}SentAsNull) {
+                throw new NullPointerException("{{classname}}.{{name}} is required by the specification: give it a value,"
+                        + " or call {{name}}SentAsNull() to send an explicit null");
+            }
+{{/vendorExtensions.x-commerce-nullable}}
+{{^vendorExtensions.x-commerce-nullable}}
+            Objects.requireNonNull({{name}}, "{{classname}}.{{name}} (required by the specification)");
+{{/vendorExtensions.x-commerce-nullable}}
+{{/required}}
+{{/vars}}
+            return new {{classname}}(this);
+        }
+    }
+}

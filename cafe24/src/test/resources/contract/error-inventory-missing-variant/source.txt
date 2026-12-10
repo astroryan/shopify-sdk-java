@@ -1,0 +1,5 @@
+Written by hand on 2026-12-09 for Task X2, in the form cafe24/spec/tools/contract_fixtures.py writes; the script does not
+have this scenario yet. No response was recorded from a mall.
+That Cafe24 answers the inventory of a variant that does not exist with 404, and not with an empty inventory, is not
+confirmed: the specification lists 404 among the answers of the operation and says no more.
+01-response.json: docs https://apidocs.cafe24.com/en/docs/admin 2026-12-09 (the 404 example of getProductsByProductNoVariantsByVariantCodeInventories)

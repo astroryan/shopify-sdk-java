@@ -1,0 +1,13 @@
+{
+  "data": {
+    "metafieldsSet": {
+      "metafields": null,
+      "userErrors": [
+        {
+          "field": ["metafields", "0", "value"],
+          "message": "Value must be a single line text string."
+        }
+      ]
+    }
+  }
+}

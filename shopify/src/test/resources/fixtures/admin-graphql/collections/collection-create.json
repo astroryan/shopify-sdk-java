@@ -1,0 +1,15 @@
+{
+  "data": {
+    "collectionCreate": {
+      "collection": {
+        "id": "gid://shopify/Collection/1063001322",
+        "title": "Winter picks",
+        "handle": "winter-picks",
+        "descriptionHtml": "<p>Our favourites for the season</p>",
+        "sortOrder": "BEST_SELLING",
+        "updatedAt": "2026-12-08T09:00:00Z"
+      },
+      "userErrors": []
+    }
+  }
+}

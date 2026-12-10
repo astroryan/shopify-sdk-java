@@ -1,0 +1,14 @@
+{
+  "data": {
+    "returnCreate": {
+      "return": {
+        "id": "gid://shopify/Return/945000954",
+        "name": "#1136-R1",
+        "status": "OPEN",
+        "totalQuantity": 1,
+        "createdAt": "2026-12-08T09:00:00Z"
+      },
+      "userErrors": []
+    }
+  }
+}

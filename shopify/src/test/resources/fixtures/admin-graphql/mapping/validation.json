@@ -1,0 +1,13 @@
+{
+  "data": {
+    "validation": {
+      "id": "gid://shopify/Validation/1019371680",
+      "title": "Maximum order quantity",
+      "blockOnFailure": true,
+      "shopifyFunction": {
+        "id": "01928374-aaaa-7bbb-8ccc-1234567890ab",
+        "app": { "title": "Checkout Guard" }
+      }
+    }
+  }
+}

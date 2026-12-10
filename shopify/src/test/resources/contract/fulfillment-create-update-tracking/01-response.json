@@ -1,0 +1,7 @@
+{"body": {"data": {"order": {"id": "gid://shopify/Order/5003", "fulfillmentOrders": {"nodes": [
+  {"id": "gid://shopify/FulfillmentOrder/6001", "status": "OPEN",
+   "assignedLocation": {"location": {"id": "gid://shopify/Location/7001"}},
+   "lineItems": {"nodes": [
+     {"id": "gid://shopify/FulfillmentOrderLineItem/6101", "remainingQuantity": 2, "lineItem": {"id": "gid://shopify/LineItem/5301"}}],
+     "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo2MTAxfQ=="}}}],
+  "pageInfo": {"hasNextPage": false, "endCursor": "eyJsYXN0X2lkIjo2MDAxfQ=="}}}}}}

@@ -1,0 +1,57 @@
+plugins {
+    id 'commerce.publish'
+    id 'commerce.live-test'
+    id 'commerce.graphql-client'
+}
+
+// The native clients, generated from the schema files in spec/ (see spec/PROVENANCE.md). A new API version
+// is a new schema file and a new package name here, and the version constant in Shopify.java.
+def shopifyScalars = [
+    'Money'   : 'java.math.BigDecimal',
+    'Decimal' : 'java.math.BigDecimal',
+    'DateTime': 'java.time.OffsetDateTime',
+    'Date'    : 'java.time.LocalDate',
+    'JSON'    : 'com.fasterxml.jackson.databind.JsonNode',
+]
+
+graphQlClients {
+    clients {
+        admin {
+            schema = file('spec/admin-2026-10.json')
+            packageName = 'io.github.astroryan.commerce.shopify.admin.v2026_10'
+            clientName = 'Admin'
+            scalars = shopifyScalars
+            idempotencyDirective = 'idempotent'
+            idempotencyKeyArgument = 'idempotencyKey'
+            userErrorInterface = 'DisplayableError'
+        }
+        storefront {
+            schema = file('spec/storefront-2026-10.json')
+            packageName = 'io.github.astroryan.commerce.shopify.storefront.v2026_10'
+            clientName = 'Storefront'
+            scalars = shopifyScalars
+            idempotencyKeyArgument = 'idempotencyKey'
+            userErrorInterface = 'DisplayableError'
+        }
+    }
+}
+
+description = 'Commerce SDK for Shopify: Admin GraphQL, Admin REST and Storefront API clients'
+
+dependencies {
+    api project(':core')
+
+    // Lombok: the session and session token classes
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // JWT: session token validation
+    api "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-impl:${jjwtVersion}"
+    implementation "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
+
+    // Testing
+    testImplementation testFixtures(project(':core'))
+    // The generated documents are validated against the schema files
+    testImplementation "com.graphql-java:graphql-java:${graphqlJavaVersion}"
+}

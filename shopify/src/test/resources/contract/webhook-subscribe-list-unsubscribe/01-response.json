@@ -1,0 +1,4 @@
+{"body": {"data": {"webhookSubscriptionCreate": {
+  "webhookSubscription": {"id": "gid://shopify/WebhookSubscription/9101", "topic": "ORDERS_CREATE",
+    "uri": "https://sdk-contract.example/webhooks/shopify"},
+  "userErrors": []}}}}

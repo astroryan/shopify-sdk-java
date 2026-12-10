@@ -1,0 +1,12 @@
+{
+ "body": {
+  "request": {
+   "quantity_delta": -2
+  }
+ },
+ "headers": {
+  "X-Cafe24-Api-Version": "2026-09-01"
+ },
+ "method": "PUT",
+ "path": "/api/v2/admin/products/28/variants/P00000BB000A/inventories"
+}

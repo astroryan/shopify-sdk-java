@@ -1,0 +1,16 @@
+{"status": 200, "body": {
+  "id": "5ce0d084e388096bdb229a59", "name": "Shopline User", "email": "rich+2019@shopline.com", "gender": "male",
+  "birthday": "2013-06-01", "birth_year": 2013, "birth_month": 6, "birth_day": 1, "memo": "高級客戶", "phones": [],
+  "mobile_phone": "0910000123", "mobile_phone_verified": true, "mobile_phone_country_calling_code": "886",
+  "locale_code": "zh-hant", "order_count": 1,
+  "orders_total_sum": {"cents": 1060, "currency_symbol": "NT$", "currency_iso": "TWD", "label": "NT$1,060", "dollars": 1060},
+  "is_member": true, "is_blacklisted": false, "is_subscribed_marketing_email": true, "credit_balance": 500,
+  "member_point_balance": 30,
+  "membership_tier": {"id": "5af400e9e38809776100002f", "level": 1, "name_translations": {"zh-hant": "一般會員"}, "status": "active"},
+  "delivery_addresses": [
+    {"country_code": "TW", "country": "台灣", "city": "台北市", "district": "台北", "postcode": "105",
+     "address_1": "光復北路11巷44號14樓", "address_2": "松山區", "recipient_name": "SHOPLINE",
+     "recipient_phone": "912123456", "recipient_phone_country_code": "886"}],
+  "ref_user_id": "SL001", "tags": [], "created_by": "shop",
+  "updated_at": "2018-07-31T03:57:36.409+00:00", "created_at": "2018-01-10T06:33:45.231+00:00",
+  "registered_at": "2018-01-10T06:33:45.231+00:00"}}

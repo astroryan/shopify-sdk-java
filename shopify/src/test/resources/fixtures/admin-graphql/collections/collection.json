@@ -1,0 +1,28 @@
+{
+  "data": {
+    "collection": {
+      "id": "gid://shopify/Collection/1063001322",
+      "title": "Winter picks",
+      "handle": "winter-picks",
+      "descriptionHtml": "<p>Our favourites for the season</p>",
+      "sortOrder": "MOST_RELEVANT",
+      "templateSuffix": null,
+      "productsCount": { "count": 10000, "precision": "AT_LEAST" },
+      "image": {
+        "id": "gid://shopify/CollectionImage/1063001322",
+        "url": "https://cdn.shopify.com/s/files/1/0001/collections/winter.jpg",
+        "altText": "Snowy mountain",
+        "width": 1600,
+        "height": 900
+      },
+      "seo": { "title": "Winter picks", "description": null },
+      "ruleSet": {
+        "appliedDisjunctively": false,
+        "rules": [
+          { "column": "PRODUCT_CATEGORY_ID_WITH_DESCENDANTS", "relation": "EQUALS", "condition": "gid://shopify/TaxonomyCategory/sg-4-17-2" }
+        ]
+      },
+      "updatedAt": "2026-12-08T09:00:00Z"
+    }
+  }
+}
