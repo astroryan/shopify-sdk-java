@@ -157,14 +157,18 @@ class ReactorNettyHttpTransportTest {
     @DisplayName("Should reuse the connection for consecutive requests")
     void reusesConnection() throws Exception {
         server.enqueue(new MockResponse().setBody("1"));
-        server.enqueue(new MockResponse().setBody("2"));
-
         transport.exchange(new HttpCall("GET", uri("/"), Map.of(), null)).block(TIMEOUT);
-        transport.exchange(new HttpCall("GET", uri("/"), Map.of(), null)).block(TIMEOUT);
-
         // The sequence number counts the requests on one connection
         assertThat(server.takeRequest(1, TimeUnit.SECONDS).getSequenceNumber()).isEqualTo(0);
-        assertThat(server.takeRequest(1, TimeUnit.SECONDS).getSequenceNumber()).isEqualTo(1);
+
+        // Reactor Netty completes the subscriber first and gives the connection back to the pool right after, on
+        // its own thread: a request sent the moment block() returns can be too early for it and open a second
+        // connection. So this does not hold the very next request to the first connection, but a following one.
+        org.awaitility.Awaitility.await().atMost(TIMEOUT).untilAsserted(() -> {
+            server.enqueue(new MockResponse().setBody("2"));
+            transport.exchange(new HttpCall("GET", uri("/"), Map.of(), null)).block(TIMEOUT);
+            assertThat(server.takeRequest(1, TimeUnit.SECONDS).getSequenceNumber()).isPositive();
+        });
     }
 
     @Test

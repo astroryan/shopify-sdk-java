@@ -196,14 +196,18 @@ class ShopifyAdminClientTest {
     @Test
     void consecutiveRequestsReuseTheConnection() {
         mock.enqueueFixture("admin-graphql/products/product.json");
-        mock.enqueueFixture("admin-graphql/products/product.json");
-
         admin.execute(AdminQueries.product(PRODUCT_ID)).block();
-        admin.execute(AdminQueries.product(PRODUCT_ID)).block();
-
         // the number of a request on its connection
         assertThat(mock.takeRequest().getSequenceNumber()).isZero();
-        assertThat(mock.takeRequest().getSequenceNumber()).isEqualTo(1);
+
+        // The connection is back in the pool a moment after block() has returned (the transport's test
+        // reusesConnection says why), so a request sent at once can open a second one: a following request
+        // must arrive on a connection that was used before.
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
+            mock.enqueueFixture("admin-graphql/products/product.json");
+            admin.execute(AdminQueries.product(PRODUCT_ID)).block();
+            assertThat(mock.takeRequest().getSequenceNumber()).isPositive();
+        });
     }
 
     @Test

@@ -5,6 +5,8 @@ import io.github.astroryan.commerce.CommerceRuntime;
 import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.auth.StoreToken;
+import io.github.astroryan.commerce.observe.CallEvent;
+import io.github.astroryan.commerce.observe.CommerceListener;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -15,6 +17,8 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 /** A mock server in the place of Shopify, with the entry class pointed at it. For the tests of the new runtime. */
@@ -24,7 +28,16 @@ public final class MockShopify implements AutoCloseable {
     public static final String CLIENT_SECRET = "test-client-secret";
 
     public final MockWebServer server = new MockWebServer();
-    public final CommerceRuntime runtime = CommerceRuntime.builder().build();
+    // Every send the SDK reports, with the moment and the thread: printed by close(), see there
+    private final long started = System.nanoTime();
+    private final List<String> sends = new CopyOnWriteArrayList<>();
+    public final CommerceRuntime runtime = CommerceRuntime.builder().listener(new CommerceListener() {
+        @Override
+        public void onCall(CallEvent event) {
+            sends.add(event.operation() + " send " + event.attempt() + " -> HTTP " + event.status() + " at "
+                + (System.nanoTime() - started) / 1_000_000 + " ms on " + Thread.currentThread().getName());
+        }
+    }).build();
     public final Shopify shopify;
 
     public MockShopify() {
@@ -127,8 +140,17 @@ public final class MockShopify implements AutoCloseable {
         }
     }
 
+    /**
+     * Writes to the test's error output what the SDK sent and what the server counted, with the requests the test
+     * did not take. It costs a line per test in the report and is there for the failure that happens once in many
+     * builds (a read timeout, a request too many): the report of that one run then says which requests the server
+     * saw, on which connection, and from whom.
+     */
     @Override
     public void close() {
+        System.err.println("MockShopify port " + server.getPort() + ": the server counted " + server.getRequestCount()
+            + " requests in " + (System.nanoTime() - started) / 1_000_000 + " ms; the SDK reported " + sends
+            + "; not taken by the test:" + describeRecordedRequests());
         try {
             server.shutdown();
         } catch (IOException e) {
