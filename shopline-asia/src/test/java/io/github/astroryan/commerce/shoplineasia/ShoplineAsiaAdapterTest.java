@@ -49,6 +49,7 @@ import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaProduct;
 import io.github.astroryan.commerce.shoplineasia.ext.ShoplineAsiaVariant;
 import io.github.astroryan.commerce.shoplineasia.openapi.ShoplineAsiaOpenApi;
 import io.github.astroryan.commerce.shoplineasia.storefront.admin.ShoplineAsiaStorefrontAdminApi;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -90,7 +91,7 @@ class ShoplineAsiaAdapterTest {
 
     @BeforeEach
     void start() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
         runtime.tokenStore().save(STORE, StoreToken.nonExpiring("token")).block();

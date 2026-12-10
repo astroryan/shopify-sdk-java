@@ -13,6 +13,7 @@ import io.github.astroryan.commerce.error.ReauthorizationRequiredException;
 import io.github.astroryan.commerce.observe.CallEvent;
 import io.github.astroryan.commerce.observe.CommerceListener;
 import io.github.astroryan.commerce.observe.RetryEvent;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -73,7 +74,7 @@ class ApiCallExecutorTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         transport = new ReactorNettyHttpTransport();
         tokenStore = new InMemoryTokenStore();

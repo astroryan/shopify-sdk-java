@@ -31,6 +31,7 @@ import io.github.astroryan.commerce.synthetic.v1.model.OrdersListOrderStatus;
 import io.github.astroryan.commerce.synthetic.v1.model.OrdersListResponse;
 import io.github.astroryan.commerce.synthetic.v1.model.PostAdminOrdersBody;
 import io.github.astroryan.commerce.synthetic.v1.model.PostAdminOrdersBodyRequest;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -68,7 +69,7 @@ class GeneratedClientOnCoreTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         transport = new ReactorNettyHttpTransport();
         ApiCallExecutor executor = ApiCallExecutor.builder()

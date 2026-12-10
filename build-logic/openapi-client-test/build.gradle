@@ -21,6 +21,8 @@ description = 'The client generated from the synthetic specification, on the rea
 dependencies {
     // What a platform module declares: the generated code uses the core's http types, Reactor and Jackson
     api project(':core')
+    // LocalServers, which every test's mock server comes from
+    testImplementation testFixtures(project(':core'))
 }
 
 // The same rules as SyntheticRules in ../src/test/resources/openapi/fixture/build.gradle

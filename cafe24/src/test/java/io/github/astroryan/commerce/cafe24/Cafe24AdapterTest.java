@@ -30,6 +30,7 @@ import io.github.astroryan.commerce.model.UpdateProduct;
 import io.github.astroryan.commerce.model.UpdateVariant;
 import io.github.astroryan.commerce.model.Variant;
 import io.github.astroryan.commerce.paging.Page;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.HttpUrl;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -77,7 +78,7 @@ class Cafe24AdapterTest {
 
     @BeforeEach
     void start() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.setDispatcher(new Dispatcher() {
             @Override
             public MockResponse dispatch(RecordedRequest request) {

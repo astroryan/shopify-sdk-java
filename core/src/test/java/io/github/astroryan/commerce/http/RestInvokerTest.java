@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.json.CommerceJson;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -45,7 +46,7 @@ class RestInvokerTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         transport = new ReactorNettyHttpTransport();
         ApiCallExecutor executor = ApiCallExecutor.builder()

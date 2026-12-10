@@ -2,6 +2,7 @@ package io.github.astroryan.commerce.http;
 
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -37,7 +38,7 @@ class ReactorNettyHttpTransportTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         transport = new ReactorNettyHttpTransport(Duration.ofSeconds(5), Duration.ofMillis(500));
     }

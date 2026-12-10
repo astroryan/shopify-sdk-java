@@ -28,6 +28,7 @@ import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateOrderStatus
 import io.github.astroryan.commerce.shoplineasia.openapi.model.UpdateOrderStatusBodyStatus;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.WebhookStatus;
 import io.github.astroryan.commerce.shoplineasia.openapi.model.WebhookTopicsItem;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -70,7 +71,7 @@ class ShoplineAsiaTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
         app = ShoplineAsiaApp.builder("sdk-test-handle").clientId("client-1").clientSecret("secret-1")

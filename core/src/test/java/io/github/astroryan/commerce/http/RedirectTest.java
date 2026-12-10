@@ -4,6 +4,7 @@ import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import org.junit.jupiter.api.AfterEach;
@@ -37,9 +38,9 @@ class RedirectTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        platform = new MockWebServer();
+        platform = LocalServers.mockWebServer();
         platform.start();
-        elsewhere = new MockWebServer();
+        elsewhere = LocalServers.mockWebServer();
         elsewhere.start();
         transport = new ReactorNettyHttpTransport();
         executor = ApiCallExecutor.builder().transport(transport)

@@ -5,6 +5,7 @@ import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.shoplineglobal.auth.ShoplineGlobalSigner;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -39,7 +40,7 @@ abstract class MockStoreTest {
 
     @BeforeEach
     void startServer() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
         // The address, not "localhost": the name is tried on IPv6 first, which costs the connect timeout

@@ -12,6 +12,7 @@ import io.github.astroryan.commerce.cafe24.admin.v2026_09_01.model.GetStoreRespo
 import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.error.ReauthorizationRequiredException;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -62,7 +63,7 @@ class Cafe24TokenRotationTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.setDispatcher(new Dispatcher() {
             @Override
             public MockResponse dispatch(RecordedRequest request) {

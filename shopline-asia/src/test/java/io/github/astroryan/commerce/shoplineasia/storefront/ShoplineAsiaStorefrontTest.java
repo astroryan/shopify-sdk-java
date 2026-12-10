@@ -11,6 +11,7 @@ import io.github.astroryan.commerce.shoplineasia.storefront.api.CartsApi.Exchang
 import io.github.astroryan.commerce.shoplineasia.storefront.api.CartsApi.PrepareCartRequest;
 import io.github.astroryan.commerce.shoplineasia.storefront.model.ExchangeCartBody;
 import io.github.astroryan.commerce.shoplineasia.storefront.model.ExchangeCartResponse;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -41,7 +42,7 @@ class ShoplineAsiaStorefrontTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
         shoplineAsia = ShoplineAsia.create(ShoplineAsiaApp.builder("sdk-test-handle").build(), runtime,

@@ -7,6 +7,7 @@ import io.github.astroryan.commerce.StoreRef;
 import io.github.astroryan.commerce.auth.StoreToken;
 import io.github.astroryan.commerce.observe.CallEvent;
 import io.github.astroryan.commerce.observe.CommerceListener;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -27,7 +28,7 @@ public final class MockShopify implements AutoCloseable {
     public static final StoreRef STORE = StoreRef.of(Platform.SHOPIFY, "snowdevil.myshopify.com");
     public static final String CLIENT_SECRET = "test-client-secret";
 
-    public final MockWebServer server = new MockWebServer();
+    public final MockWebServer server = LocalServers.mockWebServer();
     // Every send the SDK reports, with the moment and the thread: printed by close(), see there
     private final long started = System.nanoTime();
     private final List<String> sends = new CopyOnWriteArrayList<>();

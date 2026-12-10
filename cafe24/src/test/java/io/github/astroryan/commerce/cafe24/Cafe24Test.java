@@ -19,6 +19,7 @@ import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.error.ReauthorizationRequiredException;
 import io.github.astroryan.commerce.http.RestResponse;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -50,7 +51,7 @@ class Cafe24Test {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
         runtime.tokenStore().save(MALL, StoreToken.nonExpiring("mall-token")).block();

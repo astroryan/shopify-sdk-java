@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.astroryan.commerce.Platform;
 import io.github.astroryan.commerce.api.CommerceClient;
 import io.github.astroryan.commerce.observe.CommerceListener;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.HttpUrl;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -122,7 +123,7 @@ public abstract class MockContractBackend implements ContractBackend, AutoClosea
         }
         requests.clear();
         ignored.clear();
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         String name = scenario;
         server.setDispatcher(new Dispatcher() {
             @Override

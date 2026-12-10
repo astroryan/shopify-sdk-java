@@ -36,6 +36,7 @@ import io.github.astroryan.commerce.synthetic.v1.model.PostAdminOrdersBodyReques
 import io.github.astroryan.commerce.synthetic.v1.model.PostAdminOrdersResponse;
 import io.github.astroryan.commerce.synthetic.v1.model.PostOrdersBody;
 import io.github.astroryan.commerce.synthetic.v1.model.PostOrdersBodyOrder;
+import io.github.astroryan.commerce.testing.LocalServers;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -69,7 +70,7 @@ class SyntheticClientTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         String baseUrl = server.url("/").toString();
         invoker = new HttpRestInvoker(baseUrl.substring(0, baseUrl.length() - 1), mapper);

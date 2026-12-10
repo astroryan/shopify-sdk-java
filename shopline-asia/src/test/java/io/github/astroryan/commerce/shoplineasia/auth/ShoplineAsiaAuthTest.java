@@ -11,6 +11,7 @@ import io.github.astroryan.commerce.error.ReauthorizationRequiredException;
 import io.github.astroryan.commerce.json.CommerceJson;
 import io.github.astroryan.commerce.shoplineasia.ShoplineAsiaApp;
 import io.github.astroryan.commerce.shoplineasia.webhook.ShoplineAsiaWebhookVerifier;
+import io.github.astroryan.commerce.testing.LocalServers;
 import io.github.astroryan.commerce.webhook.VerifiedWebhook;
 import io.github.astroryan.commerce.webhook.WebhookRequest;
 import okhttp3.mockwebserver.MockResponse;
@@ -55,7 +56,7 @@ class ShoplineAsiaAuthTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        server = new MockWebServer();
+        server = LocalServers.mockWebServer();
         server.start();
         runtime = CommerceRuntime.builder().build();
         auth = new ShoplineAsiaAuth(app, runtime.transport(), runtime.tokenStore(), runtime.mapper(),

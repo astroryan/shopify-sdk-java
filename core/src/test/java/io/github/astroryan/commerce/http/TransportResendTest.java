@@ -6,6 +6,7 @@ import io.github.astroryan.commerce.error.CommerceException;
 import io.github.astroryan.commerce.error.ErrorKind;
 import io.github.astroryan.commerce.observe.CommerceListener;
 import io.github.astroryan.commerce.observe.RetryEvent;
+import io.github.astroryan.commerce.testing.LocalServers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +16,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -265,7 +265,7 @@ class TransportResendTest {
         ScriptedServer(Script script) {
             this.script = script;
             try {
-                listening = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+                listening = LocalServers.listen();
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

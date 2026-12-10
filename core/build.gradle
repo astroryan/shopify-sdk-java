@@ -20,6 +20,14 @@ dependencies {
     testFixturesApi "com.squareup.okhttp3:mockwebserver:${okhttpVersion}"
 }
 
+// LocalServerStartsTest reads the test sources of every module: a change of one of them runs it again
+tasks.named('test', Test) {
+    inputs.files(fileTree(rootDir) {
+        include '**/src/test/**/*.java', '**/src/testFixtures/**/*.java'
+        exclude '**/build/**', '**/.gradle/**'
+    }).withPropertyName('testSourcesOfAllModules').withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 // The contract kit is used by the platform modules of this build and is not published: published
 // test fixtures would put JUnit and AssertJ into this module's POM as optional dependencies.
 ['testFixturesApiElements', 'testFixturesRuntimeElements', 'testFixturesSourcesElements'].each { name ->
