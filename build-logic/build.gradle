@@ -38,6 +38,15 @@ gradlePlugin {
     }
 }
 
+// The plugins run inside Gradle on the JDK that runs the build, which in CI is also JDK 17
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+tasks.withType(GroovyCompile).configureEach {
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+
 // The four classes generated GraphQL clients are built on are sources of the core. The plugin's test
 // project compiles them without the core, so they are an input of the test.
 def graphQlRuntimeSources = file('../core/src/main/java/io/github/astroryan/commerce/graphql')

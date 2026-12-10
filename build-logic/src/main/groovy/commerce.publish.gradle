@@ -1,22 +1,36 @@
-// Convention for a published module: io.github.astroryan:commerce-sdk-<module>:<version> on Maven Central.
+// Convention for a published module: io.github.astroryan:commerce-sdk-<module>:<version> on Maven Central,
+// with a sources jar, a Javadoc jar, a POM and Gradle module metadata. PUBLISHING.md describes the release.
 
 import com.vanniktech.maven.publish.JavaLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.SourcesJar
+
+import java.util.zip.ZipFile
 
 plugins {
     id 'commerce.java-library'
     id 'com.vanniktech.maven.publish'
 }
 
-// Publishing configuration for vanniktech plugin
-mavenPublishing {
-    // The jar, its sources and an empty javadoc jar (Maven Central requires one)
-    configure(new JavaLibrary(new JavadocJar.Empty(), new SourcesJar.Sources()))
+// The versions in the POM and in the module metadata are the ones this build resolved. Without this the
+// dependency-management plugin would publish dependencies without a version and add an import of the
+// Spring Boot BOM to the POM of every module, also of the core, which has no Spring dependency.
+dependencyManagement {
+    generatedPomCustomization {
+        enabled = false
+    }
+}
 
-    // Releases and snapshots both go through the Central Portal (OSSRH hosts were shut down)
+mavenPublishing {
+    configure(new JavaLibrary(new JavadocJar.Javadoc(), new SourcesJar.Sources()))
+
+    // Releases and snapshots both go through the Central Portal
     publishToMavenCentral()
-    signAllPublications()
+    // Signed when a key is configured (PUBLISHING.md). Without one a build, and publishToMavenLocal, still
+    // work; Maven Central itself refuses an unsigned release.
+    if (['signingInMemoryKey', 'signing.secretKeyRingFile', 'signing.gnupg.keyName'].any { providers.gradleProperty(it).present }) {
+        signAllPublications()
+    }
 
     coordinates(project.group.toString(), "commerce-sdk-${project.name}", project.version.toString())
 
@@ -28,8 +42,9 @@ mavenPublishing {
 
         licenses {
             license {
-                name = 'The Apache License, Version 2.0'
-                url = 'http://www.apache.org/licenses/LICENSE-2.0.txt'
+                // The LICENSE file of the repository
+                name = 'MIT License'
+                url = 'https://opensource.org/licenses/MIT'
             }
         }
 
@@ -42,20 +57,151 @@ mavenPublishing {
         }
 
         scm {
-            connection = 'scm:git:git://github.com/astroryan/shopify-sdk-java.git'
-            developerConnection = 'scm:git:ssh://github.com:astroryan/shopify-sdk-java.git'
+            connection = 'scm:git:https://github.com/astroryan/shopify-sdk-java.git'
+            developerConnection = 'scm:git:ssh://git@github.com/astroryan/shopify-sdk-java.git'
             url = 'https://github.com/astroryan/shopify-sdk-java'
         }
     }
 }
 
-// Signing is handled by vanniktech maven publish plugin
-// The plugin automatically signs all publications when credentials are available
+publishing {
+    publications.withType(MavenPublication).configureEach {
+        versionMapping {
+            allVariants {
+                fromResolutionResult()
+            }
+        }
+    }
+}
 
-// Task to display publish info
-tasks.register('publishInfo') {
+tasks.named('javadoc', Javadoc) {
+    title = "commerce-sdk-${project.name} ${project.version} API"
+}
+
+// Checks what would be uploaded, without uploading: ./gradlew verifyRelease
+def published = publishing.publications.named('maven', MavenPublication)
+def pomFile = layout.buildDirectory.file('publications/maven/pom-default.xml')
+def moduleFile = layout.buildDirectory.file('publications/maven/module.json')
+
+tasks.register('verifyRelease') {
+    group = 'verification'
+    description = 'Builds the jars, the POM and the module metadata of this module and checks them. Uploads nothing.'
+    dependsOn published.map { it.artifacts }
+    dependsOn 'generatePomFileForMavenPublication', 'generateMetadataFileForMavenPublication'
+
+    def module = project.name
+    def moduleVersion = project.version.toString()
     doLast {
-        println "Publishing ${project.group}:commerce-sdk-${project.name}:${project.version}"
-        println "To Maven Central via Portal API"
+        def problems = []
+        def publication = published.get()
+        def expected = "io.github.astroryan:commerce-sdk-${module}:${moduleVersion}"
+        def actual = "${publication.groupId}:${publication.artifactId}:${publication.version}"
+        if (actual != expected) {
+            problems << "the coordinates are ${actual}, not ${expected}"
+        }
+
+        // The jar, the sources jar and the Javadoc jar, and nothing else (the POM and the module file come on top)
+        def artifacts = publication.artifacts.collectEntries { [((it.classifier ?: 'main') + '.' + it.extension): it.file] }
+        if (artifacts.keySet() != ['main.jar', 'sources.jar', 'javadoc.jar'] as Set) {
+            problems << "the artifacts are ${artifacts.keySet()}, not the jar, the sources jar and the Javadoc jar"
+        }
+
+        println "\n${actual}"
+        def secrets = ~/(?i)(^|\/)(live-test\.properties|gradle\.properties|\.env[^\/]*|[^\/]*\.(pem|key|p12|jks|gpg|asc))$/
+        artifacts.each { name, File file ->
+            def groups = new TreeMap<String, Integer>()
+            new ZipFile(file).withCloseable { zip ->
+                zip.entries().each { entry ->
+                    if (entry.directory) {
+                        return
+                    }
+                    def path = entry.name
+                    def parts = path.tokenize('/')
+                    // a class or source by its package below the root package; anything else by its first directory
+                    def group = path.startsWith('io/github/astroryan/commerce/')
+                        ? 'io.github.astroryan.commerce' + (parts.size() > 5 ? '.' + parts[4] : '')
+                        : (parts.size() > 1 ? parts[0] + '/' : path)
+                    groups.merge(group, 1) { a, b -> a + b }
+                    if (path ==~ secrets) {
+                        problems << "${file.name} holds ${path}, which looks like credentials"
+                    }
+                    if (name != 'javadoc.jar') {
+                        def code = path.endsWith('.class') || path.endsWith('.java')
+                        if (code && !path.startsWith('io/github/astroryan/commerce/')) {
+                            problems << "${file.name} holds ${path}, outside the root package"
+                        }
+                        if (!code && !path.startsWith('META-INF/')) {
+                            problems << "${file.name} holds ${path}: neither code nor META-INF (a schema file or a fixture?)"
+                        }
+                        // the contract kit (core's test fixtures) and its fakes are not published
+                        if (path.startsWith('io/github/astroryan/commerce/contract/') || path.contains('/fixtures/')) {
+                            problems << "${file.name} holds the test fixture ${path}"
+                        }
+                    }
+                }
+            }
+            if (name == 'javadoc.jar' && !groups.containsKey('index.html')) {
+                problems << "${file.name} has no index.html: the Javadoc is empty"
+            }
+            println "  ${file.name} (${file.length()} bytes)"
+            if (name == 'javadoc.jar') {
+                println "      ${groups.values().sum()} files with index.html"
+            } else {
+                groups.each { group, count -> println "      ${group}: ${count}" }
+            }
+        }
+
+        // What Maven Central requires of a POM, and dependencies that a consumer can resolve
+        def pom = new groovy.xml.XmlSlurper(false, false).parse(pomFile.get().asFile)
+        ['name', 'description', 'url'].each {
+            if (!pom."${it}".text().trim()) {
+                problems << "the POM has no ${it}"
+            }
+        }
+        if (!pom.licenses.license.name.text() || !pom.licenses.license.url.text()) {
+            problems << 'the POM has no licence with a name and a URL'
+        }
+        if (!pom.developers.developer.name.text() || !pom.developers.developer.email.text()) {
+            problems << 'the POM has no developer with a name and an email address'
+        }
+        if (!pom.scm.connection.text() || !pom.scm.developerConnection.text() || !pom.scm.url.text()) {
+            problems << 'the POM has no complete scm section'
+        }
+        if (pom.dependencyManagement.size() > 0) {
+            problems << 'the POM has a dependencyManagement section: versions must be on the dependencies themselves'
+        }
+        println '  POM dependencies:'
+        pom.dependencies.dependency.each { dependency ->
+            def notation = "${dependency.groupId.text()}:${dependency.artifactId.text()}:${dependency.version.text()}"
+            def optional = dependency.optional.text() == 'true' ? ', optional' : ''
+            println "      ${dependency.scope.text() ?: 'compile'}${optional}  ${notation}"
+            if (!dependency.version.text()) {
+                problems << "the POM names ${notation} without a version"
+            }
+            if (dependency.groupId.text() == 'io.github.astroryan' && dependency.version.text() != moduleVersion) {
+                problems << "the POM names ${notation}, not version ${moduleVersion}"
+            }
+            if (dependency.groupId.text() in ['org.junit.jupiter', 'org.assertj', 'org.mockito', 'org.projectlombok']
+                    || dependency.artifactId.text().contains('mockwebserver')) {
+                problems << "the POM names ${notation}, which is for tests or for compiling only"
+            }
+            if (module != 'spring-boot-starter' && dependency.groupId.text().startsWith('org.springframework')) {
+                problems << "the POM names ${notation}: only the starter may depend on Spring"
+            }
+        }
+        // Gradle consumers read the module metadata instead of the POM
+        def metadata = new groovy.json.JsonSlurper().parse(moduleFile.get().asFile)
+        metadata.variants.each { variant ->
+            variant.dependencies.each { dependency ->
+                if (!dependency.version) {
+                    problems << "the module metadata names ${dependency.group}:${dependency.module} in ${variant.name} without a version"
+                }
+            }
+        }
+        println "  module metadata variants: ${metadata.variants*.name.join(', ')}"
+
+        if (problems) {
+            throw new GradleException("${actual} is not fit to publish:\n  - " + problems.unique().join('\n  - '))
+        }
     }
 }

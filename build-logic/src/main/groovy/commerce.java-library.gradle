@@ -57,6 +57,9 @@ dependencies {
 }
 
 tasks.withType(JavaCompile).configureEach {
+    // --release 17 for hand-written, generated and test code, whatever JDK runs the build: the compiler then
+    // refuses an API that Java 17 does not have, which source and target compatibility alone do not
+    options.release = 17
     // What the Spring Boot Gradle plugin set while it was applied to the single module
     options.encoding = 'UTF-8'
     options.compilerArgs.add('-parameters')
@@ -120,25 +123,37 @@ jacocoTestCoverageVerification {
     }
 }
 
-// Configure javadoc to work with Lombok
-javadoc {
-    // Disable strict checking for javadoc
-    options.addStringOption('Xdoclint:none', '-quiet')
-    options.addBooleanOption('html5', true)
-
-    exclude '**/package-info.java'
-
-    // Include compiled classes in classpath for Lombok
+// Javadoc of hand-written and generated code. The hand-written code is checked (references, HTML, syntax;
+// not for missing comments) and a warning fails the task. The generated clients are documented but not
+// checked: what the platforms' specifications say in their descriptions is not ours to correct.
+tasks.named('javadoc', Javadoc) {
+    // What Lombok generates is found in the compiled classes
     classpath = sourceSets.main.compileClasspath + sourceSets.main.output
+    dependsOn tasks.named('compileJava')
 
-    // Additional options for better compatibility
     options.encoding = 'UTF-8'
-    options.author = true
-    options.use = true
+    options.addStringOption('-release', '17')
+    options.addBooleanOption('Werror', true)
+    options.addStringOption('Xdoclint:all,-missing', '-quiet')
+    // thousands of generated classes
+    maxMemory = '1g'
 
-    // Do not fail on error, but still generate content
-    failOnError = false
+    def generatedSources = layout.buildDirectory.dir('generated')
+    doFirst {
+        // The packages below build/generated: -Xdoclint/package:-a,-b switches the checks off for them
+        def root = generatedSources.get().asFile
+        def packages = new TreeSet<String>()
+        if (root.directory) {
+            root.eachFileRecurse(groovy.io.FileType.FILES) { file ->
+                def path = file.path.replace(File.separatorChar, '/' as char)
+                def at = path.indexOf('/io/github/astroryan/')
+                if (path.endsWith('.java') && at >= 0) {
+                    packages.add(path.substring(at + 1, path.lastIndexOf('/')).replace('/', '.'))
+                }
+            }
+        }
+        if (!packages.empty) {
+            options.addStringOption('Xdoclint/package:' + packages.collect { '-' + it }.join(','), '-quiet')
+        }
+    }
 }
-
-// Ensure javadoc runs after classes are compiled (for Lombok)
-javadoc.dependsOn compileJava

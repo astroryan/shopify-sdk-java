@@ -13,3 +13,20 @@ plugins {
 tasks.named('check') {
     dependsOn gradle.includedBuild('build-logic').task(':test')
 }
+
+// ./gradlew verifyRelease runs the task of that name in every published module (commerce.publish) and this
+// one, which holds the list: exactly these six modules are published, and nothing else.
+tasks.register('verifyRelease') {
+    group = 'verification'
+    description = 'Checks that exactly the six modules of the SDK are published. Uploads nothing.'
+    def modules = subprojects
+    def coordinates = "${project.group}:commerce-sdk-%s:${project.version}"
+    doLast {
+        def published = modules.findAll { it.pluginManager.hasPlugin('commerce.publish') }*.name as TreeSet
+        def expected = ['cafe24', 'core', 'shopify', 'shopline-asia', 'shopline-global', 'spring-boot-starter'] as TreeSet
+        if (published != expected) {
+            throw new GradleException("The published modules are ${published}, not ${expected}")
+        }
+        println "\nPublished modules: ${published.collect { String.format(coordinates, it) }.join(', ')}"
+    }
+}
