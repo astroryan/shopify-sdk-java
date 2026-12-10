@@ -1,11 +1,103 @@
 # Changelog
 
-All notable changes to the Shopify Spring SDK will be documented in this file.
+All notable changes to commerce-sdk will be documented in this file. Up to version 1.x the project was the
+Shopify Spring SDK, a Shopify-only library; the entries below 2.0.0 are its history.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - Unreleased
+
+A new SDK under new coordinates: one unified API for Shopify, SHOPLINE global (`*.myshopline.com`),
+SHOPLINE Asia (`*.shoplineapp.com`) and Cafe24, typed platform extensions, and each platform's native API
+as generated clients. [MIGRATION.md](MIGRATION.md) maps 1.x to 2.0.
+
+**Nothing in this release was run against a real store of any platform.** All tests use mock servers,
+fixtures written from the platforms' documentation, and the stored schemas.
+
+#### Breaking changes
+- **New coordinates.** `io.github.astroryan:shopify-spring-sdk` is replaced by six artifacts with one
+  version: `commerce-sdk-core`, `commerce-sdk-shopify`, `commerce-sdk-shopline-global`,
+  `commerce-sdk-shopline-asia`, `commerce-sdk-cafe24` and `commerce-sdk-spring-boot-starter`. The old
+  artifact stays at 1.x; there is no relocation and no compatibility layer.
+- **New root package** `io.github.astroryan.commerce` (was `com.shopify.sdk`). Every public class changed.
+- **Spring is optional.** Only `commerce-sdk-spring-boot-starter` depends on Spring (Boot 3.4 or later).
+  The core and the platform modules use Reactor Netty and Jackson directly; `WebClient` is gone.
+- **Configuration keys** moved from `shopify.*` to `commerce.shopify.*` and were renamed
+  (`api-key` → `client-id`, `api-secret-key` → `client-secret`); `shopify.admin-api-access-token`,
+  `shopify.api-version` and others have no counterpart. An application that sets only the old keys starts
+  without any bean of the SDK and gets one warning.
+- **A call names its store, not a token.** The `(shop, accessToken)` parameters are gone: a store is a
+  `StoreRef`, and its token is kept in a `TokenStore`, saved by the authorization flow and refreshed by
+  the SDK.
+- **The 69 hand-written services and 535 model classes are removed.** In their place: clients generated
+  from the Admin and Storefront schemas of 2026-10 (every root field), the unified API for the common
+  domains, and an untyped client for the REST Admin API. The typed REST services have no replacement.
+- **One API version per release** (Shopify 2026-10). `ApiVersion` and choosing a version are gone.
+- **One exception type**, `CommerceException` with `kind()`, replaces the `Shopify…Exception` classes.
+- **Webhooks**: `WebhookProcessor`, `WebhookEvent` and `WebhookEventType` are replaced by
+  `WebhookVerifier` / `VerifiedWebhook` and, with the starter, `WebhookHandler` beans behind one endpoint
+  `POST /webhooks/{platform key}`. The statistics and health endpoints are removed.
+- **The mapper**: the SDK's `ObjectMapper` is the bean `commerceObjectMapper` (was `shopifyObjectMapper`
+  with `@ShopifyObjectMapper`) and is never the application's mapper. An unknown enum value is read as
+  `UNKNOWN_TO_SDK` (generated types) or `UNKNOWN` (unified model), not as `null`.
+- `MonitoringService`, `RateLimitService`, `RetryService` and the `@Deprecated` methods of 1.x are
+  removed; see "What has no replacement" in the migration guide.
+
+#### Added
+- **Unified API** (`CommerceClient`): products, variants, inventory, orders, fulfillments, customers,
+  webhook subscriptions and store information, 29 operations with the same model on four platforms;
+  cursor paging (`list`, `listAll`); a capability table per platform that is answered without a request.
+- **Typed platform extensions** on unified requests and entities (`ShopifyProduct`, `Cafe24Product`,
+  `ShoplineAsiaCustomer`, …), and the request scope `Cafe24Shop` for multi-shop malls. An extension of
+  another platform is ignored; a missing required one fails before any request.
+- **Native clients generated from stored schemas**: Shopify Admin and Storefront GraphQL (2026-10);
+  SHOPLINE global Admin REST (v20260901, 446 operations) and Storefront GraphQL, and a raw Admin
+  GraphQL client; SHOPLINE Asia Open API and Storefront APIs (REST); Cafe24 Admin, Front and Customer
+  APIs (REST, 2026-09-01). `client.unwrap(..)` hands out the native client of the same store.
+- **Tokens**: expiring tokens and their refresh for all four platforms, one refresh at a time per store
+  behind `TokenStore`; Shopify token exchange and client credentials; SHOPLINE global's signed token
+  calls; SHOPLINE Asia's OAuth, staff tokens and installation tokens; Cafe24's rotating refresh tokens.
+- **Rate limits per store, on by default**: Shopify's GraphQL cost bucket and REST bucket, the buckets
+  of both SHOPLINE platforms, Cafe24's two layers.
+- **Webhook verification for all four platforms**, with `assurance()` saying what a verification
+  proves (`SIGNED_BODY`, `SHARED_KEY`, `UNSIGNED`), and SHOPLINE Asia's subscription handshake.
+- **Spring Boot starter** for all four platforms: a platform is active when its module is on the
+  classpath and its credentials are set; a partial configuration stops the start with the missing key.
+- `CommerceListener`: one hook for calls, retries, token refreshes and ignored extensions.
+- A contract test kit that runs the same scenarios against the adapter of every platform.
+
+#### Changed
+- **One retry rule for every platform**, applied only by the SDK: a throttled request is sent again
+  (at most three times; not at all when the platform asks for more than 30 seconds); after an HTTP 5xx
+  or a dropped connection only a read, or a Shopify mutation with an idempotency key, is sent again;
+  after a timeout nothing is. A write that fails with kind `TRANSPORT` or `SERVER` may have arrived.
+- A resource that does not exist: `get` completes empty (1.x ended with a `NullPointerException`).
+- Nothing moves money or writes to a customer unless asked: an unset `refund` or `notifyCustomer` is "no".
+- A price in another currency than the store's is refused before the write.
+
+#### Security
+- Redirects are never followed, so a store's credentials reach no other address than the one the SDK built.
+- A response body is read up to a limit (64 MB by default), a webhook body up to 5 MB.
+- Tokens, secrets and personal data are kept out of `toString()`, exception messages and listener events.
+- A raw GraphQL document is sent again only when the document, read with the grammar of the GraphQL
+  specification, is a query or a mutation whose root fields the schema documents an idempotency key for.
+- The release workflow no longer prints a part of the signing key into its log, and no workflow or
+  script prints a credential.
+
+#### Build and release
+- Gradle multi-module build with the included build `build-logic` (conventions and the two generators).
+  Every module is compiled with `--release 17`; CI runs on JDK 17 and JDK 25.
+- Each artifact is published with a sources jar and a Javadoc jar. `./gradlew verifyRelease` checks the
+  six publications without uploading.
+- One CI workflow and one manually started publishing workflow replace the five former workflows; the
+  GitHub Packages steps, which targeted a publication that no longer existed, are removed.
+
+## [Unreleased in 1.x] - Shopify API 2026-10 refresh
+
+The work below was done on top of 1.2.2 before the move to 2.0 and **was never published as a 1.x
+release**. It is kept as history. Where its subject still exists in 2.0 (the retry rule, webhook
+verification over bytes, the separate mapper), 2.0 has it; the classes it names are those of 1.x.
 
 ### Shopify API 2026-10 refresh
 
@@ -475,11 +567,7 @@ against the introspected Admin and Storefront schemas of 2026-01 to 2026-10.
 - **Patch (X.Y.Z)**: Bug fixes, documentation updates, minor improvements
 
 ### Release Process
-1. **Development**: Feature branches merged to `develop`
-2. **Testing**: Comprehensive testing in staging environment
-3. **Release Candidate**: `main` branch with release candidate tag
-4. **Production**: Tagged release with GitHub release notes
-5. **Hotfixes**: Critical fixes follow patch version increments
+See [PUBLISHING.md](PUBLISHING.md). The notes of a GitHub release are the section of this file for its version.
 
 ### Changelog Guidelines
 - **Added**: New features and functionality
@@ -497,4 +585,4 @@ against the introspected Admin and Storefront schemas of 2026-01 to 2026-10.
 
 ---
 
-**Note**: This changelog is automatically updated during the release process. For detailed commit history, see the [Git log](https://github.com/astroryan/shopify-sdk-java/commits).
+**Note**: This changelog is written by hand; no workflow changes it. For detailed commit history, see the [Git log](https://github.com/astroryan/shopify-sdk-java/commits).

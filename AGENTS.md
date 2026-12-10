@@ -3,14 +3,16 @@
 This file defines working conventions for the entire repository.
 
 ## Purpose
-- Maintain a Java Shopify connector with small, targeted changes.
+- Maintain a Java commerce SDK for Shopify, SHOPLINE global, SHOPLINE Asia and Cafe24 with small, targeted changes.
 - Prefer fixes at the root cause over local workarounds.
 - Keep behavior, naming, and package structure consistent with adjacent code.
 
 ## Repository Conventions
 - Treat this as a JVM project first: preserve existing build tooling and dependency management.
-- Prefer `./mvnw` when the Maven wrapper exists; otherwise use `mvn`.
-- Keep production code under `src/main/java` and tests under `src/test/java` unless the repo already uses a different layout.
+- This is a Gradle multi-module build. Use the wrapper, `./gradlew`; there is no Maven build.
+- Modules: `core`, `shopify`, `shopline-global`, `shopline-asia`, `cafe24`, `spring-boot-starter` (published as `io.github.astroryan:commerce-sdk-<module>`), and the included build `build-logic` (convention plugins and the two client generators, not published).
+- Keep production code under `<module>/src/main/java` and tests under `<module>/src/test/java`; the contract kit is `core/src/testFixtures/java`.
+- The schema files the native clients are generated from are committed under `<module>/spec/`. The generated code is written to `<module>/build/generated/` at build time and is never committed.
 - Do not commit build outputs, local IDE files, or generated artifacts.
 
 ## Editing Rules
@@ -22,8 +24,8 @@ This file defines working conventions for the entire repository.
 
 ## Testing
 - Validate with the narrowest relevant test first.
-- If tests are needed, prefer targeted Maven commands such as `./mvnw test -Dtest=ClassName` before broader suites.
-- If the project has integration tests that require external services, call that out before running them.
+- If tests are needed, prefer targeted Gradle commands such as `./gradlew :core:test --tests ClassName` before broader suites.
+- `test` and `integrationTest` use local mock servers only. `liveTest` calls real stores and runs only when their credentials are configured: call that out before running it.
 
 ## Safety
 - Never commit secrets, API keys, tokens, or store credentials.

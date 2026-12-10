@@ -1,121 +1,170 @@
-# Publishing Guide - Shopify Spring SDK
+# Publishing
 
-How `io.github.astroryan:shopify-spring-sdk` is published. The build publishes to **Maven Central
-through the Central Portal** with the
-[vanniktech maven publish plugin](https://vanniktech.github.io/gradle-maven-publish-plugin/central/)
-(`mavenPublishing { publishToMavenCentral(); signAllPublications() }` in `build.gradle`).
+How commerce-sdk is published to Maven Central. This file replaces the former Maven Central and GPG
+setup guides.
 
-- OSSRH (`s01.oss.sonatype.org`) is not used. There is no OSSRH or S01 task in this build.
-- **GitHub Packages is not configured.** Its `publishing { repositories { ... } }` block is commented
-  out in `build.gradle`, so the task `publishShopifySdkPublicationToGitHubPackagesRepository` does
-  not exist. To publish there as well, that block has to be restored first (it uses a different
-  `artifactId` to avoid a conflict with the Central publication).
+## What is published
 
-Account, namespace and key setup are described in [MAVEN_CENTRAL_SETUP.md](MAVEN_CENTRAL_SETUP.md).
+Six artifacts, always together and with one version (`version` in `gradle.properties`):
 
-## Prerequisites
+| Artifact | Module directory | Depends on (in its POM) |
+| - | - | - |
+| `io.github.astroryan:commerce-sdk-core` | `core/` | Reactor, Reactor Netty, Jackson, SLF4J API |
+| `io.github.astroryan:commerce-sdk-shopify` | `shopify/` | `commerce-sdk-core`, JJWT |
+| `io.github.astroryan:commerce-sdk-shopline-global` | `shopline-global/` | `commerce-sdk-core` |
+| `io.github.astroryan:commerce-sdk-shopline-asia` | `shopline-asia/` | `commerce-sdk-core` |
+| `io.github.astroryan:commerce-sdk-cafe24` | `cafe24/` | `commerce-sdk-core` |
+| `io.github.astroryan:commerce-sdk-spring-boot-starter` | `spring-boot-starter/` | `commerce-sdk-core`, `spring-boot-autoconfigure`, `spring-web` |
 
-- JDK 17 or higher. Gradle comes with the wrapper (`./gradlew`); no local installation is needed.
-- A Central Portal user token for the namespace `io.github.astroryan`.
-- A GPG key whose public part is on a key server.
+- Each artifact has a jar, a sources jar, a Javadoc jar, a POM and Gradle module metadata. The jar and
+  the sources jar of a platform module contain the generated native clients as well as the hand-written code.
+- The starter names no platform module in its POM: an application adds the platform modules it uses.
+- Not published: `build-logic` (the Gradle conventions and the two client generators), the module
+  `openapi-client-test`, the schema files under `<module>/spec/`, and the contract kit (the test fixtures of
+  `core`). No BOM is published; all six artifacts have the same version.
+- The publication is configured in one place, the convention plugin
+  `build-logic/src/main/groovy/commerce.publish.gradle`, with the
+  [vanniktech maven publish plugin](https://vanniktech.github.io/gradle-maven-publish-plugin/central/).
+  Uploads go to the Central Portal. OSSRH and GitHub Packages are not used.
 
-## Gradle tasks
+## Checking the artifacts without publishing
+
+```bash
+./gradlew verifyRelease
+```
+
+builds the jar, sources jar, Javadoc jar, POM and module metadata of every published module, uploads
+nothing, and fails when
+
+- a publication is not `io.github.astroryan:commerce-sdk-<module>:<version>` or lacks one of the three jars;
+- a POM lacks what Maven Central requires (name, description, URL, licence, developer, SCM) or names a
+  dependency without a version;
+- a jar holds a class outside `io.github.astroryan.commerce`, a schema file, a test fixture or a file
+  that looks like credentials.
+
+It prints the coordinates, artifacts, top-level jar entries and POM dependencies of each module. CI runs it
+on every push.
+
+## Gradle tasks that publish
 
 | Task | What it does |
 | - | - |
-| `./gradlew publishToMavenLocal` | Installs the artifacts into `~/.m2`. Uploads nothing. |
-| `./gradlew publishToMavenCentral` | Signs and uploads. A version that ends in `-SNAPSHOT` goes to the Central Portal snapshot repository. Any other version becomes a deployment that waits for a manual "Publish" at <https://central.sonatype.com/publishing/deployments>. |
-| `./gradlew publishAndReleaseToMavenCentral` | Signs, uploads and releases a release version without the manual step. |
-| `./gradlew publishInfo` | Prints the coordinates that would be published. |
+| `./gradlew publishToMavenLocal` | Installs the six artifacts into `~/.m2`. Uploads nothing; needs no credentials. |
+| `./gradlew publishToMavenCentral` | Uploads all six. A version ending in `-SNAPSHOT` goes to the Central Portal snapshot repository. Any other version becomes one deployment that waits for "Publish" at <https://central.sonatype.com/publishing/deployments>. |
+| `./gradlew publishAndReleaseToMavenCentral` | Uploads a release version and releases it when its validation ends. **A release cannot be withdrawn or replaced.** |
 
-Whether a build is a snapshot or a release is decided by `version` in `build.gradle` alone.
+Add `-Pversion=2.0.0-SNAPSHOT` to publish a snapshot of the committed version without editing
+`gradle.properties`. Run the publishing tasks with `--no-configuration-cache`.
 
 ## Credentials
 
-The plugin reads its credentials from Gradle properties. Pass them as environment variables, never
-as `-P` arguments: command-line arguments are visible in the process list and stay in the shell
-history.
+Nothing secret is in the repository, and a build, a test run and `publishToMavenLocal` need no credentials.
+The publishing tasks read these Gradle properties:
 
-| Environment variable | Value |
+| Gradle property | Value |
 | - | - |
-| `ORG_GRADLE_PROJECT_mavenCentralUsername` | Username of the Central Portal user token |
-| `ORG_GRADLE_PROJECT_mavenCentralPassword` | Password of the Central Portal user token |
-| `ORG_GRADLE_PROJECT_signingInMemoryKey` | ASCII-armored private key (`gpg --armor --export-secret-keys <KEY_ID>`) |
-| `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword` | Passphrase of the key |
-| `ORG_GRADLE_PROJECT_signingInMemoryKeyId` | Optional: the key ID, when the export holds more than one key |
+| `mavenCentralUsername` | The username of a Central Portal user token |
+| `mavenCentralPassword` | The password of that user token |
+| `signingInMemoryKey` | The ASCII-armored private key (`gpg --armor --export-secret-keys <KEY_ID>`) |
+| `signingInMemoryKeyPassword` | The passphrase of the key |
+| `signingInMemoryKeyId` | Optional: the key ID, when the export holds more than one key |
 
-Do not put these values into `gradle.properties` of the repository or into any committed file.
+Set them as environment variables with the prefix `ORG_GRADLE_PROJECT_` (for example
+`ORG_GRADLE_PROJECT_mavenCentralUsername`), or in `~/.gradle/gradle.properties` in your home directory.
+Never pass them as `-P` arguments (they would be visible in the process list and the shell history) and
+never put them into a file of this repository.
 
-## Publishing from a workstation
+Artifacts are signed when `signingInMemoryKey` (or `signing.secretKeyRingFile` for a key ring file) is
+set, and not otherwise. Maven Central refuses an unsigned release, so a release upload without a key fails
+at the Portal's validation, not silently.
 
-`scripts/deploy-maven-central.sh` runs the tests and then `./gradlew publishToMavenCentral`.
+## One-time setup
+
+### Central Portal
+
+1. Sign in at <https://central.sonatype.com/>. The namespace `io.github.astroryan` must be listed as
+   verified under "Namespaces" for the account that publishes.
+2. For snapshots: enable snapshots for the namespace (the menu of the namespace, "Enable SNAPSHOTs").
+3. Create a user token ("Account", "Generate User Token"). Its username and password are the two
+   `mavenCentral…` values. The token is shown once.
+
+### Signing key
 
 ```bash
-export MAVEN_CENTRAL_USERNAME=...   # user token username
-export MAVEN_CENTRAL_PASSWORD=...   # user token password
-export GPG_SIGNING_KEY="$(gpg --armor --export-secret-keys <KEY_ID>)"
-export GPG_PASSPHRASE=...
-# export GPG_KEY_ID=...             # optional
-
-./scripts/deploy-maven-central.sh snapshot   # version must end in -SNAPSHOT
-./scripts/deploy-maven-central.sh release    # version must not end in -SNAPSHOT
+gpg --full-generate-key                                   # RSA 4096; remember the passphrase
+gpg --list-secret-keys --keyid-format LONG                # the key ID
+gpg --keyserver hkps://keyserver.ubuntu.com --send-keys <KEY_ID>
+gpg --keyserver hkps://keys.openpgp.org --send-keys <KEY_ID>
 ```
 
-The script
+Maven Central checks signatures against a public key server, so the public key must be uploaded before the
+first release. Keep a backup of the private key (`gpg --export-secret-keys <KEY_ID>`) outside the repository.
 
-- requires the argument `release` or `snapshot` and **refuses to run when it does not match the
-  `version` in `build.gradle`**. It does not change the version;
-- stops with the names of the missing variables when one of the four required ones is not set;
-- hands the values to Gradle as the `ORG_GRADLE_PROJECT_` variables above. No secret is put on a
-  command line;
-- for a release, uploads only. The deployment is released by pressing "Publish" at
-  <https://central.sonatype.com/publishing/deployments> after its validation.
+### GitHub secrets
+
+Repository settings, "Secrets and variables", "Actions":
+
+| Secret | Value |
+| - | - |
+| `MAVEN_CENTRAL_USERNAME` | Username of the user token |
+| `MAVEN_CENTRAL_PASSWORD` | Password of the user token |
+| `GPG_PRIVATE_KEY` | The armored private key, Base64 encoded in one line: `gpg --armor --export-secret-keys <KEY_ID> \| base64 \| tr -d '\n'` |
+| `GPG_PASSPHRASE` | The passphrase of the key |
+| `GPG_KEY_ID` | Optional: the key ID (the last 8 characters) |
 
 ## Publishing from GitHub Actions
 
-The workflows read the repository secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`,
-`GPG_PRIVATE_KEY` (the armored key, Base64 encoded), `GPG_PASSPHRASE` and `GPG_KEY_ID`, and pass
-them to Gradle as the `ORG_GRADLE_PROJECT_` variables.
+`.github/workflows/publish.yml` ("Publish to Maven Central") is started by hand ("Run workflow"). No
+push, merge or tag publishes anything.
 
-| Workflow | Trigger | Gradle task |
-| - | - | - |
-| `publish-maven-central.yml` | Manual run with a version and `release` or `snapshot` | `publishToMavenCentral` (a release waits for "Publish" in the Portal) |
-| `auto-publish-snapshot.yml` | A pull request merged into `snapshot-maven-central` | `publishToMavenCentral` |
-| `auto-publish-release.yml` | A pull request merged into `release-maven-central` | `publishAndReleaseToMavenCentral` |
+| Input | Meaning |
+| - | - |
+| `kind` = `snapshot` | Uploads `<version>-SNAPSHOT` of the committed version |
+| `kind` = `release`, `version` | Uploads the committed version. `version` must repeat it exactly; a `-SNAPSHOT` version and a version whose tag `v<version>` exists are refused |
+| `automatic_release` | Release only. Off: the deployment waits for "Publish" in the Portal. On: it is released when its validation ends |
 
-`ci.yml` and `release.yml` still contain steps for GitHub Packages
-(`publishShopifySdkPublicationToGitHubPackagesRepository`, `./gradlew publish`). They belong to the
-configuration that is commented out in `build.gradle` and are not a way to publish this build.
+The workflow builds and tests on JDK 17, runs `verifyRelease`, uploads, and for a release creates a
+**draft** GitHub release with the tag `v<version>` whose notes are the version's section of `CHANGELOG.md`
+(`.github/scripts/generate-release-notes.sh`). Publish the draft after the artifacts are public.
+
+`.github/workflows/ci.yml` builds and tests every push to `main` and every pull request on JDK 17 and
+JDK 25. It publishes nothing.
+
+## Publishing from a workstation
+
+```bash
+export ORG_GRADLE_PROJECT_mavenCentralUsername=...
+export ORG_GRADLE_PROJECT_mavenCentralPassword=...
+export ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --armor --export-secret-keys <KEY_ID>)"
+export ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=...
+
+./gradlew clean build integrationTest verifyRelease
+./gradlew publishToMavenCentral --no-configuration-cache          # upload; "Publish" in the Portal releases it
+```
 
 ## Release checklist
 
-- [ ] `version` in `build.gradle` is the version to publish ([Semantic Versioning](https://semver.org/))
-- [ ] `CHANGELOG.md` has a section for the version
-- [ ] `./gradlew test` and `./gradlew integrationTest` pass. Both run against a local mock server
-      and need no Shopify store
-- [ ] `./gradlew build` passes
-- [ ] `./gradlew publishToMavenLocal` produces the jar, sources jar, javadoc jar and POM
-- [ ] No secret or credential is in the code or in a committed file
-- [ ] After publishing: tag the commit (`git tag v<version>`, `git push origin v<version>`)
+1. `version` in `gradle.properties` is the version to release and does not end in `-SNAPSHOT`.
+2. `CHANGELOG.md` has a section `## [<version>]`; the README's status section is true for this version.
+3. `./gradlew clean build integrationTest` and `./gradlew javadoc verifyRelease` pass, and CI is green on
+   JDK 17 for the commit.
+4. Upload without automatic release. In the Portal, open the deployment: it must be "Validated" and list
+   six components, each with `.jar`, `-sources.jar`, `-javadoc.jar`, `.pom`, `.module` and their signatures.
+5. Press "Publish". The artifacts appear on Maven Central within about half an hour.
+6. Publish the draft GitHub release.
+7. Resolve the release from an empty project (the starter plus one platform module) before announcing it.
 
-## Verification
-
-- Deployments and their validation: <https://central.sonatype.com/publishing/deployments>
-- Released artifact: <https://central.sonatype.com/artifact/io.github.astroryan/shopify-spring-sdk>
-- Snapshots: repository `https://central.sonatype.com/repository/maven-snapshots/`
-
-```gradle
-dependencies {
-    implementation 'io.github.astroryan:shopify-spring-sdk:<version>'
-}
-```
+**The first time**, do a dry run before step 4: publish a snapshot (`kind` = `snapshot`) and resolve it from
+an empty project with the repository `https://central.sonatype.com/repository/maven-snapshots/`; and run
+`./gradlew publishToMavenLocal` and look at `~/.m2/repository/io/github/astroryan/`.
 
 ## Troubleshooting
 
-- **401 or 403 from the Central Portal**: the credentials must be a *user token* generated at
+- **401 or 403 from the Central Portal**: the credentials must be a user token generated at
   central.sonatype.com, not the login of the account.
-- **Signature validation fails**: the public key is not on a key server yet, or
-  `signingInMemoryKey` is not the ASCII-armored export of the private key.
+- **Signature validation fails**: the public key is not on a key server yet, or `signingInMemoryKey` is
+  not the ASCII-armored export of the private key. In GitHub, `GPG_PRIVATE_KEY` must be that export
+  Base64 encoded.
 - **A version cannot be published twice**: Maven Central releases are immutable. Raise the version.
-- **A published release has a critical defect**: it cannot be withdrawn. Publish a fixed patch
-  version and name the defective version in `CHANGELOG.md`.
+- **A published release has a critical defect**: it cannot be withdrawn. Publish a fixed patch version
+  and name the defective version in `CHANGELOG.md`.

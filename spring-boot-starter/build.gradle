@@ -34,3 +34,13 @@ dependencies {
         exclude group: 'com.vaadin.external.google', module: 'android-json'
     }
 }
+
+// DocumentationSamplesTest compares the documents with the samples in src/test/java/.../starter/readme
+// (compiled with the other tests), with the capability tables and with the configuration metadata
+tasks.named('test') {
+    inputs.files(rootProject.file('README.md'), rootProject.file('MIGRATION.md'), file('README.md'))
+        .withPropertyName('documents').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/test/java/io/github/astroryan/commerce/starter/readme')
+        .withPropertyName('documentSamples').withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty 'commerce.version', project.version
+}

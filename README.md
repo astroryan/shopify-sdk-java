@@ -1,799 +1,809 @@
-# Shopify Spring SDK
+# commerce-sdk
 
-A comprehensive, enterprise-grade Java Spring SDK for the Shopify Admin GraphQL API. This SDK provides type-safe, reactive access to all Shopify Admin API features with built-in Spring Boot integration.
+A Java SDK for four commerce platforms: **Shopify**, **SHOPLINE global** (stores at `*.myshopline.com`),
+**SHOPLINE Asia** (stores at `*.shoplineapp.com`) and **Cafe24**.
 
-[![Java](https://img.shields.io/badge/Java-17+-orange.svg)](https://adoptium.net/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4+-green.svg)](https://spring.io/projects/spring-boot)
-[![Gradle](https://img.shields.io/badge/Gradle-8.0+-blue.svg)](https://gradle.org/)
-[![GitHub Packages](https://img.shields.io/badge/Published%20on-GitHub%20Packages-blue.svg)](https://github.com/astroryan/shopify-sdk-java/packages)
+- **One unified API.** Products, variants, inventory, orders, fulfillments, customers, webhook
+  subscriptions and store information have one model and one set of operations on every platform.
+- **Typed platform extensions.** What only one platform has (Cafe24's supply price, Shopify's product
+  type) is a typed extension object on the unified request or entity, never a map of strings.
+- **The whole native API as well.** Each platform module carries clients generated from the platform's
+  schema: REST, and GraphQL where the platform has it. The unified client hands out the native client
+  of the same store (`client.unwrap(..)`).
+- **The same rules everywhere** for tokens and their refresh, rate limits, retries, errors and webhook
+  verification.
 
-## 🚀 Features
+> **Status of 2.0.0: not yet verified against live stores.** See [Status](#status) before you rely on it.
 
-### Core Capabilities
-- **🎯 Complete API Coverage**: Services for the Shopify Admin GraphQL API, written against version 2026-10
-- **🔒 Type-Safe**: Fully typed models with Jackson serialization and validation
-- **⚡ Reactive Programming**: Built on Spring WebFlux for high-performance asynchronous operations
-- **🔄 Automatic Retry**: Intelligent retry mechanisms for rate limits and transient errors
-- **🏗️ Spring Boot Integration**: Seamless auto-configuration and dependency injection
-- **📊 GraphQL & REST**: Support for both GraphQL and REST API endpoints
+Coming from version 1.x, the Shopify-only SDK? Everything changed: see [MIGRATION.md](MIGRATION.md).
 
-### Advanced Features
-- **🔑 Private App Token Support**: Simple and secure token-based authentication (Recommended)
-- **🔐 OAuth 2.0 Flow**: Complete OAuth implementation for public apps (Optional)
-- **🌐 Session Management**: Thread-safe session handling with multiple store support
-- **📈 Rate Limiting**: Built-in rate limit handling with exponential backoff
-- **🔍 Monitoring**: Comprehensive metrics and logging for API operations
-- **🔗 Webhook Processing**: Event-driven webhook handling with validation
-- **📦 Bulk Operations**: Large-scale data operations with progress tracking
-- **🧪 Test-Friendly**: Comprehensive testing utilities and mock server support
+## Contents
 
-## 📋 Requirements
+- [Artifacts](#artifacts) · [Requirements](#requirements) · [Quick start](#quick-start)
+- Platforms: [Shopify](#shopify) · [SHOPLINE global](#shopline-global) · [SHOPLINE Asia](#shopline-asia) · [Cafe24](#cafe24)
+- [With Spring Boot](#with-spring-boot) · [Configuration keys](#configuration-keys)
+- [What each platform supports](#what-each-platform-supports)
+- [Errors and retries](#errors-and-retries) · [Tokens](#tokens) · [Status](#status)
 
-- **Java**: 17 or higher
-- **Spring Boot**: 3.4.0 or higher. The SDK keeps its `ObjectMapper` apart from the application's
-  with `@Bean(defaultCandidate = false)`, which needs Spring Framework 6.2. It is built and tested
-  with Spring Boot 3.5; older versions were not run.
-- **Gradle**: 8.0 or higher
+## Artifacts
 
-## 🛠️ Installation
+Group `io.github.astroryan`, one version for all six.
 
-### GitHub Packages Setup
-
-This SDK is published to GitHub Packages. Follow these steps to integrate it into your project:
-
-#### 1. Generate GitHub Personal Access Token
-
-1. Navigate to GitHub Settings → Developer settings → Personal access tokens
-2. Generate a new token (classic) with `read:packages` scope
-3. Save the token securely
-
-#### 2. Configure Gradle
-
-Add the following to your `build.gradle`:
-
-```gradle
-repositories {
-    mavenCentral()
-    maven {
-        url = uri("https://maven.pkg.github.com/astroryan/shopify-sdk-java")
-        credentials {
-            username = project.findProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
-            password = project.findProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
-        }
-    }
-}
-
-dependencies {
-    // Stable release version (recommended for production)
-    implementation 'com.shopify:shopify-spring-sdk:1.1.1-RELEASE'
-    
-    // Or use latest development snapshot (for testing new features)
-    // implementation 'com.shopify:shopify-spring-sdk:1.2.0-SNAPSHOT-142'
-}
-```
-
-#### 3. Set Authentication
-
-**Option A: Environment Variables**
-```bash
-export GITHUB_ACTOR=your-github-username
-export GITHUB_TOKEN=your-personal-access-token
-```
-
-**Option B: Gradle Properties** (`~/.gradle/gradle.properties`)
-```properties
-gpr.user=your-github-username
-gpr.key=your-personal-access-token
-```
-
-## ⚙️ Configuration
-
-### Recommended: Private App Access Token (Simple & Secure)
-
-For most use cases, Shopify recommends using Private App Access Tokens:
-
-```yaml
-shopify:
-  # Simple token-based configuration (Recommended)
-  admin-api-access-token: ${SHOPIFY_ACCESS_TOKEN}
-  api-version: "2026-10"
-  
-  # Optional logging configuration
-  logging:
-    level: INFO
-    http-requests: false
-    timestamps: true
-```
-
-### Alternative: OAuth Configuration (For Public Apps)
-
-Only needed if building a public app distributed to multiple stores:
-
-```yaml
-shopify:
-  # OAuth configuration (only for public apps)
-  api-key: ${SHOPIFY_API_KEY}
-  api-secret-key: ${SHOPIFY_API_SECRET}
-  host-name: ${SHOPIFY_APP_HOST}
-  api-version: "2026-10"
-  is-embedded-app: true
-  
-  logging:
-    level: INFO
-    http-requests: false
-    timestamps: true
-```
-
-### API Version
-
-`shopify.api-version` sets the version of every Admin GraphQL, Storefront and REST Admin request.
-It defaults to the latest stable version the SDK knows, `2026-10`, and accepts the version as
-Shopify writes it (`"2026-10"`) or the constant name of `ApiVersion` (`OCTOBER_26`).
-
-The GraphQL documents of the services are valid for the stable versions `2026-01` to `2026-10`.
-`CollectionService.createCollection` and `updateCollection` send the mutation shape that matches
-the configured version, because Shopify changed it in `2026-07`.
-
-A throttled GraphQL request (error code `THROTTLED`) and an HTTP 429 are sent again up to three
-times. The client waits until the cost bucket has refilled (`extensions.cost`) or as long as the
-`Retry-After` header says.
-
-An HTTP 5xx leaves open whether Shopify processed the request. The GraphQL client sends a request
-again after a 5xx only when the document holds no mutation, or when the mutation carries an
-idempotency key (the `@idempotent(key:)` directive or an `idempotencyKey:` argument with a
-non-blank value, as `InventoryService.adjustInventoryQuantities` and
-`BillingService.createUsageRecord` send). Any other mutation is sent once and the error reaches
-the caller: check whether the write happened before repeating it. The operation type is read from
-the document, not from the name of the method that sends it. The REST client retries nothing but
-an HTTP 429. Neither client retries a connection failure or a timeout.
-
-### Activation
-
-The auto-configuration registers the SDK's beans only when `shopify.api-key` or
-`shopify.admin-api-access-token` is set, so an application that uses only the model classes starts
-without any `shopify.*` property. `shopify.enabled=true` switches the SDK on explicitly and
-`shopify.enabled=false` switches it off. Once active, the whole configuration is validated and an
-incomplete one stops the application with a `ShopifyConfigException` that names what is missing.
-
-The SDK does not enable `@Scheduled` processing for the application. `InMemorySessionStore` removes
-expired sessions on a scheduler of its own, which is shut down with the application context.
-
-### Rate limiter
-
-`RateLimiter.acquire` fails with a `RateLimitPermitException` instead of waiting without end: at
-once when more tokens are requested than the bucket can hold, and when the permit cannot be
-granted before the deadline (`RateLimitConfig.maxWaitTime`, one minute by default, or the maximum
-wait passed to `acquire`). A request that is already waiting fails the same way when a throttle
-update lowers the capacity below it.
-
-### JSON Mapping
-
-The SDK reads and writes Shopify JSON with an `ObjectMapper` of its own: unknown properties are
-ignored, an enum value that this SDK version does not know is read as `null`, and `java.time`
-types are supported. It is a bean named `shopifyObjectMapper` that is injected only through the
-qualifier `@ShopifyObjectMapper`.
-
-Your application's `ObjectMapper` is not touched: the SDK neither uses it nor replaces it, and
-`spring.jackson.*` settings apply to your mapper only. This holds with auto-configuration and
-when you component-scan `io.github.astroryan.commerce.shopify`. (Up to 1.2.2 the SDK published a `@Primary` mapper
-that became the mapper of the whole application.)
-
-To replace the SDK's mapper on purpose, define a bean with the same name and qualifier.
-`defaultCandidate = false` keeps it from becoming your application's mapper as well:
-
-```java
-@Bean(defaultCandidate = false)
-@ShopifyObjectMapper
-public ObjectMapper shopifyObjectMapper() {
-    ObjectMapper mapper = new JacksonConfiguration().objectMapper(); // the SDK's settings
-    mapper.registerModule(new MyModule());
-    return mapper;
-}
-```
-
-A mapper that fails on unknown properties or enum values will break on responses of a newer
-Shopify API version.
-
-### REST Services
-
-`RestOrderService` (`ShopifyApi.getRestOrders()`) and `RestProductService` are deprecated. Both map
-REST JSON to the DTOs of the GraphQL API, so `RestOrderService` fills only `id`, `name`, `email`,
-`phone`, `confirmed`, `test` and `number`; order number, prices, statuses, dates, addresses and
-line items stay `null`. Use `OrderService` and `ProductService`.
-
-### How to Get Access Token
-
-1. **Create Private App** in your Shopify admin:
-   - Go to Settings → Apps and sales channels → Develop apps
-   - Click "Create an app" → "Create an app for custom use"
-   - Configure Admin API access scopes (e.g., `read_products`, `write_products`)
-   - Install the app and copy the Admin API access token
-
-2. **Set Environment Variable**:
-   ```bash
-   export SHOPIFY_ACCESS_TOKEN="shpat_your-access-token-here"
-   ```
-
-## 📋 Version Management
-
-This SDK follows a **branch-based versioning strategy** for different development stages:
-
-### 🏷️ Version Types
-
-| Version Type | Example | Use Case | Stability |
-|--------------|---------|----------|-----------|
-| **RELEASE** | `1.1.1-RELEASE` | Production deployment | ✅ Stable |
-| **SNAPSHOT** | `1.2.0-SNAPSHOT-142` | Development & testing | ⚠️ Unstable |
-
-### 🌳 Branch Strategy
-
-- **`release` branch**: Produces `X.Y.Z-RELEASE` versions for production use
-- **`develop` branch**: Produces `X.Y.Z-SNAPSHOT-{BUILD}` versions with auto-incrementing build numbers
-- **`main` branch**: Contains stable releases and documentation
-
-### 📦 Choosing the Right Version
-
-**For Production Applications**:
-```gradle
-dependencies {
-    implementation 'com.shopify:shopify-spring-sdk:1.1.1-RELEASE'
-}
-```
-
-**For Development/Testing**:
-```gradle
-dependencies {
-    implementation 'com.shopify:shopify-spring-sdk:1.2.0-SNAPSHOT-142'
-}
-```
-
-**Latest Available Versions**:
-- 🚀 Latest stable: [`1.1.1-RELEASE`](https://github.com/astroryan/shopify-sdk-java/packages)
-- 🔄 Latest snapshot: Check [GitHub Packages](https://github.com/astroryan/shopify-sdk-java/packages) for newest SNAPSHOT
-- ✅ GitHub Actions now properly trigger on both `develop` and `release` branch PRs
-
-## 🚀 Quick Start
-
-### Basic Usage with Private App Token (Recommended)
-
-```java
-import io.github.astroryan.commerce.shopify.service.product.ProductService;
-import io.github.astroryan.commerce.shopify.model.product.Product;
-import io.github.astroryan.commerce.shopify.model.product.ProductConnection;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import reactor.core.publisher.Mono;
-
-@Service
-public class ShopifyIntegrationService {
-    
-    @Autowired
-    private ProductService productService;
-    
-    @Value("${shopify.admin-api-access-token}")
-    private String accessToken;
-    
-    private final String shopDomain = "your-store.myshopify.com";
-    
-    public Mono<Product> getProduct(String productId) {
-        return productService.getProduct(shopDomain, accessToken, productId);
-    }
-    
-    public Mono<ProductConnection> listProducts() {
-        return productService.getProducts(shopDomain, accessToken, 10, null, null);
-    }
-}
-```
-
-### Product Management Example
-
-```java
-import io.github.astroryan.commerce.shopify.service.product.ProductService;
-import io.github.astroryan.commerce.shopify.model.product.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import reactor.core.publisher.Mono;
-import lombok.extern.slf4j.Slf4j;
-import java.util.Arrays;
-
-@Slf4j
-@Service
-public class ProductManagementService {
-    
-    @Autowired
-    private ProductService productService;
-    
-    @Value("${shopify.admin-api-access-token}")
-    private String accessToken;
-    
-    private final String shopDomain = "your-store.myshopify.com";
-    
-    public Mono<Product> createProduct() {
-        ProductInput input = ProductInput.builder()
-            .title("Amazing Product")
-            .handle("amazing-product")
-            .description("This is an amazing product!")
-            .vendor("My Company")
-            .productType("Electronics")
-            .tags(Arrays.asList("new", "featured", "electronics"))
-            .status(ProductStatus.ACTIVE)
-            .build();
-        
-        return productService.createProduct(shopDomain, accessToken, input)
-            .doOnSuccess(product -> 
-                log.info("Created product: {} with ID: {}", 
-                    product.getTitle(), product.getId())
-            )
-            .doOnError(error -> 
-                log.error("Failed to create product: {}", error.getMessage())
-            );
-    }
-    
-    public Mono<ProductConnection> listActiveProducts() {
-        return productService.getProducts(shopDomain, accessToken, 50, null, "status:active")
-            .doOnSuccess(connection -> 
-                log.info("Retrieved {} products", 
-                    connection.getEdges().size())
-            );
-    }
-}
-```
-
-## 📚 Comprehensive API Coverage
-
-### E-Commerce Core
-- **Products & Collections**: Complete product catalog management with variants, images, and SEO
-- **Orders**: Order lifecycle management, fulfillment, refunds, and tracking
-- **Customers**: Customer data management, segments, and lifecycle tracking
-- **Inventory**: Multi-location inventory tracking and management
-
-### Financial Operations
-- **Billing**: App billing, subscriptions, and usage-based charging
-- **Payments**: Payment processing, refunds, and transaction management
-- **Discounts**: Price rules, discount codes, and automatic discounts
-
-### Store Operations
-- **Shipping & Fulfillment**: Shipping rates, fulfillment services, and delivery tracking
-- **Online Store**: Themes, pages, blogs, navigation, and SEO management
-- **Locations**: Multi-location management and inventory distribution
-
-### Advanced Features
-- **B2B Commerce**: Wholesale pricing, company management, and B2B catalogs
-- **International Markets**: Multi-currency, localization, and market-specific features
-- **Metafields & Metaobjects**: Custom data structures and extended attributes
-- **Webhooks**: Real-time event notifications and processing
-- **Bulk Operations**: Large-scale data imports, exports, and transformations
-
-## 🔧 Advanced Usage
-
-### Custom GraphQL Queries
-
-```java
-@Service
-public class CustomQueryService {
-    
-    @Autowired
-    private ShopifyGraphQLClient graphQLClient;
-    
-    public Mono<JsonNode> getProductWithMetafields(String shop, String accessToken, String productId) {
-        String query = """
-            query getProductWithMetafields($id: ID!) {
-                product(id: $id) {
-                    id
-                    title
-                    handle
-                    metafields(first: 10) {
-                        edges {
-                            node {
-                                namespace
-                                key
-                                value
-                                type
-                            }
-                        }
-                    }
-                    variants(first: 10) {
-                        edges {
-                            node {
-                                id
-                                title
-                                price
-                                inventoryQuantity
-                                metafields(first: 5) {
-                                    edges {
-                                        node {
-                                            namespace
-                                            key
-                                            value
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            """;
-        
-        Map<String, Object> variables = Map.of("id", productId);
-        
-        return graphQLClient.query(shop, accessToken, query, variables)
-            .map(GraphQLResponse::getData);
-    }
-}
-```
-
-### Error Handling and Resilience
-
-```java
-@Service
-public class ResilientShopifyService {
-    
-    @Autowired
-    private ProductService productService;
-    
-    public Mono<Product> createProductWithRetry(String shop, String accessToken, ProductInput input) {
-        return productService.createProduct(shop, accessToken, input)
-            .retryWhen(Retry.backoff(3, Duration.ofSeconds(1))
-                .filter(throwable -> throwable instanceof ShopifyApiException &&
-                    ((ShopifyApiException) throwable).isRateLimited())
-                .onRetryExhaustedThrow((retryBackoffSpec, retrySignal) ->
-                    new ShopifyApiException("Maximum retries exceeded for product creation")
-                )
-            )
-            .onErrorResume(ShopifyApiException.class, error -> {
-                if (error.hasUserErrors()) {
-                    log.error("Product creation failed with validation errors:");
-                    error.getUserErrors().forEach(userError ->
-                        log.error("  - {}: {}", userError.getField(), userError.getMessage())
-                    );
-                }
-                return Mono.error(error);
-            });
-    }
-}
-```
-
-### Bulk Operations
-
-```java
-@Service
-public class BulkDataService {
-    
-    @Autowired
-    private BulkOperationService bulkService;
-    
-    public Mono<String> exportAllProducts(String shop, String accessToken) {
-        String query = """
-            {
-                products {
-                    edges {
-                        node {
-                            id
-                            title
-                            handle
-                            status
-                            createdAt
-                            variants {
-                                edges {
-                                    node {
-                                        id
-                                        title
-                                        price
-                                        sku
-                                        inventoryQuantity
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            """;
-        
-        return bulkService.createBulkQuery(shop, accessToken, query)
-            .flatMap(operation -> 
-                bulkService.waitForCompletion(shop, accessToken, operation.getId().getValue(), 300000)
-            )
-            .map(completedOperation -> {
-                if (completedOperation.getStatus() == BulkOperationStatus.COMPLETED) {
-                    return completedOperation.getUrl();
-                } else {
-                    throw new ShopifyApiException("Bulk operation failed: " + completedOperation.getErrorCode());
-                }
-            });
-    }
-}
-```
-
-### Webhook Processing
-
-```java
-@RestController
-@RequestMapping("/webhooks")
-public class OrderWebhookController {
-
-    @Autowired
-    private WebhookProcessor webhookProcessor;
-
-    @PostMapping("/orders/create")
-    public Mono<ResponseEntity<String>> handleOrderCreate(
-            @RequestBody byte[] rawBody,
-            @RequestHeader Map<String, String> headers) {
-
-        // processWebhook verifies the HMAC of the received bytes first; a delivery that fails is an error
-        return webhookProcessor.processWebhook(rawBody, headers)
-            .map(event -> {
-                if (event.getEventType() == WebhookEventType.ORDERS_CREATE) {
-                    log.info("New order received: {}", event.getPayload().path("name").asText());
-                }
-                return ResponseEntity.ok("Webhook processed successfully");
-            })
-            .onErrorResume(ShopifyApiException.class, e ->
-                Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Webhook validation failed")));
-    }
-}
-```
-
-#### Webhook verification
-
-Every delivery is verified: `WebhookProcessor` compares the `X-Shopify-Hmac-SHA256` header with
-the HMAC-SHA256 of the raw request body, in constant time, and processes nothing that fails.
-Pass the body exactly as it arrived, as bytes (`@RequestBody byte[]`): the HMAC is computed over
-those bytes, and the JSON is parsed only after the check succeeded, with the charset of the
-`Content-Type` header (UTF-8 without one). The methods that take a `String` still work; they hash
-the UTF-8 bytes of that string, which equals the received bytes only for a body that was sent as
-UTF-8 and decoded as UTF-8. A body that was parsed and written again does not match.
-
-| Configuration | Key used for the check |
+| Artifact | Depend on it when |
 | - | - |
-| nothing but `shopify.api-secret-key` | the API secret key. Shopify signs the webhooks that an app registers through the API with the app's client secret, so this needs no setup. |
-| `shopify.webhook-secret` set | that secret only. Set it for webhooks created by hand in the Shopify admin (Settings → Notifications → Webhooks), which are signed with a secret of their own. |
-| neither | none: every delivery is rejected. |
+| `commerce-sdk-shopify` | you call Shopify |
+| `commerce-sdk-shopline-global` | you call SHOPLINE global |
+| `commerce-sdk-shopline-asia` | you call SHOPLINE Asia |
+| `commerce-sdk-cafe24` | you call Cafe24 |
+| `commerce-sdk-spring-boot-starter` | your application is a Spring Boot application: auto-configuration and a webhook endpoint for the platform modules you added |
+| `commerce-sdk-core` | never directly: every artifact above brings it. It holds the unified API and the shared runtime, and has no Spring dependency |
 
-The SDK's own `WebhookController` (`shopify.webhook.enabled=true`) uses the same check. Its
-`/webhooks/shopify/test` endpoint, which processed deliveries without verification, was removed.
+Add one platform module per platform you use, and the starter if you use Spring Boot. A platform module
+never depends on another one.
 
-### OAuth Authentication Flow (Advanced - For Public Apps Only)
+```groovy
+dependencies {
+    implementation 'io.github.astroryan:commerce-sdk-shopify:2.0.0'
+    implementation 'io.github.astroryan:commerce-sdk-cafe24:2.0.0'
+    // Spring Boot only:
+    implementation 'io.github.astroryan:commerce-sdk-spring-boot-starter:2.0.0'
+}
+```
 
-Most developers should use Private App tokens instead. OAuth is only needed for public apps:
+```xml
+<dependency>
+    <groupId>io.github.astroryan</groupId>
+    <artifactId>commerce-sdk-shopify</artifactId>
+    <version>2.0.0</version>
+</dependency>
+```
+
+## Requirements
+
+- **Java 17** or later.
+- **Spring Boot 3.4 or later, only for the starter** (built and tested with 3.5.16; the webhook endpoint
+  needs Spring MVC). The platform modules and the core use no Spring.
+- The API is reactive ([Reactor](https://projectreactor.io/)): operations return `Mono` or `Flux`. In
+  blocking code call `.block()`.
+
+## Quick start
+
+Without Spring, an application builds one `CommerceRuntime`, one entry object per platform, and a
+`Commerce` over the platforms it wants behind the unified API:
 
 ```java
-@RestController
-@RequestMapping("/auth")
-public class ShopifyAuthController {
-    
-    @Autowired
-    private ShopifyApi shopifyApi;
-    
-    @GetMapping("/install")
-    public String initiateOAuth(@RequestParam String shop) {
-        // Scopes are defined here during OAuth flow
-        List<String> requiredScopes = Arrays.asList(
-            "read_products", "write_products", 
-            "read_orders", "write_orders"
-        );
-        
-        String authUrl = shopifyApi.getOAuth().buildAuthorizationUrl(
-            shop,
-            "your-client-id",
-            "https://yourapp.com/auth/callback",
-            requiredScopes,
-            "secure-random-state"
-        );
-        
-        return "redirect:" + authUrl;
+CommerceRuntime runtime = CommerceRuntime.builder()
+        .tokenStore(new InMemoryTokenStore())      // development only: see "Tokens"
+        .build();                                  // one per application: HTTP client, JSON mapper, token store
+
+Shopify shopify = Shopify.create(ShopifyApp.builder()
+        .clientId(System.getenv("SHOPIFY_CLIENT_ID"))
+        .clientSecret(System.getenv("SHOPIFY_CLIENT_SECRET"))
+        .build(), runtime);
+Cafe24 cafe24 = Cafe24.create(Cafe24App.builder()
+        .clientId(System.getenv("CAFE24_CLIENT_ID"))
+        .clientSecret(System.getenv("CAFE24_CLIENT_SECRET"))
+        .build(), runtime);
+
+// the unified API over every platform the application uses
+Commerce commerce = Commerce.of(shopify.adapter(), cafe24.adapter());
+CommerceClient client = commerce.client(StoreRef.of(Platform.CAFE24, "acmemall"));
+```
+
+One app serves many stores. A store is never configuration: every call names its store with a
+`StoreRef`, and the store's token is looked up in the runtime's token store, where the platform's
+authorization flow saved it. Code written against `CommerceClient` does not know its platform:
+
+```java
+/** The same code for a store of any platform. */
+Flux<Order> ordersSince(CommerceClient client, Instant since) {
+    return client.orders().listAll(OrderQuery.builder().createdAfter(since).pageSize(50).build());
+}
+
+/** One page at a time: the cursor of a page is the platform's own continuation value. */
+Mono<Page<Order>> nextPage(CommerceClient client, OrderQuery query, Page<Order> page) {
+    return client.orders().list(query.withCursor(page.nextCursor()));
+}
+```
+
+Rules of the unified API, on every platform (the Javadoc of `CommerceClient` has all of them):
+
+- `get` of one resource completes empty when it does not exist; identifiers are the platform's own.
+- An extension of another platform is ignored, so one request can be sent to any platform. A missing
+  extension field that the platform requires fails before anything is sent.
+- Nothing moves money and nothing writes to a customer unless the request asks: `refund` and
+  `notifyCustomer` that are not set mean "no".
+- An operation a platform lacks fails with `UnsupportedCapabilityException` and sends nothing; the table
+  [below](#what-each-platform-supports) and `client.capabilities()` tell beforehand.
+
+The four sections that follow show the same steps per platform without Spring. With Spring Boot the
+setup is configuration instead ([With Spring Boot](#with-spring-boot)); everything else is the same code.
+
+## Shopify
+
+A store is its shop domain. The native API is the Admin GraphQL API and the Storefront API of version
+2026-10, generated from their schemas, and the REST Admin API as an untyped client.
+
+**Set up**
+
+```java
+Shopify shopify = Shopify.create(ShopifyApp.builder()
+        .clientId(System.getenv("SHOPIFY_CLIENT_ID"))
+        .clientSecret(System.getenv("SHOPIFY_CLIENT_SECRET"))
+        .scopes("read_products", "write_products", "read_orders")
+        .redirectUri(URI.create("https://app.example/shopify/callback"))
+        .build(), runtime);
+StoreRef store = StoreRef.of(Platform.SHOPIFY, "acme.myshopify.com");   // the shop domain
+```
+
+**Authenticate**
+
+```java
+/** Step 1: send the merchant to this address. Keep the state in the merchant's session. */
+URI install(Shopify shopify, StoreRef store, String state) {
+    return shopify.auth().authorizationUrl(store, state);
+}
+
+/** Step 2: Shopify calls the redirect URI. The callback is verified, the code exchanged, the token saved. */
+Mono<StoreToken> callback(Shopify shopify, StoreRef store, Map<String, String> queryParameters, String state) {
+    return shopify.auth().complete(store, queryParameters, state);
+}
+
+/** Instead of the flow, for a custom app whose token was made in the Shopify admin. */
+Mono<Void> customApp(StoreRef store, String adminApiAccessToken) {
+    return runtime.tokenStore().save(store, StoreToken.nonExpiring(adminApiAccessToken));
+}
+```
+
+The flow asks for an expiring offline token and the SDK refreshes it by itself. `shopify.auth()` also has
+token exchange for embedded apps (`exchangeSessionToken`) and the client credentials grant.
+
+**A unified call**
+
+```java
+Mono<Order> order(Shopify shopify, StoreRef store, String orderId) {
+    CommerceClient client = Commerce.of(shopify.adapter()).client(store);
+    return client.orders().get(orderId);          // "gid://shopify/Order/450789469"; empty when there is none
+}
+```
+
+**A call with a platform extension**
+
+```java
+Mono<Product> create(CommerceClient client) {
+    return client.products().create(CreateProduct.builder()
+            .title("Linen shirt")
+            .variant(CreateVariant.builder().sku("LS-01").price(Money.of("39.00", "USD")).build())
+            .extension(ShopifyProduct.builder().productType("Shirts").seoTitle("Washed linen shirt").build())
+            .build());
+}
+
+String productType(Product product) {
+    return product.extension(ShopifyProduct.class).map(ShopifyProduct::productType).orElse(null);
+}
+```
+
+**A native GraphQL call**
+
+```java
+Mono<Shop> shop(Shopify shopify, StoreRef store) {
+    // one static factory per root field of the Admin API 2026-10; the selection is typed
+    return shopify.admin(store).execute(AdminQueries.shop().select(shop -> shop.name().currencyCode()));
+}
+```
+
+`AdminQueries` and `AdminMutations` are in `io.github.astroryan.commerce.shopify.admin.v2026_10`;
+`shopify.storefront(store, access)` is the same for the Storefront API.
+
+**A native REST call**
+
+```java
+Mono<JsonNode> restOrder(Shopify shopify, StoreRef store) {
+    // the REST Admin API has no published schema: a path after the API version, and JSON
+    return shopify.rest(store).get("/orders/450789469.json", JsonNode.class);
+}
+```
+
+**Receive a webhook**
+
+```java
+/** @return the HTTP status to answer with */
+int receive(Shopify shopify, byte[] body, Map<String, List<String>> headers, Map<String, String> query) {
+    VerifiedWebhook webhook;
+    try {
+        webhook = shopify.webhookVerifier().verify(new WebhookRequest(body, headers, query));   // the bytes as they arrived
+    } catch (WebhookVerificationException e) {
+        return 401;
     }
-    
-    @GetMapping("/callback")
-    public ResponseEntity<Map<String, String>> handleCallback(
-            @RequestParam String code,
-            @RequestParam String shop,
-            @RequestParam String state) {
-        
-        try {
-            AccessTokenResponse tokenResponse = shopifyApi.getOAuth()
-                .exchangeCodeForToken(shop, code, "your-client-id", "your-client-secret");
-            
-            // Store the access token securely for future API calls
-            String accessToken = tokenResponse.getAccessToken();
-            
-            Map<String, String> response = Map.of(
-                "status", "success",
-                "shop", shop,
-                "token", accessToken  // Store this securely in database
-            );
-            
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            Map<String, String> error = Map.of(
-                "status", "error",
-                "message", "OAuth flow failed: " + e.getMessage()
-            );
-            return ResponseEntity.badRequest().body(error);
-        }
+    if (webhook.unifiedTopic() == WebhookTopic.ORDER_CREATED) {
+        enqueue(webhook.store(), webhook.deliveryId(), webhook.json());   // answer fast; work later
+    }
+    return 200;
+}
+```
+
+## SHOPLINE global
+
+For stores at `*.myshopline.com`; a store is its handle. The native API is the Admin REST API
+(v20260901, 446 operations) and the Storefront GraphQL API, both generated, and the Admin GraphQL API as
+a raw client because SHOPLINE publishes no schema for it.
+
+**Set up**
+
+```java
+ShoplineGlobal shoplineGlobal = ShoplineGlobal.create(ShoplineGlobalApp.builder()
+        .appKey(System.getenv("SHOPLINE_GLOBAL_APP_KEY"))
+        .appSecret(System.getenv("SHOPLINE_GLOBAL_APP_SECRET"))
+        .scopes("read_products", "write_products", "read_orders")
+        .redirectUri("https://app.example/shopline/callback")
+        .build(), runtime);
+StoreRef store = StoreRef.of(Platform.SHOPLINE_GLOBAL, "acme");   // the handle of acme.myshopline.com
+```
+
+**Authenticate**
+
+```java
+/** Step 1: SHOPLINE opens the app URL. The request is verified; then send the merchant to the returned address. */
+URI install(ShoplineGlobal shoplineGlobal, Map<String, String> queryParameters, String state) {
+    StoreRef store = shoplineGlobal.auth().verifyInstallRequest(queryParameters);
+    return shoplineGlobal.auth().authorizationUrl(store, state);
+}
+
+/** Step 2: SHOPLINE calls the redirect URI. The callback is verified, the code exchanged, the token saved. */
+Mono<StoreToken> callback(ShoplineGlobal shoplineGlobal, StoreRef store, Map<String, String> queryParameters, String state) {
+    return shoplineGlobal.auth().complete(store, queryParameters, state);
+}
+```
+
+**A unified call**
+
+```java
+Mono<Page<Product>> products(ShoplineGlobal shoplineGlobal, StoreRef store) {
+    CommerceClient client = Commerce.of(shoplineGlobal.adapter()).client(store);
+    return client.products().list(ProductQuery.builder().pageSize(50).build());
+}
+```
+
+**A call with a platform extension**
+
+```java
+Mono<Product> create(CommerceClient client) {
+    return client.products().create(CreateProduct.builder()
+            .title("Linen shirt")
+            .variant(CreateVariant.builder().sku("LS-01").price(Money.of("39.00", "USD")).build())
+            .extension(ShoplineGlobalProduct.builder().subtitle("Washed linen").spu("LS").build())
+            .build());
+}
+```
+
+**A native REST call**
+
+```java
+Mono<GetProductsResponse> nativeProducts(ShoplineGlobal shoplineGlobal, StoreRef store) {
+    // the generated Admin REST client: 446 operations of v20260901, grouped as the reference groups them
+    return shoplineGlobal.admin(store).product()
+            .getProducts(GetProductsRequest.builder().status("active").limit("50").build());
+}
+```
+
+**A native GraphQL call**
+
+```java
+Mono<Shop> storefrontShop(ShoplineGlobal shoplineGlobal, StoreRef store, String storefrontAccessToken) {
+    // the Storefront API is generated from its schema
+    return shoplineGlobal.storefront(store, storefrontAccessToken)
+            .execute(StorefrontQueries.shop().select(shop -> shop.id().name()));
+}
+
+Mono<JsonNode> adminGraphQl(ShoplineGlobal shoplineGlobal, StoreRef store) {
+    // the Admin GraphQL API publishes no schema: a document and variables, read as JSON
+    return shoplineGlobal.adminGraphQl(store).raw("query { shop { id name } }", Map.of());
+}
+```
+
+**Receive a webhook**
+
+```java
+/** @return the HTTP status to answer with */
+int receive(ShoplineGlobal shoplineGlobal, byte[] body, Map<String, List<String>> headers, Map<String, String> query) {
+    try {
+        VerifiedWebhook webhook = shoplineGlobal.webhookVerifier().verify(new WebhookRequest(body, headers, query));
+        enqueue(webhook.store(), webhook.topic(), webhook.json());   // topic(): SHOPLINE's own name of the event
+        return 200;
+    } catch (WebhookVerificationException e) {
+        return 401;
     }
 }
 ```
 
-## 🧪 Testing
+## SHOPLINE Asia
 
-### Unit Tests
+For stores at `*.shoplineapp.com`; a store is its merchant ID. The platform has a REST API only (the
+Open API, generated here from a specification assembled from its reference); there is no GraphQL API.
 
-```bash
-# Run all unit tests
-./gradlew test
-
-# Run with coverage
-./gradlew test jacocoTestReport
-
-# View coverage report
-open build/reports/jacoco/test/html/index.html
-```
-
-### Integration Tests
-
-Set up environment variables for integration testing:
-
-```bash
-# Set your test store domain and access token
-export SHOPIFY_TEST_STORE_DOMAIN="your-dev-store.myshopify.com"
-export SHOPIFY_ACCESS_TOKEN="shpat_your-private-app-access-token"
-
-# Run integration tests
-./gradlew integrationTest
-```
-
-**Note**: Use a development store and a test Private App token, never production credentials for testing.
-
-### Test Configuration
+**Set up**
 
 ```java
-@TestConfiguration
-public class ShopifyTestConfig {
-    
-    @Bean
-    @Primary
-    public ShopifyGraphQLClient mockGraphQLClient() {
-        return Mockito.mock(ShopifyGraphQLClient.class);
+ShoplineAsia shoplineAsia = ShoplineAsia.create(ShoplineAsiaApp
+        .builder("my-handle")                                    // the User-Agent the platform requires
+        .clientId(System.getenv("SHOPLINE_ASIA_CLIENT_ID"))      // the three app values: not needed
+        .clientSecret(System.getenv("SHOPLINE_ASIA_CLIENT_SECRET"))   // for an integration by staff token
+        .applicationId(System.getenv("SHOPLINE_ASIA_APPLICATION_ID"))
+        .scopes("products", "orders", "customers")
+        .redirectUri("https://app.example/shopline-asia/callback")
+        .build(), runtime);
+StoreRef store = StoreRef.of(Platform.SHOPLINE_ASIA, "5d3594c276e7ec003b7021bf");   // the merchant ID
+```
+
+**Authenticate**
+
+```java
+/** An app, step 1: send the merchant to this address. Keep the state in the merchant's session. */
+URI install(ShoplineAsia shoplineAsia, String state) {
+    return shoplineAsia.auth().authorizationUrl(state);
+}
+
+/** An app, step 2: the callback. The code is exchanged and the token saved; the answer names the merchant. */
+Mono<StoreRef> callback(ShoplineAsia shoplineAsia, Map<String, String> queryParameters, String state) {
+    return shoplineAsia.auth().complete(queryParameters, state);
+}
+
+/** Instead of an app: the access token a merchant made in the admin for their own store. */
+Mono<Void> staffToken(StoreRef store, String accessToken) {
+    return runtime.tokenStore().save(store, StoreToken.nonExpiring(accessToken));
+}
+```
+
+**A unified call**
+
+```java
+Mono<StoreInfo> storeInfo(ShoplineAsia shoplineAsia, StoreRef store) {
+    CommerceClient client = Commerce.of(shoplineAsia.adapter()).client(store);
+    return client.storeInfo().get();
+}
+```
+
+**A call with a platform extension**
+
+```java
+Mono<Customer> create(CommerceClient client) {
+    return client.customers().create(CreateCustomer.builder()
+            .fullName("Mei Lin")
+            .email("mei@example.com")
+            .extension(ShoplineAsiaCustomer.builder().memo("met at the fair").sendWelcome(true).build())
+            .build());
+}
+```
+
+**A native REST call**
+
+```java
+Mono<GetOrdersResponse> nativeOrders(ShoplineAsia shoplineAsia, StoreRef store) {
+    // the generated client of the Open API (REST; the platform has no GraphQL API)
+    return shoplineAsia.openApi(store).orders().getOrders(GetOrdersRequest.builder().perPage(50).build());
+}
+```
+
+**Receive a webhook**
+
+```java
+/** @return the body to answer 200 with, or null to answer 401 */
+byte[] receive(ShoplineAsia shoplineAsia, byte[] body, Map<String, List<String>> headers, Map<String, String> query) {
+    VerifiedWebhook webhook;
+    try {
+        webhook = shoplineAsia.webhookVerifier().verify(new WebhookRequest(body, headers, query));   // ?sign= is in the query
+    } catch (WebhookVerificationException e) {
+        return null;
     }
-    
-    @Bean
-    public WireMockServer wireMockServer() {
-        WireMockServer server = new WireMockServer(8080);
-        server.start();
-        return server;
+    if (webhook.replyBody().isPresent()) {
+        return webhook.replyBody().get();     // the subscription handshake: answer with these bytes as text/plain
+    }
+    enqueue(webhook.store(), webhook.topic(), webhook.json());
+    return new byte[0];
+}
+```
+
+## Cafe24
+
+A store is its mall ID. The platform has REST APIs only (Admin, Front and Customer of version
+2026-09-01, generated here from specifications assembled from its reference); there is no GraphQL API.
+
+**Set up**
+
+```java
+Cafe24 cafe24 = Cafe24.create(Cafe24App.builder()
+        .clientId(System.getenv("CAFE24_CLIENT_ID"))
+        .clientSecret(System.getenv("CAFE24_CLIENT_SECRET"))
+        .scopes("read_product", "write_product", "read_order")     // without the "mall." prefix
+        .redirectUri("https://app.example/cafe24/callback")
+        .webhookKey(System.getenv("CAFE24_WEBHOOK_KEY"))           // without it every webhook is refused
+        .build(), runtime);
+StoreRef store = StoreRef.of(Platform.CAFE24, "acmemall");         // the mall ID
+```
+
+**Authenticate**
+
+```java
+/** Step 1: Cafe24 opens the app from the mall admin. The request is verified; then send the operator on. */
+URI launch(Cafe24 cafe24, Map<String, String> queryParameters, String state) {
+    StoreRef store = cafe24.auth().verifyAppLaunch(queryParameters);
+    return cafe24.auth().authorizationUrl(store, state);
+}
+
+/** Step 2: Cafe24 calls the redirect URI. The code is exchanged and the token pair saved. */
+Mono<StoreToken> callback(Cafe24 cafe24, StoreRef store, Map<String, String> queryParameters, String state) {
+    return cafe24.auth().complete(store, queryParameters, state);
+}
+```
+
+A Cafe24 access token lives two hours and its refresh token is replaced with every refresh; the SDK
+refreshes by itself. A refresh token dies after two weeks without use: an application that must keep an
+idle mall calls `cafe24.tokens().refreshNow(store)` from its own scheduler.
+
+**A unified call**
+
+```java
+Mono<Page<Product>> products(Cafe24 cafe24, StoreRef store) {
+    CommerceClient client = Commerce.of(cafe24.adapter()).client(store);
+    return client.products().list(ProductQuery.builder().pageSize(50).build());
+}
+```
+
+**A call with a platform extension**
+
+```java
+Mono<Product> create(CommerceClient client) {
+    return client.products().create(CreateProduct.builder()
+            .title("Linen shirt")
+            .variant(CreateVariant.builder().sku("LS-01").price(Money.of("39000", "KRW")).build())
+            // Cafe24 requires a supply price: without this extension the call fails before any request
+            .extension(Cafe24Product.builder().supplyPrice(new BigDecimal("21000")).taxType("A").build())
+            .scope(new Cafe24Shop(2))            // optional: another shop of a multi-shop mall
+            .build());
+}
+```
+
+**A native REST call**
+
+```java
+Mono<GetOrdersResponse> nativeOrders(Cafe24 cafe24, StoreRef store) {
+    // the generated Admin API client (REST; Cafe24 has no GraphQL API): 533 operations of version 2026-09-01
+    return cafe24.admin(store).orderOrders().getOrders(GetOrdersRequest.builder()
+            .startDate("2026-12-01").endDate("2026-12-09").embed("items,receivers").limit(100).build());
+}
+```
+
+**Receive a webhook**
+
+```java
+/** @return the HTTP status to answer with */
+int receive(Cafe24 cafe24, byte[] body, Map<String, List<String>> headers, Map<String, String> query) {
+    VerifiedWebhook webhook;
+    try {
+        webhook = cafe24.webhookVerifier().verify(new WebhookRequest(body, headers, query));
+    } catch (WebhookVerificationException e) {
+        return 401;
+    }
+    // SHARED_KEY: the sender knew the app's webhook key, but Cafe24 signs nothing, so the body proves
+    // nothing. Treat it as a hint and read the resource through the API before acting on it.
+    if (webhook.assurance() == WebhookAssurance.SHARED_KEY) {
+        enqueueRefresh(webhook.store(), webhook.topic());
+    }
+    return 200;
+}
+```
+
+Cafe24 has no API to subscribe to webhooks: the events and the address are set in the Developer Center.
+
+## With Spring Boot
+
+Add the starter and the platform modules. A platform is active when its module is on the classpath and
+its credentials are configured:
+
+```yaml
+commerce:
+  webhook:
+    enabled: true                       # POST /webhooks/{shopify|shopline-global|shopline-asia|cafe24}
+  shopify:
+    client-id: ${SHOPIFY_CLIENT_ID}
+    client-secret: ${SHOPIFY_CLIENT_SECRET}
+    scopes: read_products,write_products,read_orders
+    redirect-uri: https://app.example/shopify/callback
+  shopline-global:
+    app-key: ${SHOPLINE_GLOBAL_APP_KEY}
+    app-secret: ${SHOPLINE_GLOBAL_APP_SECRET}
+  shopline-asia:
+    user-agent: my-handle
+    client-id: ${SHOPLINE_ASIA_CLIENT_ID}
+    client-secret: ${SHOPLINE_ASIA_CLIENT_SECRET}
+    application-id: ${SHOPLINE_ASIA_APPLICATION_ID}
+  cafe24:
+    client-id: ${CAFE24_CLIENT_ID}
+    client-secret: ${CAFE24_CLIENT_SECRET}
+    webhook-key: ${CAFE24_WEBHOOK_KEY}
+```
+
+The starter then provides one `CommerceRuntime`, the entry object of each active platform, and a
+`Commerce` over all of them. Authentication, unified calls, extensions and native calls are the code of
+the platform sections above, on injected beans:
+
+```java
+@Service
+static class OrderSync {
+
+    private final Commerce commerce;      // the unified API over every active platform
+    private final Shopify shopify;        // the platform's own entry: native clients, auth(), webhookVerifier()
+
+    OrderSync(Commerce commerce, Shopify shopify) {
+        this.commerce = commerce;
+        this.shopify = shopify;
+    }
+
+    Flux<Order> ordersSince(StoreRef store, Instant since) {
+        return commerce.client(store).orders().listAll(OrderQuery.builder().createdAfter(since).build());
+    }
+
+    URI install(String shopDomain, String state) {
+        return shopify.auth().authorizationUrl(StoreRef.of(Platform.SHOPIFY, shopDomain), state);
+    }
+
+    Mono<StoreToken> callback(String shopDomain, Map<String, String> queryParameters, String state) {
+        return shopify.auth().complete(StoreRef.of(Platform.SHOPIFY, shopDomain), queryParameters, state);
     }
 }
 ```
 
-## 🔒 Security Best Practices
+```java
+@Service
+static class Platforms {
 
-### Secure Token Management
+    Platforms(Shopify shopify, ShoplineGlobal shoplineGlobal, ShoplineAsia shoplineAsia, Cafe24 cafe24) {
+        // each is a bean when its module is on the classpath and its keys are set;
+        // inject only the ones the application configures
+    }
+}
+```
+
+**Receive webhooks.** With `commerce.webhook.enabled=true` in a Spring MVC application, register
+`https://<host>/webhooks/<platform key>` at each platform. The endpoint verifies every delivery with the
+platform's verifier, answers 401 to one that fails and answers SHOPLINE Asia's subscription handshake
+itself, and gives the verified deliveries to every `WebhookHandler` bean:
 
 ```java
 @Configuration
-public class SecurityConfig {
-    
-    // Webhooks need no bean: they are verified with shopify.api-secret-key, or with
-    // shopify.webhook-secret when it is set (see "Webhook verification").
+static class Webhooks {
 
     @Bean
-    public SessionStore sessionStore() {
-        // Use Redis or database for production
-        return new RedisSessionStore(redisTemplate);
+    WebhookHandler orders(DeliveryQueue queue) {
+        return webhook -> {
+            // every verified delivery of every platform arrives here, on the request thread
+            if (webhook.unifiedTopic() == WebhookTopic.ORDER_CREATED && webhook.assurance() == WebhookAssurance.SIGNED_BODY) {
+                queue.add(webhook.store(), webhook.deliveryId(), webhook.body());
+            }
+        };
     }
 }
 ```
 
-### Environment-Based Configuration
+The platform waits for the answer and delivers again when the handler throws: store or queue the
+delivery, return, and de-duplicate by `deliveryId()`. `assurance()` says how a delivery was
+authenticated: `SIGNED_BODY` (Shopify, both SHOPLINE platforms), `SHARED_KEY` (Cafe24: the body is not
+protected) or `UNSIGNED`.
 
-```yaml
-# application-prod.yml
-shopify:
-  admin-api-access-token: ${SHOPIFY_PROD_ACCESS_TOKEN}
-  api-version: "2026-10"
-  logging:
-    http-requests: false
-    level: WARN
+## Configuration keys
 
-# application-dev.yml  
-shopify:
-  admin-api-access-token: ${SHOPIFY_DEV_ACCESS_TOKEN}
-  api-version: "2026-10"
-  logging:
-    http-requests: true
-    level: DEBUG
+All keys are under `commerce`. No store, shop or mall is ever a key.
 
-# application-test.yml
-shopify:
-  admin-api-access-token: ${SHOPIFY_TEST_ACCESS_TOKEN}
-  api-version: "2026-10"
-  logging:
-    http-requests: true
-    level: DEBUG
-```
+| Key | Meaning |
+| - | - |
+| `commerce.shopify.client-id`, `commerce.shopify.client-secret` | Required for Shopify. Also `scopes`, `redirect-uri`, `client-credentials`, `webhook-secret` |
+| `commerce.shopline-global.app-key`, `commerce.shopline-global.app-secret` | Required for SHOPLINE global. Also `scopes`, `redirect-uri` |
+| `commerce.shopline-asia.user-agent` | Required for SHOPLINE Asia. An app adds `client-id`, `client-secret`, `application-id`; also `scopes`, `redirect-uri`, `time-zone`, `unsigned-webhook-merchant-id` |
+| `commerce.cafe24.client-id`, `commerce.cafe24.client-secret` | Required for Cafe24. Also `scopes`, `redirect-uri`, `webhook-key` (without it every webhook is refused), `front-api-key`, `orders-since` |
+| `commerce.<platform>.enabled` | `false` switches a platform off whatever else is set; `true` makes a missing required key stop the start |
+| `commerce.webhook.enabled` | `true` registers the webhook endpoint. Default `false` |
+| `commerce.webhook.max-body-size` | The longest webhook body that is read. Default `5MB` |
+| `commerce.http.max-response-size` | The longest response body the SDK reads from a platform. Default `64MB` |
 
-## 📊 Monitoring and Observability
+A partial configuration (one of two required keys) stops the application at start-up with a message that
+names the missing key. The full reference, with every key, the beans, the answers of the webhook endpoint
+and what each platform's webhook verification proves, is
+[spring-boot-starter/README.md](spring-boot-starter/README.md).
 
-### Metrics Integration
+## What each platform supports
+
+The unified API has 29 operations. `yes`: supported. `limited`: supported with a restriction that
+`client.capabilities().describe(capability).note()` states. `needs …`: supported, and the request must
+carry that extension. `no`: the call fails with `UnsupportedCapabilityException` before anything is sent.
+
+| Capability | Shopify | SHOPLINE global | SHOPLINE Asia | Cafe24 |
+| - | - | - | - | - |
+| `PRODUCT_GET` | limited | yes | yes | yes |
+| `PRODUCT_LIST` | limited | yes | yes | yes |
+| `PRODUCT_CREATE` | limited | limited | limited | needs `Cafe24Product` |
+| `PRODUCT_UPDATE` | yes | yes | yes | yes |
+| `PRODUCT_DELETE` | yes | yes | yes | yes |
+| `VARIANT_LIST` | yes | limited | limited | yes |
+| `VARIANT_GET` | yes | limited | limited | yes |
+| `VARIANT_CREATE` | limited | yes | limited | no |
+| `VARIANT_UPDATE` | limited | yes | limited | yes |
+| `VARIANT_DELETE` | yes | yes | yes | yes |
+| `INVENTORY_GET` | limited | yes | limited | limited |
+| `INVENTORY_SET` | limited | limited | limited | limited |
+| `INVENTORY_ADJUST` | limited | limited | limited | limited |
+| `LOCATION_LIST` | yes | yes | yes | no |
+| `ORDER_GET` | limited | limited | yes | yes |
+| `ORDER_LIST` | limited | limited | yes | limited |
+| `ORDER_CANCEL` | limited | limited | limited | limited |
+| `FULFILLMENT_LIST` | limited | yes | limited | yes |
+| `FULFILLMENT_CREATE` | limited | limited | limited | needs `Cafe24Fulfillment` |
+| `FULFILLMENT_UPDATE_TRACKING` | yes | limited | limited | needs `Cafe24Fulfillment` |
+| `CUSTOMER_GET` | yes | yes | yes | limited |
+| `CUSTOMER_LIST` | limited | yes | yes | limited |
+| `CUSTOMER_CREATE` | limited | limited | limited | no |
+| `CUSTOMER_UPDATE` | limited | limited | limited | no |
+| `CUSTOMER_DELETE` | yes | yes | yes | yes |
+| `WEBHOOK_LIST` | yes | yes | limited | no |
+| `WEBHOOK_SUBSCRIBE` | yes | yes | limited | no |
+| `WEBHOOK_UNSUBSCRIBE` | yes | yes | yes | no |
+| `STORE_GET` | yes | yes | limited | yes |
+
+The limits that matter most when one code path serves several platforms:
+
+- **Prices are in the store's currency**; another currency is refused before the write.
+- **Product with variants**: SHOPLINE Asia and Cafe24 create a product with one variant only.
+- **Inventory**: Shopify and SHOPLINE global need a `locationId`; SHOPLINE Asia and Cafe24 have one
+  level per variant and refuse a `locationId`.
+- **Order lists**: Shopify shows the last 60 days without the scope `read_all_orders`; Cafe24 cannot
+  filter by status or update time and walks date windows; SHOPLINE global cannot filter closed orders.
+- **Fulfillment**: SHOPLINE Asia ships the whole order only; Cafe24 needs the shipping company code.
+- A filter the platform cannot apply on its server fails as unsupported and names the filter. The SDK
+  never filters on the client and never ignores a filter.
+
+Ask at run time instead of branching on the platform:
 
 ```java
-@Component
-public class ShopifyMetrics {
-    
-    private final MeterRegistry meterRegistry;
-    private final Counter apiCallCounter;
-    private final Timer apiResponseTimer;
-    
-    public ShopifyMetrics(MeterRegistry meterRegistry) {
-        this.meterRegistry = meterRegistry;
-        this.apiCallCounter = Counter.builder("shopify.api.calls")
-            .description("Number of Shopify API calls")
-            .register(meterRegistry);
-        this.apiResponseTimer = Timer.builder("shopify.api.response.time")
-            .description("Shopify API response time")
-            .register(meterRegistry);
-    }
-    
-    public void recordApiCall(String endpoint, String status) {
-        apiCallCounter.increment(Tags.of(
-            Tag.of("endpoint", endpoint),
-            Tag.of("status", status)
-        ));
+if (client.capabilities().supports(Capability.WEBHOOK_SUBSCRIBE)) {
+    client.webhooks().subscribe(WebhookTopic.ORDER_CREATED, URI.create("https://app.example/webhooks/shopify")).block();
+}
+CapabilitySupport create = client.capabilities().describe(Capability.PRODUCT_CREATE);
+create.note();                 // the limit, in words; null for an operation without one
+create.requiredExtension();    // Cafe24: Optional[Cafe24Product.class]
+```
+
+## Errors and retries
+
+Every failure of a call is a `CommerceException` with a `kind()`, the same on all platforms, and the
+platform's own details (`httpStatus()`, `platformCode()`, `requestId()`, `fieldErrors()`).
+
+| Kind | Meaning | What to do |
+| - | - | - |
+| `VALIDATION` (`ValidationException`) | The request is wrong, or holds a value this platform cannot take. `fieldErrors()` names the fields | Change the request |
+| `UNSUPPORTED` (`UnsupportedCapabilityException`) | The platform lacks the operation or cannot apply the filter. Nothing was sent | Use the native client, or another operation |
+| `NOT_FOUND`, `CONFLICT`, `PERMISSION` | As the names say; `PERMISSION` is usually a missing scope | — |
+| `AUTHENTICATION` | The platform rejected the credentials, or a callback or signature did not verify | — |
+| `REAUTHORIZATION_REQUIRED` (`ReauthorizationRequiredException`) | The store's grant is gone: revoked, expired, or the refresh was refused | The merchant must authorize the app again |
+| `TOKEN_NOT_SAVED` | The platform issued a new token and your `TokenStore` failed to save it | Repair the store; the old token may be dead |
+| `RATE_LIMITED` (`RateLimitedException`) | Throttled, and the SDK's own resends did not get through. `retryAfter()` is the platform's wait | Try again after that wait |
+| `STORE_UNAVAILABLE` | The store is locked or unpaid (HTTP 402, 423) | — |
+| `SERVER` | The platform answered with 5xx | For a write: see below |
+| `TRANSPORT` | No response: the connection failed or timed out, or the answer was a redirect (never followed) | For a write: see below |
+| `PARTIAL_WRITE` | An operation that is several writes on the platform did some. `resourceId()` is what was written | Read that resource; do not call again blindly |
+
+**The retry rule**, the same for every platform, applied by the SDK and nowhere else:
+
+- A **throttled** request (HTTP 429, or the platform's throttle code) was not processed. It is sent
+  again, reads and writes alike, up to three times, after the wait the platform names or after 1, 2 and
+  4 seconds. When the platform asks for more than 30 seconds the call fails with `RateLimitedException`.
+- After an **HTTP 5xx or a dropped connection** the outcome is unknown. Only a call that is safe to
+  repeat is sent again: a read, or on Shopify a mutation that carries an idempotency key. No other write
+  is ever sent twice.
+- After a **timeout** or a connection that could not be made, nothing is sent again.
+- An HTTP 401 causes one token refresh and one more send.
+
+> **`TRANSPORT` or `SERVER` after a write is no proof that the write did not arrive.** The connection can
+> fail after the platform processed the request. Before sending the write again, look the resource up by
+> its ID or by a reference of your own (a handle, an order name), and send again only when it is not there.
+
+```java
+Order cancel(CommerceClient client, String orderId) {
+    try {
+        return client.orders().cancel(orderId, CancelOrder.builder().reason("customer").build()).block();
+    } catch (ValidationException e) {
+        // a field the platform does not take, or refuses: nothing to send again as it is
+        throw new IllegalArgumentException("Rejected: " + e.fieldErrors(), e);
+    } catch (RateLimitedException e) {
+        // the SDK already waited and sent again; the platform asks for a longer wait than it takes itself
+        Duration wait = e.retryAfter();
+        throw new IllegalStateException("Try again in " + wait, e);
+    } catch (CommerceException e) {
+        if (e.kind() == ErrorKind.TRANSPORT || e.kind() == ErrorKind.SERVER) {
+            // unknown outcome: the cancellation may have arrived. Read the order before sending it again
+            return client.orders().get(orderId).block();
+        }
+        throw e;
     }
 }
 ```
 
-## 🤝 Contributing
+A `CommerceListener` (a bean with the starter, `CommerceRuntime.builder().listener(..)` without) hears
+every call, retry, token refresh and ignored extension: the one hook for metrics and logs.
 
-We welcome contributions! Please read our [Contributing Guidelines](CONTRIBUTING.md) and submit pull requests to our repository.
+## Tokens
 
-### Development Setup
+The SDK keeps each store's token in a `TokenStore` (`io.github.astroryan.commerce.auth`), saves what an
+authorization flow returns, and refreshes expiring tokens by itself, one refresh at a time per store.
 
-```bash
-# Clone the repository
-git clone https://github.com/astroryan/shopify-sdk-java.git
-cd shopify-sdk-java
+> **`InMemoryTokenStore`, the default, is not for production.** It loses every token when the process
+> ends, so every merchant must authorize again; and with more than one instance, two instances refresh
+> the same token, the platform revokes the pair of the one that lost (Cafe24, Shopify and SHOPLINE Asia
+> replace the refresh token with every refresh), and the merchant must authorize again.
 
-# Build the project
-./gradlew build
+A production application implements `TokenStore` over storage that all its instances share:
 
-# Run tests
-./gradlew test
-
-# Run with test coverage
-./gradlew test jacocoTestReport
+```java
+CommerceRuntime runtime(TokenStore sharedStore) {     // your implementation over a database all instances share
+    return CommerceRuntime.builder().tokenStore(sharedStore).build();
+}
 ```
 
-## 📖 Documentation
+```java
+@Configuration
+static class Tokens {
 
-- **API Reference**: [Shopify Admin API](https://shopify.dev/docs/api/admin-graphql)
-- **GraphQL Playground**: [GraphiQL App](https://shopify.dev/docs/apps/tools/graphiql-admin-api)
-- **Webhook Events**: [Webhook Reference](https://shopify.dev/docs/api/admin/webhooks)
+    @Bean
+    TokenStore tokenStore(MyJdbcTokenStore store) {     // replaces the in-memory store of the starter
+        return store;
+    }
+}
+```
 
-## 📄 License
+The contract in brief (the Javadoc of `TokenStore` and
+[spring-boot-starter/README.md](spring-boot-starter/README.md#7-a-shared-tokenstore) have all of it, with a
+sketch over JDBC):
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- `load`, `save`, `delete` by the pair (platform key, store ID). All five fields of a `StoreToken` are kept.
+  Encrypt tokens at rest.
+- `refreshExclusively(store, seen, refresher)` is what protects the grant: take a lock that every instance
+  honours, read the token again, call `refresher` only when it is still the one the caller saw, and save
+  the result durably before the lock is released. Once the platform has answered, the old refresh token
+  is dead, so a result that is lost is a lost grant.
+- `deleteIfUnchanged` and `updateAtomically` are atomic per store. `updateAtomically` also keeps a small
+  mark per store that outlives the token (the time of the last credential event and the digest of a
+  revoked token); it is how SHOPLINE Asia's installation events, which arrive in any order, are applied
+  in order.
 
-## 🛟 Support
+## Status
 
-- **GitHub Issues**: [Report bugs and request features](https://github.com/astroryan/shopify-sdk-java/issues)
-- **Discussions**: [Community support and questions](https://github.com/astroryan/shopify-sdk-java/discussions)
-- **Shopify Documentation**: [Official API documentation](https://shopify.dev/docs)
+**2.0.0 has not yet been verified against live stores.** Every test of this release runs against mock
+servers, fixtures written from the platforms' documentation, and the stored schemas. No request of this
+SDK has reached a real store of any of the four platforms.
 
-## 🚦 Roadmap
+What that means for you:
 
-- [ ] Enhanced Private App Token management and rotation
-- [ ] Shopify Functions support
-- [ ] Multi-store configuration management
-- [ ] Automated API version updates
-- [ ] Performance optimization for large-scale operations
-- [ ] Extended monitoring and analytics features
-- [ ] GraphQL query builder for complex operations
+- What the documentation of a platform leaves open or states wrongly is not found yet: authorization
+  and request signatures, webhook signatures, token refresh, rate-limit headers, and the mapping of
+  fields and statuses may differ from what the platform really does.
+- The specifications of SHOPLINE Asia and Cafe24 were assembled from the platforms' reference pages,
+  and SHOPLINE global's from a file the platform does not document; a native operation can differ from
+  the platform where its reference does.
+- Try your flows in a development store or a test mall before production, and do not point a write at a
+  production store first.
+- A check against real stores of all four platforms is planned; its results will be in the changelog
+  of the release that follows it.
 
----
+Also not in 2.0.0: stock per warehouse on SHOPLINE Asia through the unified API, and streaming or
+multipart request bodies in the transport (an operation that uploads a file is not generated).
 
-Made with ❤️ for the Shopify developer community
+## Building from source
+
+```bash
+./gradlew build integrationTest      # compiles, generates the native clients, runs every test on mock servers
+```
+
+A JDK 17 or later is all that is needed. [TEST_SETUP.md](TEST_SETUP.md) describes the tests,
+[PUBLISHING.md](PUBLISHING.md) the release, [CHANGELOG.md](CHANGELOG.md) what changed.
+
+## License
+
+MIT: see [LICENSE](LICENSE).
