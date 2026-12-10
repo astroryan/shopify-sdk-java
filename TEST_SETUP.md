@@ -67,6 +67,13 @@ capability table, not a disabled test.
 
 - Never skip, disable or weaken a test to get a green build.
 - A test with a mock server builds its URL as `http://127.0.0.1:<port>`, not with `localhost`.
+- A test does not create a server itself. A mock server comes from `LocalServers.mockWebServer()`, a plain
+  listening socket from `LocalServers.listen()` (`io.github.astroryan.commerce.testing`, in the test fixtures
+  of `core`: `testImplementation testFixtures(project(':core'))`). Such a server never gets one of the ports
+  63342 to 63352, which the JetBrains MCP proxy of a coding agent or an IDE asks every ten seconds; a mock
+  server on one of them hands the proxy the answer queued for the SDK, and the test fails with a read timeout
+  after 30 s or counts a request too many. `LocalServerStartsTest` in `core` reads the test sources of all
+  modules and fails on `new MockWebServer()`, `new ServerSocket(…)` and the like.
 - Tests do not wait for wall-clock time where a clock or a scheduler can be injected.
 
 ## Tests against real stores
@@ -93,3 +100,7 @@ recording fixtures from a live run.
 Run it repeatedly and keep the evidence of the first failure before the next run removes it: copy
 `<module>/build/test-results/` and `<module>/build/reports/` aside before the next `clean`. A failed test
 names itself in `build/test-results/<task>/TEST-<class>.xml`.
+
+For a read timeout after about 30 s, or a request too many, in a test with a mock server: look first for a
+request that is not the SDK's. Every Shopify mock server prints at its close the requests the test did not
+take, with their `User-Agent` (`MockShopify port …` in the test's error output).
