@@ -116,6 +116,10 @@ jobs:
           fi
           ORG_GRADLE_PROJECT_signingInMemoryKey="$(printf '%s' "$GPG_PRIVATE_KEY" | base64 --decode)"
           export ORG_GRADLE_PROJECT_signingInMemoryKey
+          # GPG_KEY_ID is optional: an empty value must not reach Gradle as a key ID
+          if [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKeyId" ]; then
+            unset ORG_GRADLE_PROJECT_signingInMemoryKeyId
+          fi
           TASK=publishToMavenCentral
           if [ "$KIND" = "release" ] && [ "$AUTOMATIC_RELEASE" = "true" ]; then
             TASK=publishAndReleaseToMavenCentral
