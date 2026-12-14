@@ -14,7 +14,7 @@ dependencies {
 
     // The OpenAPI pipeline (commerce.openapi-client): the generator, and Jackson for the normaliser
     implementation 'org.openapitools:openapi-generator-gradle-plugin:7.28.0'
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.23.0'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.23.1'
 
     // The GraphQL pipeline (commerce.graphql-client) needs nothing more to generate; its test turns a schema
     // written in SDL into an introspection result
